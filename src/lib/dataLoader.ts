@@ -63,7 +63,7 @@ async function syncProduct(
   let cards: Card[] | null = null
 
   if (needsCards) {
-    const encrypted = await fetchBinary(`/data/${product.cardsFile}`)
+    const encrypted = await fetchBinary(`${import.meta.env.BASE_URL}data/${product.cardsFile}`)
     const json = await decryptText(key, encrypted)
     cards = JSON.parse(json) as Card[]
     await db.cards.bulkPut(cards)
@@ -74,7 +74,7 @@ async function syncProduct(
       // カードは変わっていないが画像だけ変わった場合、printingIdを知るために保存済みカードを使う
       cards = await db.cards.where('products').equals(product.id).toArray()
     }
-    const encrypted = await fetchBinary(`/data/${product.imagesFile}`)
+    const encrypted = await fetchBinary(`${import.meta.env.BASE_URL}data/${product.imagesFile}`)
     const json = await decryptText(key, encrypted)
     const imageMap = JSON.parse(json) as Record<string, { small: string; large: string }>
     const rows = Object.entries(imageMap).map(([printingId, { small, large }]) => ({
