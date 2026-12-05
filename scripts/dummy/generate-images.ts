@@ -7,7 +7,8 @@ export async function generateDummyImages(cards: Card[]): Promise<ImageSet> {
   const result: ImageSet = {}
   for (const card of cards) {
     for (const printing of card.printings) {
-      result[printing.printingId] = await drawPrinting(card, printing.rarity)
+      // ダミーデータは必ずレアリティを設定しているので ?? は実質通らない（型上の整合のため）
+      result[printing.printingId] = await drawPrinting(card, printing.rarity ?? '')
     }
   }
   return result

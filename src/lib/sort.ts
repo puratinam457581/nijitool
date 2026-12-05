@@ -27,14 +27,15 @@ const COLOR_ORDER: Color[] = ['R', 'O', 'Y', 'G', 'B', 'I', 'V']
 const CLASS_ORDER: CardClass[] = ['sol', 'luna', 'comet', 'stella']
 
 // 公式のレアリティ順が仕様書にまだ無いため、ダミーデータで使われている並びを仮に採用する。
-// 一覧にない文字列は末尾にアルファベット順で並べる。パラレル★は同じ階級のすぐ後ろに置く。
+// 一覧にない文字列は末尾にアルファベット順で並べる。特別イラスト版の★は同じ階級のすぐ後ろに置く。
 const RARITY_ORDER = ['C', 'U', 'R', 'SR', 'UR']
 
-function rarityRank(rarity: string): number {
-  const base = rarity.replace('★', '')
+function rarityRank(rarity: string | undefined): number {
+  if (rarity === undefined) return RARITY_ORDER.length + 2
+  const base = rarity.replace(/★+$/, '')
   const index = RARITY_ORDER.indexOf(base)
-  const parallelOffset = rarity.includes('★') ? 0.5 : 0
-  return index === -1 ? RARITY_ORDER.length + 1 : index + parallelOffset
+  const starOffset = rarity.includes('★') ? 0.5 : 0
+  return index === -1 ? RARITY_ORDER.length + 1 : index + starOffset
 }
 
 function ownedCountOf(card: Card, ownedCountByPrintingId: Map<string, number>): number {

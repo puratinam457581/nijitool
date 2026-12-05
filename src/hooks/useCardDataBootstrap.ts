@@ -11,7 +11,7 @@ import {
 } from '../lib/dataLoader'
 import type { Manifest } from '../types/manifest'
 
-export type PasswordReason = 'first' | 'key-invalid'
+export type PasswordReason = 'first' | 'key-invalid' | 'key-cleared'
 
 export type BootstrapState =
   | { phase: 'checking' }
@@ -61,7 +61,9 @@ export function useCardDataBootstrap() {
       return
     }
 
-    const reason: PasswordReason = (await hasStoredCards()) ? 'key-invalid' : 'first'
+    const reason: PasswordReason = (await hasStoredCards())
+      ? ((await db.deviceKey.get('main')) ? 'key-invalid' : 'key-cleared')
+      : 'first'
     setState({ phase: 'password', reason, passwordError: false })
   }, [proceedLoad])
 

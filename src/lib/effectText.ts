@@ -5,7 +5,7 @@ export type EffectSegment =
   | { kind: 'text'; value: string }
   | { kind: 'tag'; category: 'timing' | 'condition' | 'trigger' | 'keyword'; raw: string; label: string; colors?: Color[] }
 
-const TIMING_TAGS = new Set(['登場時', '起動', '常時'])
+const TIMING_TAGS = new Set(['登場時', '起動', '起動メイン', '常時'])
 const KEYWORD_TAGS = new Set(['ブロッカー'])
 const TRIGGER_PREFIX = 'トリガー:'
 
@@ -42,5 +42,42 @@ export function parseEffectText(text: string): EffectSegment[] {
     segments.push({ kind: 'text', value: text.slice(lastIndex) })
   }
 
+  return segments
+}
+
+export type HashtagSegment = { kind: 'text'; value: string } | { kind: 'hashtag'; tag: string }
+
+/**
+ * 本文中の「#タグ名」を見つけて分解する（実在するタグ名の一覧 knownTags と照らし合わせる）。
+ * 「#」の直後から一番長く一致するタグ名までを切り出す（例: 「#お嬢様か」→タグ名は「お嬢様」、「か」は普通の文章）。
+ * 一致するタグ名が無い「#」はそのまま文章として扱う。
+ */
+export function splitHashtags(text: string, knownTags: Set<string>): HashtagSegment[] {
+  if (knownTags.size === 0 || !text.includes('#')) return [{ kind: 'text', value: text }]
+
+  const sortedTags = [...knownTags].sort((a, b) => b.length - a.length)
+  const segments: HashtagSegment[] = []
+  let buffer = ''
+  let i = 0
+
+  while (i < text.length) {
+    if (text[i] === '#') {
+      const rest = text.slice(i + 1)
+      const matchedTag = sortedTags.find((tag) => rest.startsWith(tag))
+      if (matchedTag) {
+        if (buffer) {
+          segments.push({ kind: 'text', value: buffer })
+          buffer = ''
+        }
+        segments.push({ kind: 'hashtag', tag: matchedTag })
+        i += 1 + matchedTag.length
+        continue
+      }
+    }
+    buffer += text[i]
+    i += 1
+  }
+
+  if (buffer) segments.push({ kind: 'text', value: buffer })
   return segments
 }

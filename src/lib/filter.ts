@@ -1,4 +1,6 @@
 // カード一覧の絞り込み（CONTENTS.md 5-04）
+import { CLASS_LABEL, COLOR_LABEL, TYPE_LABEL } from './cardLabels'
+import type { ProductMetaRow } from './db'
 import type { Card, CardClass, CardType, Color } from '../types/card'
 
 export type TriState = 'any' | 'yes' | 'no'
@@ -69,12 +71,19 @@ export function matchesFilter(card: Card, filter: FilterState, ownedCountByPrint
   if (filter.powerMax !== null && (card.power ?? Infinity) > filter.powerMax) return false
 
   if (filter.tags.length > 0 && !filter.tags.some((tag) => card.tags.includes(tag))) return false
-  if (filter.rarities.length > 0 && !card.printings.some((printing) => filter.rarities.includes(printing.rarity))) {
+  if (
+    filter.rarities.length > 0 &&
+    !card.printings.some((printing) => printing.rarity !== undefined && filter.rarities.includes(printing.rarity))
+  ) {
     return false
   }
   if (filter.products.length > 0 && !filter.products.some((product) => card.products.includes(product))) return false
 
-  if (filter.limited !== 'any' && card.limited !== (filter.limited === 'yes')) return false
+  if (filter.limited !== 'any') {
+    const hasLimited = card.limited !== null
+    if (filter.limited === 'yes' && !hasLimited) return false
+    if (filter.limited === 'no' && hasLimited) return false
+  }
   if (filter.irisOne !== 'any' && card.irisOne !== (filter.irisOne === 'yes')) return false
   if (filter.keywords.length > 0 && !filter.keywords.some((keyword) => card.keywords.includes(keyword))) return false
 
@@ -112,4 +121,103 @@ export function countActiveConditions(filter: FilterState): number {
 
 export function hasActiveConditions(filter: FilterState): boolean {
   return countActiveConditions(filter) > 0
+}
+
+const OWNED_STATUS_LABEL: Record<OwnedStatus, string> = {
+  any: '指定なし',
+  owned: '持っている',
+  notOwned: '持っていない',
+  lessThanFour: '4枚未満',
+}
+
+const TRI_STATE_LABEL = { yes: 'あり', no: 'なし' } as const
+
+/** 部品05 条件ラベル。1件が1チップ（文言＋そのチップだけ解除する関数） */
+export interface FilterChip {
+  text: string
+  clear: (filter: FilterState) => FilterState
+}
+
+export function buildFilterChips(filter: FilterState, productNameById: Map<string, ProductMetaRow>): FilterChip[] {
+  const chips: FilterChip[] = []
+  if (filter.types.length > 0) {
+    chips.push({
+      text: `種類: ${filter.types.map((type) => TYPE_LABEL[type]).join('・')}`,
+      clear: (f) => ({ ...f, types: DEFAULT_FILTER_STATE.types }),
+    })
+  }
+  if (filter.classes.length > 0) {
+    chips.push({
+      text: `クラス: ${filter.classes.map((c) => CLASS_LABEL[c]).join('・')}`,
+      clear: (f) => ({ ...f, classes: DEFAULT_FILTER_STATE.classes }),
+    })
+  }
+  if (filter.colors.length > 0) {
+    const modeLabel = filter.colorMode === 'all' ? 'すべて含む' : 'いずれかを含む'
+    chips.push({
+      text: `色: ${filter.colors.map((c) => COLOR_LABEL[c]).join('・')}（${modeLabel}）`,
+      clear: (f) => ({ ...f, colors: DEFAULT_FILTER_STATE.colors, colorMode: DEFAULT_FILTER_STATE.colorMode }),
+    })
+  }
+  if (filter.triggerColors.length > 0) {
+    chips.push({
+      text: `トリガー色: ${filter.triggerColors.map((c) => COLOR_LABEL[c]).join('・')}`,
+      clear: (f) => ({ ...f, triggerColors: DEFAULT_FILTER_STATE.triggerColors }),
+    })
+  }
+  if (filter.levelMin !== null || filter.levelMax !== null) {
+    chips.push({
+      text: `Lv: ${filter.levelMin ?? ''}〜${filter.levelMax ?? ''}`,
+      clear: (f) => ({ ...f, levelMin: null, levelMax: null }),
+    })
+  }
+  if (filter.powerMin !== null || filter.powerMax !== null) {
+    chips.push({
+      text: `パワー: ${filter.powerMin ?? ''}〜${filter.powerMax ?? ''}`,
+      clear: (f) => ({ ...f, powerMin: null, powerMax: null }),
+    })
+  }
+  if (filter.tags.length > 0) {
+    chips.push({
+      text: `#タグ: ${filter.tags.join('・')}`,
+      clear: (f) => ({ ...f, tags: DEFAULT_FILTER_STATE.tags }),
+    })
+  }
+  if (filter.rarities.length > 0) {
+    chips.push({
+      text: `レアリティ: ${filter.rarities.join('・')}`,
+      clear: (f) => ({ ...f, rarities: DEFAULT_FILTER_STATE.rarities }),
+    })
+  }
+  if (filter.products.length > 0) {
+    chips.push({
+      text: `収録商品: ${filter.products.map((id) => productNameById.get(id)?.name ?? id).join('・')}`,
+      clear: (f) => ({ ...f, products: DEFAULT_FILTER_STATE.products }),
+    })
+  }
+  if (filter.limited !== 'any') {
+    chips.push({
+      text: `限定: ${TRI_STATE_LABEL[filter.limited]}`,
+      clear: (f) => ({ ...f, limited: DEFAULT_FILTER_STATE.limited }),
+    })
+  }
+  if (filter.irisOne !== 'any') {
+    chips.push({
+      text: `IRIS ONE: ${TRI_STATE_LABEL[filter.irisOne]}`,
+      clear: (f) => ({ ...f, irisOne: DEFAULT_FILTER_STATE.irisOne }),
+    })
+  }
+  if (filter.keywords.length > 0) {
+    chips.push({
+      text: `キーワード能力: ${filter.keywords.join('・')}`,
+      clear: (f) => ({ ...f, keywords: DEFAULT_FILTER_STATE.keywords }),
+    })
+  }
+  if (filter.ownedStatus !== 'any') {
+    chips.push({
+      text: `所持状況: ${OWNED_STATUS_LABEL[filter.ownedStatus]}`,
+      clear: (f) => ({ ...f, ownedStatus: DEFAULT_FILTER_STATE.ownedStatus }),
+    })
+  }
+  return chips
 }

@@ -39,7 +39,14 @@ export function FilterDialog({
   const allTags = useMemo(() => Array.from(new Set(allCards.flatMap((card) => card.tags))).sort(), [allCards])
   const allKeywords = useMemo(() => Array.from(new Set(allCards.flatMap((card) => card.keywords))).sort(), [allCards])
   const allRarities = useMemo(
-    () => Array.from(new Set(allCards.flatMap((card) => card.printings.map((printing) => printing.rarity)))).sort(),
+    () =>
+      Array.from(
+        new Set(
+          allCards
+            .flatMap((card) => card.printings.map((printing) => printing.rarity))
+            .filter((rarity): rarity is string => rarity !== undefined),
+        ),
+      ).sort(),
     [allCards],
   )
   const allProducts = useMemo(

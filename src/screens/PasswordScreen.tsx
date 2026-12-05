@@ -8,6 +8,7 @@ import type { PasswordReason } from '../hooks/useCardDataBootstrap'
 const DESCRIPTION: Record<PasswordReason, string> = {
   first: 'カードデータを開くためのパスワードを入力してください。',
   'key-invalid': 'カードデータが新しくなりました。パスワードを入力してください。',
+  'key-cleared': '鍵を消去しました。もう一度パスワードを入力してください。',
 }
 
 export function PasswordScreen({

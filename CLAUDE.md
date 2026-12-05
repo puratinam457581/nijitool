@@ -93,6 +93,11 @@
 - **カード番号（id）が唯一の目印**です（例: `NJ-BP01-045`）。4枚制限もデッキコードも、この番号で数えます。
 - パラレル版は別のカードにせず、1枚の中の「印刷違い（printings）」として持ちます。
 - 主な項目: `id, name, nameKana, type(liver/event/stage/channel), class(sol/luna/comet/stella), level, power, colors(R O Y G B I V の配列), triggerColors, tags, limited, irisOne, keywords, text, relatedLivers, products, reprintOf, printings[{printingId, rarity, image}]`
+- **`limited`（【限定】）の形**: `{ kind: "name" | "tag" | "selfTag"; value: string } | null`。条件が無いカードは `null`。
+  - `kind: "name"`: `value` にはライバー名（自分自身や特定のライバーの名前）を入れます。そのデッキの**チャンネルカードの `relatedLivers`**（ライバー名の配列）に `value` が含まれているときだけ、そのデッキに入れられます。
+  - `kind: "tag"`: `value` にはタグ名（`#` なし）を入れます。そのデッキの**チャンネルカードの `tags`** に `value` が含まれているときだけ、そのデッキに入れられます。
+  - `kind: "selfTag"`: 実物カードの「限定:同じ#」に対応（`value` は使わず空文字）。**このカード自身の `tags`** と、そのデッキの**チャンネルカードの `tags`** に、1つでも共通するタグがあればそのデッキに入れられます。**【暫定仕様・2026-12-06】** 公式の詳細ルールが未確定なため「1つでも共通すればOK」という最も緩い解釈で実装。正式ルールが分かり次第見直す。
+  - 絞り込みの「限定 あり／なし」は、`limited` が `null` かどうかで判定します（`null` = なし）。
 - 効果テキストは、データの中では `【登場時】` `【トリガー:R/B】` のように決まった【】の表記で書きます。画面ではラベル風に見せ、コピーしたときは元の【】の文字に戻します（DESIGN.md 5-2）。
 - 画像は WebP の小（幅200px前後）と大（幅600px前後）。**商品（弾）ごとにまとめて暗号化**します。
 - `manifest.json` は暗号化せず、データの版と各ファイルの更新状況を持ちます。端末は変わったファイルだけを取り直します。
@@ -177,10 +182,12 @@
 | コマンド | 内容 |
 | --- | --- |
 | `npm run dev` | 開発用サーバーを起動 |
-| `npm run build` | 公開用に組み立て |
+| `npm run build` | 動作確認用に組み立て（`/`のまま） |
+| `npm run build:pages` | GitHub Pages公開用に組み立て（base を `/nijitool/` にする。GitHub Actionsが使う） |
 | `npm test` | Vitest のテスト |
 | `npm run test:e2e` | Playwright の画面確認 |
 | `npm run dummy` | ダミーカードと仮画像を作り、テスト用パスワードで暗号化 |
+| `npm run import-images` | `private-data/raw-images/`の本物画像を`private-data/products/<弾コード>/`の正式な形に組み立てる（カードデータの骨組みのみ。名前・効果テキスト等は手で追記） |
 | `npm run encrypt` | `private-data/` の元データを暗号化して `public/data/` に出力（パスワードは実行時に入力） |
 | `npm run input` | カードの入力ページを起動（後で作る） |
 

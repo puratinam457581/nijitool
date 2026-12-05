@@ -4,8 +4,7 @@ import { Search, X } from 'lucide-react'
 import { db, type OwnedCountRow, type ProductMetaRow } from '../lib/db'
 import { searchCards } from '../lib/search'
 import type { Card } from '../types/card'
-import { CLASS_LABEL, COLOR_LABEL, TYPE_LABEL } from '../lib/cardLabels'
-import { DEFAULT_FILTER_STATE, countActiveConditions, filterCards, type FilterState } from '../lib/filter'
+import { DEFAULT_FILTER_STATE, buildFilterChips, countActiveConditions, filterCards, type FilterState } from '../lib/filter'
 import { DEFAULT_SORT_OPTION, sortCards, sortOptionLabel, type SortOption } from '../lib/sort'
 import { CardDetailDialog } from '../components/CardDetailDialog'
 import { CardThumbnail } from '../components/CardThumbnail'
@@ -14,104 +13,6 @@ import { ChannelSelectDialog } from '../components/ChannelSelectDialog'
 import { FilterDialog } from '../components/FilterDialog'
 import { Segmented } from '../components/Segmented'
 import { SortDialog } from '../components/SortDialog'
-
-const OWNED_STATUS_LABEL: Record<FilterState['ownedStatus'], string> = {
-  any: '指定なし',
-  owned: '持っている',
-  notOwned: '持っていない',
-  lessThanFour: '4枚未満',
-}
-
-const TRI_STATE_LABEL = { yes: 'あり', no: 'なし' } as const
-
-interface FilterChip {
-  text: string
-  clear: (filter: FilterState) => FilterState
-}
-
-function buildFilterChips(filter: FilterState, productNameById: Map<string, ProductMetaRow>): FilterChip[] {
-  const chips: FilterChip[] = []
-  if (filter.types.length > 0) {
-    chips.push({
-      text: `種類: ${filter.types.map((type) => TYPE_LABEL[type]).join('・')}`,
-      clear: (f) => ({ ...f, types: DEFAULT_FILTER_STATE.types }),
-    })
-  }
-  if (filter.classes.length > 0) {
-    chips.push({
-      text: `クラス: ${filter.classes.map((c) => CLASS_LABEL[c]).join('・')}`,
-      clear: (f) => ({ ...f, classes: DEFAULT_FILTER_STATE.classes }),
-    })
-  }
-  if (filter.colors.length > 0) {
-    const modeLabel = filter.colorMode === 'all' ? 'すべて含む' : 'いずれかを含む'
-    chips.push({
-      text: `色: ${filter.colors.map((c) => COLOR_LABEL[c]).join('・')}（${modeLabel}）`,
-      clear: (f) => ({ ...f, colors: DEFAULT_FILTER_STATE.colors, colorMode: DEFAULT_FILTER_STATE.colorMode }),
-    })
-  }
-  if (filter.triggerColors.length > 0) {
-    chips.push({
-      text: `トリガー色: ${filter.triggerColors.map((c) => COLOR_LABEL[c]).join('・')}`,
-      clear: (f) => ({ ...f, triggerColors: DEFAULT_FILTER_STATE.triggerColors }),
-    })
-  }
-  if (filter.levelMin !== null || filter.levelMax !== null) {
-    chips.push({
-      text: `Lv: ${filter.levelMin ?? ''}〜${filter.levelMax ?? ''}`,
-      clear: (f) => ({ ...f, levelMin: null, levelMax: null }),
-    })
-  }
-  if (filter.powerMin !== null || filter.powerMax !== null) {
-    chips.push({
-      text: `パワー: ${filter.powerMin ?? ''}〜${filter.powerMax ?? ''}`,
-      clear: (f) => ({ ...f, powerMin: null, powerMax: null }),
-    })
-  }
-  if (filter.tags.length > 0) {
-    chips.push({
-      text: `#タグ: ${filter.tags.join('・')}`,
-      clear: (f) => ({ ...f, tags: DEFAULT_FILTER_STATE.tags }),
-    })
-  }
-  if (filter.rarities.length > 0) {
-    chips.push({
-      text: `レアリティ: ${filter.rarities.join('・')}`,
-      clear: (f) => ({ ...f, rarities: DEFAULT_FILTER_STATE.rarities }),
-    })
-  }
-  if (filter.products.length > 0) {
-    chips.push({
-      text: `収録商品: ${filter.products.map((id) => productNameById.get(id)?.name ?? id).join('・')}`,
-      clear: (f) => ({ ...f, products: DEFAULT_FILTER_STATE.products }),
-    })
-  }
-  if (filter.limited !== 'any') {
-    chips.push({
-      text: `限定: ${TRI_STATE_LABEL[filter.limited]}`,
-      clear: (f) => ({ ...f, limited: DEFAULT_FILTER_STATE.limited }),
-    })
-  }
-  if (filter.irisOne !== 'any') {
-    chips.push({
-      text: `IRIS ONE: ${TRI_STATE_LABEL[filter.irisOne]}`,
-      clear: (f) => ({ ...f, irisOne: DEFAULT_FILTER_STATE.irisOne }),
-    })
-  }
-  if (filter.keywords.length > 0) {
-    chips.push({
-      text: `キーワード能力: ${filter.keywords.join('・')}`,
-      clear: (f) => ({ ...f, keywords: DEFAULT_FILTER_STATE.keywords }),
-    })
-  }
-  if (filter.ownedStatus !== 'any') {
-    chips.push({
-      text: `所持状況: ${OWNED_STATUS_LABEL[filter.ownedStatus]}`,
-      clear: (f) => ({ ...f, ownedStatus: DEFAULT_FILTER_STATE.ownedStatus }),
-    })
-  }
-  return chips
-}
 
 type DisplayMode = 'grid' | 'text' | 'table'
 type ImageSize = 'small' | 'medium' | 'large'
@@ -150,7 +51,12 @@ function groupByProduct(cards: Card[]): { productId: string; cards: Card[] }[] {
   return groups
 }
 
-export function CardListScreen() {
+interface CardListScreenProps {
+  /** 誤りメモ保存時のトースト表示用。省略可 */
+  onShowToast?: (message: string) => void
+}
+
+export function CardListScreen({ onShowToast }: CardListScreenProps) {
   const [cards, setCards] = useState<Card[] | null>(null)
   const [products, setProducts] = useState<ProductMetaRow[]>([])
   const [ownedCounts, setOwnedCounts] = useState<OwnedCountRow[]>([])
@@ -210,6 +116,7 @@ export function CardListScreen() {
   }, [cards])
 
   const channels = useMemo(() => (cards ?? []).filter((card) => card.type === 'channel'), [cards])
+  const knownTags = useMemo(() => new Set((cards ?? []).flatMap((card) => card.tags)), [cards])
   const selectedChannel = selectedChannelId ? (cardsById.get(selectedChannelId) ?? null) : null
 
   const searchedCards = useMemo(() => (cards ? searchCards(cards, keyword) : []), [cards, keyword])
@@ -247,7 +154,7 @@ export function CardListScreen() {
   }
 
   return (
-    <div className="flex h-screen flex-col bg-background">
+    <div className="flex h-full flex-col bg-background">
       <div className="flex flex-wrap items-center gap-1.5 border-b border-border bg-surface px-3 py-3 sm:gap-2 sm:px-4">
         <div className="relative min-w-[200px] flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-muted" />
@@ -452,7 +359,9 @@ export function CardListScreen() {
             setKeyword(tag)
             setSelectedCardId(null)
           }}
+          knownTags={knownTags}
           onClose={() => setSelectedCardId(null)}
+          onMistakeNoteSaved={onShowToast}
         />
       )}
     </div>

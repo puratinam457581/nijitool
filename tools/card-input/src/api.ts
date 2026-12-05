@@ -1,0 +1,76 @@
+// /api/... を呼ぶだけの薄いラッパー
+import type { Candidates, Card, InputStatus, LiverCandidate, ProductDetail, ProductSummary } from './types'
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, init)
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { error?: string } | null
+    throw new Error(body?.error ?? `${res.status} ${res.statusText}`)
+  }
+  return res.json() as Promise<T>
+}
+
+export function fetchProducts(): Promise<ProductSummary[]> {
+  return request('/api/products')
+}
+
+export function fetchProductDetail(code: string): Promise<ProductDetail> {
+  return request(`/api/products/${encodeURIComponent(code)}`)
+}
+
+export function saveCard(code: string, card: Card): Promise<void> {
+  return request(`/api/products/${encodeURIComponent(code)}/cards/${encodeURIComponent(card.id)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(card),
+  })
+}
+
+export function saveStatus(code: string, cardId: string, status: InputStatus): Promise<void> {
+  return request(`/api/products/${encodeURIComponent(code)}/status/${encodeURIComponent(cardId)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(status),
+  })
+}
+
+export function fetchCandidates(): Promise<Candidates> {
+  return request('/api/candidates')
+}
+
+export function addLiverCandidate(candidate: LiverCandidate): Promise<LiverCandidate[]> {
+  return request('/api/candidates/livers', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(candidate),
+  })
+}
+
+export function addTagCandidate(tag: string): Promise<string[]> {
+  return request('/api/candidates/tags', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tag }),
+  })
+}
+
+export function addBracketTemplate(label: string, kind: 'fixed' | 'trigger'): Promise<Candidates['bracketTemplates']> {
+  return request('/api/candidates/bracket-templates', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ label, kind }),
+  })
+}
+
+export function removeBracketTemplate(label: string): Promise<Candidates['bracketTemplates']> {
+  return request(`/api/candidates/bracket-templates/${encodeURIComponent(label)}`, { method: 'DELETE' })
+}
+
+export async function fetchTagsForName(name: string): Promise<string[] | null> {
+  const result = await request<{ tags: string[] | null }>(`/api/name-tags/${encodeURIComponent(name)}`)
+  return result.tags
+}
+
+export function rawImageUrl(code: string, printingId: string): string {
+  return `/raw-image/${encodeURIComponent(code)}/${encodeURIComponent(printingId)}`
+}

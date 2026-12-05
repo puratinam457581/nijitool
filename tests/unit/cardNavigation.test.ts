@@ -12,7 +12,7 @@ function makeCard(id: string): Card {
     colors: ['R'],
     triggerColors: [],
     tags: [],
-    limited: false,
+    limited: null,
     irisOne: false,
     keywords: [],
     text: '',

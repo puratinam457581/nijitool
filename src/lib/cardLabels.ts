@@ -1,8 +1,8 @@
 // カードの種類・クラス・色などの表示用ラベル（複数のコンポーネントで共通に使う）
-import type { Card, CardClass, Color } from '../types/card'
+import type { Card, CardClass, Color, Printing, PrintingKind } from '../types/card'
 
 export const TYPE_LABEL: Record<Card['type'], string> = {
-  liver: 'リバー',
+  liver: 'ライバー',
   event: 'イベント',
   stage: 'ステージ',
   channel: 'チャンネル',
@@ -23,4 +23,16 @@ export const COLOR_LABEL: Record<Color, string> = {
   B: '青',
   I: '藍',
   V: '紫',
+}
+
+export const PRINTING_KIND_LABEL: Record<PrintingKind, string> = {
+  normal: '通常',
+  parallel: 'パラレル',
+  special: '特別イラスト',
+  specialSigned: '特別イラスト＋サイン',
+}
+
+/** 印刷違いの表示用の短い文字列。レアリティが決まっていれば優先し、無ければ版の種類を出す */
+export function printingDisplayLabel(printing: Printing): string {
+  return printing.rarity ?? PRINTING_KIND_LABEL[printing.kind ?? 'normal']
 }

@@ -3,8 +3,9 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { getAdjacentCard } from '../lib/cardNavigation'
-import { TYPE_LABEL } from '../lib/cardLabels'
+import { printingDisplayLabel, TYPE_LABEL } from '../lib/cardLabels'
 import { getImageUrl } from '../lib/images'
+import { addMistakeNote } from '../lib/mistakeNotes'
 import { setOwnedCount } from '../lib/ownedCounts'
 import type { ProductMetaRow } from '../lib/db'
 import type { Card } from '../types/card'
@@ -16,6 +17,16 @@ import { EffectText } from './EffectText'
 import { Rarity } from './Rarity'
 import { Stepper } from './Stepper'
 
+/** デッキ編成から開いたときだけ渡す。デッキ内の枚数の増減・印刷違いの反映用 */
+export interface DeckContext {
+  count: number
+  limit: number
+  onChange: (count: number) => void
+  /** このデッキで使っている印刷違い。デッキに入っていなければ null */
+  printingId: string | null
+  onPrintingChange: (printingId: string) => void
+}
+
 interface CardDetailDialogProps {
   card: Card
   orderedCards: Card[]
@@ -25,7 +36,12 @@ interface CardDetailDialogProps {
   onOwnedCountChange: (printingId: string, count: number) => void
   onSelectCard: (cardId: string) => void
   onTagClick: (tag: string) => void
+  /** 効果テキスト中の「#タグ名」をボタンにするための、実在するタグ名の一覧。省略時はボタン化しない */
+  knownTags?: Set<string>
   onClose: () => void
+  deckContext?: DeckContext
+  /** 誤りメモを保存したときに呼ぶ（トースト表示用）。省略可 */
+  onMistakeNoteSaved?: (message: string) => void
 }
 
 export function CardDetailDialog({
@@ -37,14 +53,30 @@ export function CardDetailDialog({
   onOwnedCountChange,
   onSelectCard,
   onTagClick,
+  knownTags,
   onClose,
+  deckContext,
+  onMistakeNoteSaved,
 }: CardDetailDialogProps) {
-  const [selectedPrintingId, setSelectedPrintingId] = useState(card.printings[0].printingId)
+  const [selectedPrintingId, setSelectedPrintingId] = useState(deckContext?.printingId ?? card.printings[0].printingId)
   const [imageUrl, setImageUrl] = useState<string | null>(null)
+  const [isMistakeNoteOpen, setIsMistakeNoteOpen] = useState(false)
+  const [mistakeMemo, setMistakeMemo] = useState('')
 
   useEffect(() => {
-    setSelectedPrintingId(card.printings[0].printingId)
-  }, [card.id])
+    setSelectedPrintingId(deckContext?.printingId ?? card.printings[0].printingId)
+    setIsMistakeNoteOpen(false)
+    setMistakeMemo('')
+  }, [card.id, deckContext?.printingId])
+
+  async function handleSaveMistakeNote() {
+    const memo = mistakeMemo.trim()
+    if (!memo) return
+    await addMistakeNote(card.id, memo)
+    setIsMistakeNoteOpen(false)
+    setMistakeMemo('')
+    onMistakeNoteSaved?.('メモを保存しました')
+  }
 
   const selectedPrinting = card.printings.find((p) => p.printingId === selectedPrintingId) ?? card.printings[0]
 
@@ -102,14 +134,17 @@ export function CardDetailDialog({
                 <button
                   key={printing.printingId}
                   type="button"
-                  onClick={() => setSelectedPrintingId(printing.printingId)}
+                  onClick={() => {
+                    setSelectedPrintingId(printing.printingId)
+                    if (deckContext?.printingId) deckContext.onPrintingChange(printing.printingId)
+                  }}
                   className={`rounded-full border px-3 py-1 text-xs font-bold ${
                     printing.printingId === selectedPrintingId
                       ? 'border-primary bg-primary text-white'
                       : 'border-border text-text-muted'
                   }`}
                 >
-                  <Rarity rarity={printing.rarity} />
+                  <Rarity rarity={printingDisplayLabel(printing)} />
                 </button>
               ))}
             </div>
@@ -171,19 +206,25 @@ export function CardDetailDialog({
                 </div>
               </DetailRow>
             )}
-            {card.limited && <DetailRow label="限定">あり</DetailRow>}
+            {card.limited && (
+              <DetailRow label="限定">
+                {card.limited.kind === 'name'
+                  ? `あり（${cardsById.get(card.limited.value)?.name ?? card.limited.value}限定）`
+                  : `あり（#${card.limited.value}限定）`}
+              </DetailRow>
+            )}
             {card.irisOne && <DetailRow label="IRIS ONE">あり</DetailRow>}
             {card.keywords.length > 0 && <DetailRow label="キーワード能力">{card.keywords.join('、')}</DetailRow>}
           </dl>
 
           <div className="mt-4">
-            <EffectText text={card.text} />
+            <EffectText text={card.text} knownTags={knownTags} onTagClick={onTagClick} />
           </div>
 
           <dl className="mt-4 flex flex-col gap-3 text-sm">
             <DetailRow label="カード番号">{card.id}</DetailRow>
             <DetailRow label="レアリティ">
-              <Rarity rarity={selectedPrinting.rarity} />
+              <Rarity rarity={printingDisplayLabel(selectedPrinting)} />
             </DetailRow>
             <DetailRow label="収録商品">{productNames}</DetailRow>
           </dl>
@@ -194,10 +235,10 @@ export function CardDetailDialog({
               {card.printings.map((printing) => (
                 <div key={printing.printingId} className="flex items-center justify-between">
                   <span className="text-sm text-text-main">
-                    <Rarity rarity={printing.rarity} />
+                    <Rarity rarity={printingDisplayLabel(printing)} />
                   </span>
                   <Stepper
-                    label={printing.rarity}
+                    label={printingDisplayLabel(printing)}
                     value={ownedCountByPrintingId.get(printing.printingId) ?? 0}
                     onChange={(value) => {
                       onOwnedCountChange(printing.printingId, value)
@@ -209,6 +250,19 @@ export function CardDetailDialog({
             </div>
             <p className="mt-2 text-right font-display font-bold text-primary">合計 ×{totalOwned}</p>
           </div>
+
+          {deckContext && (
+            <div className="mt-6 border-t border-border pt-4">
+              <h3 className="text-sm font-bold text-text-muted">デッキ内</h3>
+              <div className="mt-2 flex items-center justify-between">
+                <span className="text-sm text-text-main">このデッキに入れる枚数</span>
+                <Stepper label="デッキ内" value={deckContext.count} max={deckContext.limit} onChange={deckContext.onChange} />
+              </div>
+              <p className="mt-2 text-right font-display font-bold text-primary">
+                {deckContext.count}/{deckContext.limit}
+              </p>
+            </div>
+          )}
 
           {relatedCards.length > 0 && (
             <div className="mt-6 border-t border-border pt-4">
@@ -226,6 +280,53 @@ export function CardDetailDialog({
               </div>
             </div>
           )}
+
+          <div className="mt-6 border-t border-border pt-4">
+            {isMistakeNoteOpen ? (
+              <div className="flex flex-col gap-2">
+                <label className="text-sm font-bold text-text-muted" htmlFor="mistake-memo">
+                  誤りをメモ
+                </label>
+                <textarea
+                  id="mistake-memo"
+                  autoFocus
+                  value={mistakeMemo}
+                  onChange={(event) => setMistakeMemo(event.target.value)}
+                  placeholder="データの誤りに気づいたら、ここに書いておけます"
+                  rows={2}
+                  className="w-full rounded-md border border-border px-3 py-2 text-sm text-text-main outline-none focus:border-secondary"
+                />
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMistakeNoteOpen(false)
+                      setMistakeMemo('')
+                    }}
+                    className="rounded-full border border-border px-4 py-2 text-xs font-bold text-text-main hover:border-secondary"
+                  >
+                    キャンセル
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveMistakeNote()}
+                    disabled={!mistakeMemo.trim()}
+                    className="rounded-full bg-primary px-4 py-2 text-xs font-bold text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    保存
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setIsMistakeNoteOpen(true)}
+                className="text-sm font-bold text-secondary hover:underline"
+              >
+                誤りをメモ
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </Dialog>

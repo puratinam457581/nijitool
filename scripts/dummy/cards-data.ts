@@ -18,7 +18,8 @@ export const DUMMY_PRODUCTS: DummyProduct[] = [
 export const DUMMY_CARDS: Card[] = [
   // --- DM01: はじまりの弾 -------------------------------------------------
   {
-    // 役割: ソルのチャンネル（デッキ作成の起点、クラス一致チェックの基準）
+    // 役割: ソルのチャンネル（デッキ作成の起点、クラス一致チェックの基準）。
+    // relatedLivers に「歌うたいのメロ」の名前を持つ＝【限定（名前）】のメロが入れられる側の確認用
     id: 'NJ-DM01-001',
     name: '陽だまりチャンネル',
     nameKana: 'ひだまりちゃんねる',
@@ -27,13 +28,13 @@ export const DUMMY_CARDS: Card[] = [
     colors: ['R'],
     triggerColors: ['R', 'O'],
     tags: [],
-    limited: false,
+    limited: null,
     irisOne: false,
     keywords: [],
     text: '【常時】このチャンネルを選んだデッキは、ソルクラスのカードで組む。',
-    relatedLivers: [],
+    relatedLivers: ['歌うたいのメロ'],
     products: ['DM01'],
-    printings: [{ printingId: 'NJ-DM01-001-N', rarity: 'C', image: 'NJ-DM01-001-N' }],
+    printings: [{ printingId: 'NJ-DM01-001', rarity: 'C', image: 'NJ-DM01-001' }],
   },
   {
     // 役割: ルナのチャンネル
@@ -45,13 +46,13 @@ export const DUMMY_CARDS: Card[] = [
     colors: ['B'],
     triggerColors: ['B', 'I'],
     tags: [],
-    limited: false,
+    limited: null,
     irisOne: false,
     keywords: [],
     text: '【常時】このチャンネルを選んだデッキは、ルナクラスのカードで組む。',
     relatedLivers: [],
     products: ['DM01'],
-    printings: [{ printingId: 'NJ-DM01-002-N', rarity: 'C', image: 'NJ-DM01-002-N' }],
+    printings: [{ printingId: 'NJ-DM01-002', rarity: 'C', image: 'NJ-DM01-002' }],
   },
   {
     // 役割: 単色・低Lv・タグありの基本カード
@@ -65,16 +66,17 @@ export const DUMMY_CARDS: Card[] = [
     colors: ['R'],
     triggerColors: [],
     tags: ['ゲーマー'],
-    limited: false,
+    limited: null,
     irisOne: false,
     keywords: [],
     text: '【登場時】自分の山札の上から1枚を見る。',
     relatedLivers: [],
     products: ['DM01'],
-    printings: [{ printingId: 'NJ-DM01-003-N', rarity: 'C', image: 'NJ-DM01-003-N' }],
+    printings: [{ printingId: 'NJ-DM01-003', rarity: 'C', image: 'NJ-DM01-003' }],
   },
   {
-    // 役割: 複数色・トリガー・ブロッカー・【限定】・中Lv
+    // 役割: 複数色・トリガー・ブロッカー・【限定（名前）】・中Lv。
+    // 陽だまりチャンネル（relatedLiversに自分の名前あり）のデッキでは入れられる＝「合うもの」の確認用
     id: 'NJ-DM01-004',
     name: '歌うたいのメロ',
     nameKana: 'うたうたいのめろ',
@@ -85,13 +87,13 @@ export const DUMMY_CARDS: Card[] = [
     colors: ['R', 'O'],
     triggerColors: ['R'],
     tags: ['歌'],
-    limited: true,
+    limited: { kind: 'name', value: '歌うたいのメロ' },
     irisOne: false,
     keywords: ['ブロッカー'],
-    text: '【限定】ソルクラスのデッキでのみ使用できる。\n【ブロッカー】',
+    text: '【限定】陽だまりチャンネルのデッキでのみ使用できる。\n【ブロッカー】',
     relatedLivers: [],
     products: ['DM01'],
-    printings: [{ printingId: 'NJ-DM01-004-N', rarity: 'R', image: 'NJ-DM01-004-N' }],
+    printings: [{ printingId: 'NJ-DM01-004', rarity: 'R', image: 'NJ-DM01-004' }],
   },
   {
     // 役割: 最高Lv・IRIS ONE・長い名前（表示崩れ確認用）・関連カードあり
@@ -105,13 +107,13 @@ export const DUMMY_CARDS: Card[] = [
     colors: ['B'],
     triggerColors: ['B', 'I'],
     tags: ['歌', 'IRIS ONE'],
-    limited: false,
+    limited: null,
     irisOne: true,
     keywords: [],
     text: '【登場時】相手のカードを1枚選び、パワーを-3000する。この効果は1ターンに1回しか使えない。\n【1ターンに1回】',
-    relatedLivers: ['NJ-DM01-011'],
+    relatedLivers: ['若葉の守人・グリーネ'],
     products: ['DM01'],
-    printings: [{ printingId: 'NJ-DM01-005-N', rarity: 'UR', image: 'NJ-DM01-005-N' }],
+    printings: [{ printingId: 'NJ-DM01-005', rarity: 'UR', image: 'NJ-DM01-005' }],
   },
   {
     // 役割: Lv0の表示確認用
@@ -125,13 +127,13 @@ export const DUMMY_CARDS: Card[] = [
     colors: ['I'],
     triggerColors: [],
     tags: [],
-    limited: false,
+    limited: null,
     irisOne: false,
     keywords: [],
     text: '【常時】このカードは手札からコストを支払わずに登場できる。',
     relatedLivers: [],
     products: ['DM01'],
-    printings: [{ printingId: 'NJ-DM01-006-N', rarity: 'C', image: 'NJ-DM01-006-N' }],
+    printings: [{ printingId: 'NJ-DM01-006', rarity: 'C', image: 'NJ-DM01-006' }],
   },
   {
     // 役割: イベント（Lv・パワーが無い）・長い効果テキスト
@@ -143,7 +145,7 @@ export const DUMMY_CARDS: Card[] = [
     colors: ['O'],
     triggerColors: [],
     tags: ['コラボ'],
-    limited: false,
+    limited: null,
     irisOne: false,
     keywords: [],
     text:
@@ -152,7 +154,7 @@ export const DUMMY_CARDS: Card[] = [
       '【1ターンに1回】このカード自身は1つのデッキに1枚までしか入れられない、という制限はない（通常の4枚制限のみ）。',
     relatedLivers: [],
     products: ['DM01'],
-    printings: [{ printingId: 'NJ-DM01-007-N', rarity: 'R', image: 'NJ-DM01-007-N' }],
+    printings: [{ printingId: 'NJ-DM01-007', rarity: 'R', image: 'NJ-DM01-007' }],
   },
   {
     // 役割: ステージ（Lv・パワーが無い）
@@ -164,13 +166,13 @@ export const DUMMY_CARDS: Card[] = [
     colors: ['B'],
     triggerColors: [],
     tags: [],
-    limited: false,
+    limited: null,
     irisOne: false,
     keywords: [],
-    text: '【常時】自分のルナクラスのリバーのパワーを+1000する。',
+    text: '【常時】自分のルナクラスのライバーのパワーを+1000する。',
     relatedLivers: [],
     products: ['DM01'],
-    printings: [{ printingId: 'NJ-DM01-008-N', rarity: 'R', image: 'NJ-DM01-008-N' }],
+    printings: [{ printingId: 'NJ-DM01-008', rarity: 'R', image: 'NJ-DM01-008' }],
   },
   {
     // 役割: 3色の複数色カード（色分布の確認用）
@@ -184,16 +186,16 @@ export const DUMMY_CARDS: Card[] = [
     colors: ['R', 'O', 'Y'],
     triggerColors: ['R', 'O', 'Y'],
     tags: ['ゲーマー'],
-    limited: false,
+    limited: null,
     irisOne: false,
     keywords: [],
     text: '【トリガー:R/O/Y】このカードを手札に加える。',
     relatedLivers: [],
     products: ['DM01'],
-    printings: [{ printingId: 'NJ-DM01-009-N', rarity: 'SR', image: 'NJ-DM01-009-N' }],
+    printings: [{ printingId: 'NJ-DM01-009', rarity: 'SR', image: 'NJ-DM01-009' }],
   },
   {
-    // 役割: パラレル★（印刷違い2件）の確認用
+    // 役割: 特別イラスト＋サイン版（印刷違い2件）の確認用
     id: 'NJ-DM01-010',
     name: '紫煙のヴィオラ',
     nameKana: 'しえんのゔぃおら',
@@ -204,15 +206,20 @@ export const DUMMY_CARDS: Card[] = [
     colors: ['V'],
     triggerColors: [],
     tags: [],
-    limited: false,
+    limited: null,
     irisOne: false,
     keywords: [],
     text: '【登場時】自分の手札を1枚捨て、カードを1枚引く。',
     relatedLivers: [],
     products: ['DM01'],
     printings: [
-      { printingId: 'NJ-DM01-010-N', rarity: 'R', image: 'NJ-DM01-010-N' },
-      { printingId: 'NJ-DM01-010-SRP', rarity: 'SR★', image: 'NJ-DM01-010-SRP' },
+      { printingId: 'NJ-DM01-010', rarity: 'R', image: 'NJ-DM01-010' },
+      {
+        printingId: 'NJ-DM01-010-S2',
+        kind: 'specialSigned',
+        rarity: 'SR★★',
+        image: 'NJ-DM01-010-S2',
+      },
     ],
   },
   {
@@ -227,13 +234,13 @@ export const DUMMY_CARDS: Card[] = [
     colors: ['G'],
     triggerColors: ['G'],
     tags: [],
-    limited: false,
+    limited: null,
     irisOne: false,
     keywords: [],
     text: '【登場時】自分のライバーを1体選び、パワーを+2000する。',
-    relatedLivers: ['NJ-DM01-005'],
+    relatedLivers: ['蒼穹を統べる夜明けの歌姫・プラチナウェルス'],
     products: ['DM01'],
-    printings: [{ printingId: 'NJ-DM01-011-N', rarity: 'SR', image: 'NJ-DM01-011-N' }],
+    printings: [{ printingId: 'NJ-DM01-011', rarity: 'SR', image: 'NJ-DM01-011' }],
   },
   {
     // 役割: 複数タグ・未登録の【】表記（フォールバック表示の確認用）
@@ -247,13 +254,13 @@ export const DUMMY_CARDS: Card[] = [
     colors: ['I', 'V'],
     triggerColors: ['I'],
     tags: ['ホラー', '深夜'],
-    limited: false,
+    limited: null,
     irisOne: false,
     keywords: [],
     text: '【登場時】このカードを場に出す。\n【特殊早出し】条件を満たせば、コストを支払わずにこのカードを先に出せる。',
     relatedLivers: [],
     products: ['DM01'],
-    printings: [{ printingId: 'NJ-DM01-012-N', rarity: 'R', image: 'NJ-DM01-012-N' }],
+    printings: [{ printingId: 'NJ-DM01-012', rarity: 'R', image: 'NJ-DM01-012' }],
   },
 
   // --- DM02: つぎの弾 ------------------------------------------------------
@@ -267,13 +274,13 @@ export const DUMMY_CARDS: Card[] = [
     colors: ['G'],
     triggerColors: ['G', 'B'],
     tags: [],
-    limited: false,
+    limited: null,
     irisOne: false,
     keywords: [],
     text: '【常時】このチャンネルを選んだデッキは、コメットクラスのカードで組む。',
     relatedLivers: [],
     products: ['DM02'],
-    printings: [{ printingId: 'NJ-DM02-001-N', rarity: 'C', image: 'NJ-DM02-001-N' }],
+    printings: [{ printingId: 'NJ-DM02-001', rarity: 'C', image: 'NJ-DM02-001' }],
   },
   {
     // 役割: ステラのチャンネル
@@ -285,13 +292,13 @@ export const DUMMY_CARDS: Card[] = [
     colors: ['Y'],
     triggerColors: ['Y', 'V'],
     tags: [],
-    limited: false,
+    limited: null,
     irisOne: false,
     keywords: [],
     text: '【常時】このチャンネルを選んだデッキは、ステラクラスのカードで組む。',
     relatedLivers: [],
     products: ['DM02'],
-    printings: [{ printingId: 'NJ-DM02-002-N', rarity: 'C', image: 'NJ-DM02-002-N' }],
+    printings: [{ printingId: 'NJ-DM02-002', rarity: 'C', image: 'NJ-DM02-002' }],
   },
   {
     // 役割: 単色・低Lvの基本カード（タグをDM01-003と共有し、タグ絞り込みの確認用）
@@ -305,16 +312,17 @@ export const DUMMY_CARDS: Card[] = [
     colors: ['G'],
     triggerColors: [],
     tags: ['ゲーマー'],
-    limited: false,
+    limited: null,
     irisOne: false,
     keywords: [],
     text: '【登場時】カードを1枚引く。',
     relatedLivers: [],
     products: ['DM02'],
-    printings: [{ printingId: 'NJ-DM02-003-N', rarity: 'C', image: 'NJ-DM02-003-N' }],
+    printings: [{ printingId: 'NJ-DM02-003', rarity: 'C', image: 'NJ-DM02-003' }],
   },
   {
-    // 役割: 複数色・【限定】の確認用（DM01-004とは別クラス）
+    // 役割: 複数色・【限定（タグ）】の確認用（DM01-004とは別の判定方法）。
+    // 深海チャンネルはtagsが空のため入れられない＝「合わないもの」の確認用
     id: 'NJ-DM02-004',
     name: '潮騒のネレイド',
     nameKana: 'しおさいのねれいど',
@@ -325,16 +333,16 @@ export const DUMMY_CARDS: Card[] = [
     colors: ['G', 'B'],
     triggerColors: ['G'],
     tags: [],
-    limited: true,
+    limited: { kind: 'tag', value: 'ゲーマー' },
     irisOne: false,
     keywords: [],
-    text: '【限定】コメットクラスのデッキでのみ使用できる。',
+    text: '【限定】「ゲーマー」タグを持つチャンネルのデッキでのみ使用できる。',
     relatedLivers: [],
     products: ['DM02'],
-    printings: [{ printingId: 'NJ-DM02-004-N', rarity: 'R', image: 'NJ-DM02-004-N' }],
+    printings: [{ printingId: 'NJ-DM02-004', rarity: 'R', image: 'NJ-DM02-004' }],
   },
   {
-    // 役割: 最高Lv・パラレル★（印刷違い2件）
+    // 役割: 最高Lv・特別イラスト＋サイン版（印刷違い2件）
     id: 'NJ-DM02-005',
     name: '金色の予言者・ソレイユ',
     nameKana: 'きんいろのよげんしゃ・それいゆ',
@@ -345,15 +353,20 @@ export const DUMMY_CARDS: Card[] = [
     colors: ['Y'],
     triggerColors: ['Y'],
     tags: [],
-    limited: false,
+    limited: null,
     irisOne: false,
     keywords: [],
     text: '【登場時】自分の山札を見て、好きな順番で山札の上に戻す。',
     relatedLivers: [],
     products: ['DM02'],
     printings: [
-      { printingId: 'NJ-DM02-005-N', rarity: 'UR', image: 'NJ-DM02-005-N' },
-      { printingId: 'NJ-DM02-005-URP', rarity: 'UR★', image: 'NJ-DM02-005-URP' },
+      { printingId: 'NJ-DM02-005', rarity: 'UR', image: 'NJ-DM02-005' },
+      {
+        printingId: 'NJ-DM02-005-S2',
+        kind: 'specialSigned',
+        rarity: 'UR★★',
+        image: 'NJ-DM02-005-S2',
+      },
     ],
   },
   {
@@ -368,13 +381,13 @@ export const DUMMY_CARDS: Card[] = [
     colors: ['B'],
     triggerColors: [],
     tags: [],
-    limited: false,
+    limited: null,
     irisOne: false,
     keywords: [],
     text: '【常時】このカードは手札からコストを支払わずに登場できる。',
     relatedLivers: [],
     products: ['DM02'],
-    printings: [{ printingId: 'NJ-DM02-006-N', rarity: 'C', image: 'NJ-DM02-006-N' }],
+    printings: [{ printingId: 'NJ-DM02-006', rarity: 'C', image: 'NJ-DM02-006' }],
   },
   {
     // 役割: イベント（Lv・パワーが無い）
@@ -386,13 +399,13 @@ export const DUMMY_CARDS: Card[] = [
     colors: ['V'],
     triggerColors: [],
     tags: [],
-    limited: false,
+    limited: null,
     irisOne: false,
     keywords: [],
     text: '【登場時】自分のライバーを2体まで選び、パワーを+1000する。',
     relatedLivers: [],
     products: ['DM02'],
-    printings: [{ printingId: 'NJ-DM02-007-N', rarity: 'R', image: 'NJ-DM02-007-N' }],
+    printings: [{ printingId: 'NJ-DM02-007', rarity: 'R', image: 'NJ-DM02-007' }],
   },
   {
     // 役割: ステージ（Lv・パワーが無い）
@@ -404,13 +417,13 @@ export const DUMMY_CARDS: Card[] = [
     colors: ['G'],
     triggerColors: [],
     tags: [],
-    limited: false,
+    limited: null,
     irisOne: false,
     keywords: [],
-    text: '【常時】自分のコメットクラスのリバーのパワーを+1000する。',
+    text: '【常時】自分のコメットクラスのライバーのパワーを+1000する。',
     relatedLivers: [],
     products: ['DM02'],
-    printings: [{ printingId: 'NJ-DM02-008-N', rarity: 'R', image: 'NJ-DM02-008-N' }],
+    printings: [{ printingId: 'NJ-DM02-008', rarity: 'R', image: 'NJ-DM02-008' }],
   },
   {
     // 役割: 3色の複数色カード（色分布の確認用、ステラ側）
@@ -424,13 +437,13 @@ export const DUMMY_CARDS: Card[] = [
     colors: ['Y', 'O', 'R'],
     triggerColors: ['Y', 'O', 'R'],
     tags: [],
-    limited: false,
+    limited: null,
     irisOne: false,
     keywords: [],
     text: '【トリガー:Y/O/R】このカードを手札に加える。',
     relatedLivers: [],
     products: ['DM02'],
-    printings: [{ printingId: 'NJ-DM02-009-N', rarity: 'SR', image: 'NJ-DM02-009-N' }],
+    printings: [{ printingId: 'NJ-DM02-009', rarity: 'SR', image: 'NJ-DM02-009' }],
   },
   {
     // 役割: 再録（reprintOf）の確認用。NJ-DM01-011の再録
@@ -444,14 +457,14 @@ export const DUMMY_CARDS: Card[] = [
     colors: ['G'],
     triggerColors: ['G'],
     tags: [],
-    limited: false,
+    limited: null,
     irisOne: false,
     keywords: [],
     text: '【登場時】自分のライバーを1体選び、パワーを+2000する。',
     relatedLivers: [],
     products: ['DM02'],
     reprintOf: 'NJ-DM01-011',
-    printings: [{ printingId: 'NJ-DM02-010-N', rarity: 'R', image: 'NJ-DM02-010-N' }],
+    printings: [{ printingId: 'NJ-DM02-010', rarity: 'R', image: 'NJ-DM02-010' }],
   },
   {
     // 役割: IRIS ONE 2枚目（別の弾にまたがる「合計1枚まで」チェックの確認用）
@@ -465,13 +478,13 @@ export const DUMMY_CARDS: Card[] = [
     colors: ['V'],
     triggerColors: [],
     tags: ['IRIS ONE'],
-    limited: false,
+    limited: null,
     irisOne: true,
     keywords: [],
     text: '【登場時】自分のライバーを1体選び、パワーを+3000する。この効果は1ターンに1回しか使えない。\n【1ターンに1回】',
     relatedLivers: [],
     products: ['DM02'],
-    printings: [{ printingId: 'NJ-DM02-011-N', rarity: 'UR', image: 'NJ-DM02-011-N' }],
+    printings: [{ printingId: 'NJ-DM02-011', rarity: 'UR', image: 'NJ-DM02-011' }],
   },
   {
     // 役割: 複数タグ・ブロッカー・高Lvの基本カード
@@ -485,12 +498,12 @@ export const DUMMY_CARDS: Card[] = [
     colors: ['Y', 'V'],
     triggerColors: ['Y'],
     tags: ['ゲーマー', '護衛'],
-    limited: false,
+    limited: null,
     irisOne: false,
     keywords: ['ブロッカー'],
     text: '【ブロッカー】\n【常時】このカードが場にある限り、自分のライバーが受けるダメージを-1000する。',
     relatedLivers: [],
     products: ['DM02'],
-    printings: [{ printingId: 'NJ-DM02-012-N', rarity: 'SR', image: 'NJ-DM02-012-N' }],
+    printings: [{ printingId: 'NJ-DM02-012', rarity: 'SR', image: 'NJ-DM02-012' }],
   },
 ]

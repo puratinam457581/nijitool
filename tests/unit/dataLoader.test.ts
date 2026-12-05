@@ -24,7 +24,7 @@ const sampleCard: Card = {
   colors: ['R'],
   triggerColors: [],
   tags: [],
-  limited: false,
+  limited: null,
   irisOne: false,
   keywords: [],
   text: '【登場時】何も起きない。',

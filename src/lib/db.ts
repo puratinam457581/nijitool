@@ -1,6 +1,7 @@
 // 端末内の保存（IndexedDB、Dexie.js）。CLAUDE.md 6-5・6-6・docs/仕様_暗号化.md が正。
 import Dexie, { type EntityTable } from 'dexie'
 import type { Card } from '../types/card'
+import type { Deck } from '../types/deck'
 
 /** 端末に保存する鍵。non-extractable（取り出せない形）で保存する */
 export interface DeviceKeyRow {
@@ -41,6 +42,25 @@ export interface OwnedCountRow {
   count: number
 }
 
+/** 誤りメモ（CONTENTS.md 5-03 要素09・5-12）。カード番号と紐づける（名前は表示時に引く） */
+export interface MistakeNoteRow {
+  id: string
+  cardId: string
+  memo: string
+  /** ISO8601 */
+  createdAt: string
+}
+
+/** 設定（CONTENTS.md 5-11）。今はデッキの自動保存のオン/オフと、デッキ欄の向きだけ持つ */
+export interface SettingsRow {
+  id: 'main'
+  autoSaveDeck: boolean
+  /** デッキ欄の向き（5-07 要素05・5-11 要素02） */
+  deckOrientation?: '10x5' | '5x10'
+  /** 最後にバックアップを書き出した日時（ISO8601。5-11 要素04） */
+  lastBackupAt?: string
+}
+
 class NijitoolDB extends Dexie {
   deviceKey!: EntityTable<DeviceKeyRow, 'id'>
   manifestMeta!: EntityTable<ManifestMetaRow, 'id'>
@@ -48,6 +68,9 @@ class NijitoolDB extends Dexie {
   cards!: EntityTable<Card, 'id'>
   images!: EntityTable<ImageRow, 'printingId'>
   ownedCounts!: EntityTable<OwnedCountRow, 'printingId'>
+  decks!: EntityTable<Deck, 'id'>
+  settings!: EntityTable<SettingsRow, 'id'>
+  mistakeNotes!: EntityTable<MistakeNoteRow, 'id'>
 
   constructor() {
     super('nijitool')
@@ -58,6 +81,15 @@ class NijitoolDB extends Dexie {
       cards: 'id, *products, class, type, level',
       images: 'printingId',
       ownedCounts: 'printingId',
+    })
+    this.version(2).stores({
+      decks: 'id, updatedAt',
+    })
+    this.version(3).stores({
+      settings: 'id',
+    })
+    this.version(4).stores({
+      mistakeNotes: 'id, cardId',
     })
   }
 }

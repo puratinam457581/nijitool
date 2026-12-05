@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseEffectText } from '../../src/lib/effectText'
+import { parseEffectText, splitHashtags } from '../../src/lib/effectText'
 
 describe('parseEffectText', () => {
   it('タイミングの【】を分解する', () => {
@@ -47,5 +47,40 @@ describe('parseEffectText', () => {
 
   it('【】を含まないテキストはそのまま1つのtextになる', () => {
     expect(parseEffectText('ただの文章。')).toEqual([{ kind: 'text', value: 'ただの文章。' }])
+  })
+})
+
+describe('splitHashtags', () => {
+  const knownTags = new Set(['お嬢様', 'ふわふわ'])
+
+  it('#タグ名を見つけて分解する（タグ名の直後から普通の文章に戻る）', () => {
+    const segments = splitHashtags('その中から#お嬢様か#ふわふわを持つカード', knownTags)
+    expect(segments).toEqual([
+      { kind: 'text', value: 'その中から' },
+      { kind: 'hashtag', tag: 'お嬢様' },
+      { kind: 'text', value: 'か' },
+      { kind: 'hashtag', tag: 'ふわふわ' },
+      { kind: 'text', value: 'を持つカード' },
+    ])
+  })
+
+  it('一致するタグ名が無い#はそのまま文章として扱う', () => {
+    expect(splitHashtags('番号は#123です。', knownTags)).toEqual([{ kind: 'text', value: '番号は#123です。' }])
+  })
+
+  it('タグ名の一覧が空なら分解しない', () => {
+    expect(splitHashtags('#お嬢様', new Set())).toEqual([{ kind: 'text', value: '#お嬢様' }])
+  })
+
+  it('#を含まないテキストはそのまま1つのtextになる', () => {
+    expect(splitHashtags('ただの文章。', knownTags)).toEqual([{ kind: 'text', value: 'ただの文章。' }])
+  })
+
+  it('より長く一致するタグ名を優先する', () => {
+    const tags = new Set(['お嬢様', 'お嬢様育ち'])
+    expect(splitHashtags('#お嬢様育ちの子', tags)).toEqual([
+      { kind: 'hashtag', tag: 'お嬢様育ち' },
+      { kind: 'text', value: 'の子' },
+    ])
   })
 })

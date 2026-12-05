@@ -1,0 +1,170 @@
+// カード入力ページ専用のAPI（/api/...）。Viteの開発サーバーにだけ生やす。本番ビルドはしないツールなので、
+// ここでNode.jsのfsを使ってprivate-data/を直接読み書きする
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { Connect, Plugin } from 'vite'
+import {
+  addBracketTemplate,
+  addLiverCandidate,
+  addTagCandidate,
+  findTagsForName,
+  listProductCodes,
+  rawImageFile,
+  readCandidates,
+  readProductDetail,
+  readProductSummary,
+  removeBracketTemplate,
+  writeCard,
+  writeStatus,
+} from './store.ts'
+import type { Card } from '../src/types'
+
+function sendJson(res: ServerResponse, status: number, body: unknown): void {
+  const text = JSON.stringify(body)
+  res.statusCode = status
+  res.setHeader('Content-Type', 'application/json; charset=utf-8')
+  res.end(text)
+}
+
+function sendError(res: ServerResponse, status: number, message: string): void {
+  sendJson(res, status, { error: message })
+}
+
+async function readJsonBody(req: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = []
+  for await (const chunk of req) {
+    chunks.push(chunk as Buffer)
+  }
+  const text = Buffer.concat(chunks).toString('utf-8')
+  return text ? JSON.parse(text) : {}
+}
+
+type Handler = (req: IncomingMessage, res: ServerResponse, params: string[]) => Promise<void>
+
+interface Route {
+  method: string
+  pattern: RegExp
+  handler: Handler
+}
+
+const routes: Route[] = [
+  {
+    method: 'GET',
+    pattern: /^\/api\/products$/,
+    handler: async (_req, res) => {
+      const codes = await listProductCodes()
+      const summaries = await Promise.all(codes.map((code) => readProductSummary(code)))
+      sendJson(res, 200, summaries)
+    },
+  },
+  {
+    method: 'GET',
+    pattern: /^\/api\/products\/([^/]+)$/,
+    handler: async (_req, res, [code]) => {
+      sendJson(res, 200, await readProductDetail(code))
+    },
+  },
+  {
+    method: 'PUT',
+    pattern: /^\/api\/products\/([^/]+)\/cards\/([^/]+)$/,
+    handler: async (req, res, [code, cardId]) => {
+      const body = (await readJsonBody(req)) as Card
+      if (body.id !== cardId) {
+        sendError(res, 400, 'カード番号が一致しません')
+        return
+      }
+      await writeCard(code, body)
+      sendJson(res, 200, { ok: true })
+    },
+  },
+  {
+    method: 'PUT',
+    pattern: /^\/api\/products\/([^/]+)\/status\/([^/]+)$/,
+    handler: async (req, res, [code, cardId]) => {
+      const body = (await readJsonBody(req)) as { needsReview: boolean; memo: string }
+      await writeStatus(code, cardId, { needsReview: !!body.needsReview, memo: body.memo ?? '' })
+      sendJson(res, 200, { ok: true })
+    },
+  },
+  {
+    method: 'GET',
+    pattern: /^\/api\/candidates$/,
+    handler: async (_req, res) => {
+      sendJson(res, 200, await readCandidates())
+    },
+  },
+  {
+    method: 'POST',
+    pattern: /^\/api\/candidates\/livers$/,
+    handler: async (req, res) => {
+      const body = (await readJsonBody(req)) as { name: string; nameKana: string }
+      sendJson(res, 200, await addLiverCandidate(body))
+    },
+  },
+  {
+    method: 'POST',
+    pattern: /^\/api\/candidates\/tags$/,
+    handler: async (req, res) => {
+      const body = (await readJsonBody(req)) as { tag: string }
+      sendJson(res, 200, await addTagCandidate(body.tag))
+    },
+  },
+  {
+    method: 'POST',
+    pattern: /^\/api\/candidates\/bracket-templates$/,
+    handler: async (req, res) => {
+      const body = (await readJsonBody(req)) as { label: string; kind: 'fixed' | 'trigger' }
+      sendJson(res, 200, await addBracketTemplate(body))
+    },
+  },
+  {
+    method: 'DELETE',
+    pattern: /^\/api\/candidates\/bracket-templates\/([^/]+)$/,
+    handler: async (_req, res, [label]) => {
+      sendJson(res, 200, await removeBracketTemplate(label))
+    },
+  },
+  {
+    method: 'GET',
+    pattern: /^\/api\/name-tags\/([^/]+)$/,
+    handler: async (_req, res, [name]) => {
+      sendJson(res, 200, { tags: await findTagsForName(name) })
+    },
+  },
+  {
+    method: 'GET',
+    pattern: /^\/raw-image\/([^/]+)\/([^/]+)$/,
+    handler: async (_req, res, [code, printingId]) => {
+      const file = await rawImageFile(code, printingId)
+      if (!file) {
+        sendError(res, 404, '画像が見つかりません')
+        return
+      }
+      const { createReadStream } = await import('node:fs')
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'image/webp')
+      createReadStream(file).pipe(res)
+    },
+  },
+]
+
+export function cardInputApiPlugin(): Plugin {
+  return {
+    name: 'card-input-api',
+    configureServer(server) {
+      const middleware: Connect.NextHandleFunction = (req, res, next) => {
+        const url = (req.url ?? '').split('?')[0]
+        const route = routes.find((r) => r.method === req.method && r.pattern.test(url))
+        if (!route) {
+          next()
+          return
+        }
+        const match = route.pattern.exec(url)
+        const params = (match?.slice(1) ?? []).map((value) => decodeURIComponent(value))
+        route.handler(req, res, params).catch((error) => {
+          sendError(res, 500, error instanceof Error ? error.message : String(error))
+        })
+      }
+      server.middlewares.use(middleware)
+    },
+  }
+}

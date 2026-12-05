@@ -21,7 +21,7 @@ function makeCard(overrides: Partial<Card> & { id: string }): Card {
     colors: ['R'],
     triggerColors: [],
     tags: [],
-    limited: false,
+    limited: null,
     irisOne: false,
     keywords: [],
     text: '',
@@ -72,8 +72,8 @@ describe('matchesFilter', () => {
 
   it('限定の絞り込み', () => {
     const filter: FilterState = { ...DEFAULT_FILTER_STATE, limited: 'yes' }
-    expect(matchesFilter(makeCard({ id: 'A', limited: true }), filter, noOwned)).toBe(true)
-    expect(matchesFilter(makeCard({ id: 'A', limited: false }), filter, noOwned)).toBe(false)
+    expect(matchesFilter(makeCard({ id: 'A', limited: { kind: 'tag', value: 'テスト' } }), filter, noOwned)).toBe(true)
+    expect(matchesFilter(makeCard({ id: 'A', limited: null }), filter, noOwned)).toBe(false)
   })
 
   it('所持状況「持っている」', () => {
@@ -91,6 +91,16 @@ describe('matchesFilter', () => {
     ])
     expect(matchesFilter(makeCard({ id: 'A' }), filter, owned)).toBe(false)
     expect(matchesFilter(makeCard({ id: 'B' }), filter, owned)).toBe(true)
+  })
+
+  it('レアリティで絞る（レアリティ未定の印刷違いはどのレアリティにも一致しない）', () => {
+    const filter: FilterState = { ...DEFAULT_FILTER_STATE, rarities: ['SR'] }
+    expect(
+      matchesFilter(makeCard({ id: 'A', printings: [{ printingId: 'A-SR', rarity: 'SR', image: 'A-SR' }] }), filter, noOwned),
+    ).toBe(true)
+    expect(
+      matchesFilter(makeCard({ id: 'B', printings: [{ printingId: 'B', image: 'B' }] }), filter, noOwned),
+    ).toBe(false)
   })
 
   it('タグで絞る', () => {
