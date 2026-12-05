@@ -1,0 +1,84 @@
+// 部品01 カードの小さい表示（グリッド用）＋ 部品03 画像なしカードの代替表示
+import { useEffect, useState } from 'react'
+import { getImageUrl } from '../lib/images'
+import type { Card, Printing } from '../types/card'
+import { ColorDots } from './ColorDots'
+
+const CLASS_BG: Record<Card['class'], string> = {
+  sol: 'bg-class-sol',
+  luna: 'bg-class-luna',
+  comet: 'bg-class-comet',
+  stella: 'bg-class-stella',
+}
+
+interface CardThumbnailProps {
+  card: Card
+  printing: Printing
+  ownedCount: number
+  onClick?: () => void
+}
+
+export function CardThumbnail({ card, printing, ownedCount, onClick }: CardThumbnailProps) {
+  const [imageUrl, setImageUrl] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    setImageUrl(null)
+    getImageUrl(printing.image, 'small').then((url) => {
+      if (!cancelled) setImageUrl(url)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [printing.image])
+
+  const owned = ownedCount > 0
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="group relative block w-full text-left"
+      aria-label={`${card.name}のカード詳細を開く`}
+    >
+      <div
+        className="relative overflow-hidden rounded-[4%] shadow-[0_4px_10px_rgba(11,43,76,0.18)] transition-transform group-hover:scale-[1.04]"
+        style={{ aspectRatio: '63 / 88' }}
+      >
+        {imageUrl ? (
+          <img
+            src={imageUrl}
+            alt={card.name}
+            className={`h-full w-full object-cover ${owned ? '' : 'opacity-70'}`}
+          />
+        ) : (
+          <CardFallback card={card} />
+        )}
+
+        <span
+          className={`absolute bottom-0 right-0 px-1.5 py-0.5 font-display text-xs font-bold text-white ${
+            owned ? 'bg-primary/90' : 'bg-text-muted/90'
+          }`}
+          style={{ clipPath: 'polygon(0 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%)' }}
+        >
+          ×{ownedCount}
+        </span>
+      </div>
+    </button>
+  )
+}
+
+function CardFallback({ card }: { card: Card }) {
+  return (
+    <div className="flex h-full w-full flex-col bg-surface">
+      <div className={`h-1/3 w-full ${CLASS_BG[card.class]}`} />
+      <div className="flex flex-1 flex-col justify-between p-1.5">
+        {card.level !== undefined && (
+          <span className="font-display text-xs font-bold text-primary">Lv{card.level}</span>
+        )}
+        <p className="line-clamp-2 text-center text-xs font-bold text-text-main">{card.name}</p>
+        <ColorDots colors={card.colors} />
+      </div>
+    </div>
+  )
+}

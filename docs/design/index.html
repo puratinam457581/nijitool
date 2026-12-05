@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NIJITOOL - にじなな カード＆デッキツール</title>
+<meta name="application-name" content="NIJITOOL">
+<meta name="apple-mobile-web-app-title" content="NIJITOOL">
+<link rel="icon" href="assets/nijitool-icon.png">
+<link rel="apple-touch-icon" href="assets/nijitool-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,700;0,800;1,700;1,800&family=Montserrat:wght@600;700&family=Noto+Sans+JP:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="page" id="top">
+
+<header class="hd">
+  <a class="logo" href="#top"><img src="assets/nijitool-icon.png" alt=""><span>NIJITOOL</span></a>
+  <nav class="gnav" id="gnav"></nav>
+</header>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="grid-bg"></div>
+  <div class="hero-streak"><div></div></div>
+  <div class="hero-bars" id="hero-bars"></div>
+  <div class="hero-copy">
+    <div class="badge"><div class="lit" id="badge-lit"></div><span>NIJITOOL</span></div>
+    <h1><span class="seven"><span class="n">7</span><span class="k">色</span></span>のデッキを、<br>ここから。</h1>
+    <p class="sub">カードを探して、組んで、どこへでも持ち歩く。<br>にじななのためのデッキツール。</p>
+    <div class="cta-row">
+      <a class="btn btn-primary" href="#decks">デッキを作る<span class="arrow">→</span></a>
+      <a class="btn btn-ghost" href="#cards">カードを探す</a>
+    </div>
+    <p class="note">※ 個人制作の非公式ファンツールです</p>
+  </div>
+  <div class="hero-mock-wrap"><div class="mock" id="hero-mock"></div></div>
+  <div id="hero-cards"></div>
+</section>
+
+<!-- FEATURES -->
+<section class="features">
+  <div class="skew skew-a"></div>
+  <div class="skew skew-b"></div>
+  <div class="sec-head">
+    <div class="eyebrow"><span>FEATURES</span><i class="rule"></i></div>
+    <h2>できること</h2>
+  </div>
+  <div class="feat-list" id="feat-list"></div>
+</section>
+
+<!-- DATA -->
+<section class="data">
+  <div class="grid-bg grid-bg-blue"></div>
+  <div class="eyebrow rel"><span>DATA</span><i class="rule"></i></div>
+  <h2 class="rel data-h">データ</h2>
+  <div class="data-card-wrap"><div class="data-card">
+    <div class="data-side">
+      <div class="data-bars" id="data-bars"></div>
+      <div class="kv"><span class="k">CARD DATA</span><span class="v-xl">v1.4</span></div>
+      <div class="kv"><span class="k">LAST UPDATE</span><span class="v-lg">2026.11.28</span></div>
+      <div class="kv"><span class="k">CARDS</span><span class="v-lg">412<small>種類</small></span></div>
+    </div>
+    <div class="data-table">
+      <div class="row row-head"><span>CODE</span><span>収録弾</span><span>発売日</span><span class="r">枚数</span></div>
+      <div id="sets"></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- CTA -->
+<section class="cta">
+  <div class="grid-bg"></div>
+  <div class="cta-streak"><div></div></div>
+  <div class="cta-bars" id="cta-bars"></div>
+  <div class="cta-copy">
+    <div class="seven-chips" id="cta-chips"></div>
+    <h2>最初のデッキを<br>組んでみよう</h2>
+    <div class="cta-row">
+      <a class="btn btn-primary" href="#decks">デッキを作る<span class="arrow">→</span></a>
+      <a class="btn btn-ghost" href="#cards">カードを探す</a>
+    </div>
+  </div>
+  <div id="cta-cards"></div>
+</section>
+
+<footer class="ft">
+  <div class="ft-line"></div>
+  <a class="totop" href="#top" aria-label="ページの一番上へ"><span>↑</span></a>
+  <div class="ft-top">
+    <div class="ft-brand">
+      <div class="logo"><img src="assets/nijitool-icon.png" alt=""><span>NIJITOOL</span></div>
+      <span class="tag">にじななのためのデッキツール</span>
+    </div>
+    <nav class="ft-nav" id="ft-nav"></nav>
+  </div>
+  <div class="ft-bottom">
+    <div class="legal">
+      <p>このツールは個人が作った非公式のファンツールです。ANYCOLOR株式会社・株式会社タカラトミーとは関係ありません。</p>
+      <p>カードの画像・テキストの権利は各権利者に帰属します。</p>
+      <a href="#guide">使い方</a>
+    </div>
+    <div class="ver"><span>App v1.0.0 / Card Data v1.4</span><span>© プラチナ</span></div>
+  </div>
+</footer>
+
+</div>
+<script src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+{
+  "version": "2026.12.05",
+  "updatedAt": "2026-12-04T23:59:57.536Z",
+  "salt": "UdpymHZWFc85s2Dx5jODJg==",
+  "pbkdf2": {
+    "iterations": 600000,
+    "hash": "SHA-256"
+  },
+  "keyCheck": {
+    "iv": "sfhibKhAl3k2ZxuU",
+    "ciphertext": "ROiGXMGWxdC7CbwQHlHc0jf0oFvP/lVJfiXMVnabhl73YQ=="
+  },
+  "products": [
+    {
+      "id": "DM01",
+      "name": "はじまりの弾",
+      "releaseDate": "2026-11-01",
+      "cardCount": 12,
+      "cardsFile": "products/DM01-cards.enc",
+      "cardsHash": "fd9b802c5d7436fbe2786cd23d6522d1adcd884995237e58f5fbe54f2fcdc414",
+      "imagesFile": "products/DM01-images.enc",
+      "imagesHash": "76f9e31ca7360abfb6d724b771362bd8b295079af33c91a6d6905fb4ff2b0b73"
+    },
+    {
+      "id": "DM02",
+      "name": "つぎの弾",
+      "releaseDate": "2026-12-01",
+      "cardCount": 12,
+      "cardsFile": "products/DM02-cards.enc",
+      "cardsHash": "3d933f339f8a9e079ce63e28730f24b223b5bb3e59f1a167534bb0a065db0c02",
+      "imagesFile": "products/DM02-images.enc",
+      "imagesHash": "7c8601c6de5679a461333d74626fb4243929bfc278e3b5d07e1b4b08b55c983d"
+    }
+  ]
+}

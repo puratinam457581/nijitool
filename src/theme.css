@@ -1,0 +1,117 @@
+/*
+ * NIJITOOL デザイントークン（docs/DESIGN.md が正）
+ * Tailwind CSS v4 の @theme でCSS変数として定義し、
+ * コード側では直接カラーコードを書かずクラス名（例: bg-primary）で使う。
+ */
+@theme {
+  /* 2-1. 基本の色 */
+  --color-primary: #0b2b4c;
+  --color-secondary: #1e88e5;
+  --color-sky-light: #e8f3fd;
+  --color-background: #f7fafd;
+  --color-surface: #ffffff;
+  --color-text-main: #0f2238;
+  --color-text-muted: #5e6e82;
+  --color-border: #d5e1ee;
+  --color-footer: #082640;
+
+  /* 2-2. 状態の色 */
+  --color-success: #1ea86b;
+  --color-warning: #f39800;
+  --color-error: #e0383e;
+  --color-empty-slot: #e3eaf2;
+  --color-empty-slot-border: #c3d0de;
+
+  /* 2-3. 7色（カードの色） */
+  --color-nj-r: #e5333a;
+  --color-nj-o: #f08a24;
+  --color-nj-y: #f5c518;
+  --color-nj-y-border: #c99a00;
+  --color-nj-g: #1ea86b;
+  --color-nj-b: #1e88e5;
+  --color-nj-i: #2f3c9e;
+  --color-nj-v: #8e44ad;
+
+  /* 2-3. クラス色 */
+  --color-class-sol: #e8457a;
+  --color-class-luna: #2f6fdb;
+  --color-class-comet: #13a79e;
+  --color-class-stella: #f2b705;
+
+  /* クラス色を暗くした文字色（白地でのコントラスト確保。DESIGN.md 5-2 クラスの印） */
+  --color-class-sol-text: #a23055;
+  --color-class-luna-text: #214e99;
+  --color-class-comet-text: #0d756f;
+  --color-class-stella-text: #a98004;
+
+  /* 2-4. 特別な色 */
+  --color-parallel-gold: #d4a72c;
+
+  /* 3. タイポグラフィ */
+  --font-sans: 'Noto Sans JP', 'Hiragino Sans', sans-serif;
+  --font-latin: 'Montserrat', system-ui, sans-serif;
+  --font-display: 'Exo 2', sans-serif;
+
+  /*
+   * 4. スペース（8pxグリッド、ベース4px）
+   * Tailwind v4 の既定の --spacing（0.25rem = 4px）をそのまま使う。
+   * DESIGN.md の spacing-1〜4 は、既定の数値クラスで次のように対応する。
+   *   spacing-1 (8px)  → p-2 / gap-2 など
+   *   spacing-2 (16px) → p-4 / gap-4 など
+   *   spacing-3 (32px) → p-8 / gap-8 など
+   *   spacing-4 (64px) → p-16 / gap-16 など
+   * ここで --spacing-1〜4 を上書きすると、p-1〜p-4 等すべての数値クラスの
+   * 意味が変わってしまう（例: px-4 が 64px になる）ため、上書きしない。
+   */
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    color: var(--color-text-main);
+    background: var(--color-background);
+  }
+}
+
+/* 2-4. 空のグラデーション（HERO・見出しの帯・パスワード入力/読み込み中の背景） */
+@utility bg-sky-gradient {
+  background: linear-gradient(160deg, #5bb8f5 0%, #1e88e5 55%, #2a5fd8 100%);
+}
+
+/* 5-1. パネル（右下の角を斜めに落とす。ゲームのカードと区別するための呼び名） */
+@utility panel {
+  background: var(--color-surface);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%);
+  box-shadow: 0 6px 16px rgba(11, 43, 76, 0.1);
+}
+
+/*
+ * 5-1. 小窓（ダイアログ）のパネル
+ * [スマホ] 下から出る小窓: 上の角だけ角丸16px
+ * [PC] 中央の小窓: パネルと同じ右下の角を斜めに落とす形（clip-path）
+ */
+.dialog-panel {
+  background: var(--color-surface);
+  box-shadow: 0 6px 16px rgba(11, 43, 76, 0.1);
+  border-radius: 16px 16px 0 0;
+}
+@media (min-width: 640px) {
+  .dialog-panel {
+    border-radius: 0;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%);
+  }
+}
+
+/* 2-4. 7色のグラデーション線（小窓の上端など、線だけに使う） */
+@utility rainbow-gradient {
+  background: linear-gradient(
+    90deg,
+    var(--color-nj-r),
+    var(--color-nj-o),
+    var(--color-nj-y),
+    var(--color-nj-g),
+    var(--color-nj-b),
+    var(--color-nj-i),
+    var(--color-nj-v)
+  );
+}

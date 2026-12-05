@@ -1,0 +1,22 @@
+# 依存関係・ビルド出力
+node_modules/
+dist/
+dist-ssr/
+
+# 元データ（非公開リポジトリ nijinana-data の clone）
+private-data/
+
+# テスト
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+
+# 環境・ログ・エディタ
+.env
+.env.local
+*.log
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea

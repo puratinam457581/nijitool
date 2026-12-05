@@ -1,0 +1,228 @@
+:root{
+  --navy:#0B2B4C; --navy-2:#174A7A; --ink:#0F2238; --blue:#1E88E5; --sky:#E8F3FD;
+  --gray:#5E6E82; --line:#D5E1EE; --bg:#F7FAFD;
+  --c7:linear-gradient(90deg,#E5333A,#F08A24,#F5C518,#1EA86B,#1E88E5,#2F3C9E,#8E44AD);
+  --hero-grad:linear-gradient(160deg,#5BB8F5 0%,#1E88E5 55%,#2A5FD8 100%);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);font-family:'Noto Sans JP',sans-serif;color:var(--ink);overflow-x:auto}
+a{color:var(--blue)}
+.page{width:1280px;margin:0 auto;background:var(--bg);position:relative;overflow:hidden}
+.rel{position:relative}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@keyframes lit{from{opacity:0;transform:skewX(-24deg) scaleX(.1)}to{opacity:1;transform:skewX(-24deg) scaleX(1)}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+@keyframes streak{from{transform:translateX(-40%)}to{transform:translateX(40%)}}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+
+/* header */
+.hd{height:64px;background:#fff;box-shadow:0 2px 12px rgba(11,43,76,.08);display:flex;align-items:center;justify-content:space-between;padding:0 48px;position:relative;z-index:5}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none}
+.logo img{width:40px;height:40px;display:block;flex:none;border-radius:6px}
+.logo span{font:italic 800 26px 'Exo 2';color:var(--navy)}
+.gnav{display:flex;gap:36px}
+.gnav a{position:relative;font:700 13px 'Montserrat';letter-spacing:.06em;color:var(--navy);text-decoration:none;padding:22px 0}
+.gnav a:hover{color:var(--blue)}
+.gnav a span{position:absolute;left:0;right:0;bottom:0;height:3px;background:transparent}
+.gnav a.on span{background:var(--c7)}
+
+.grid-bg{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.12) 1px,transparent 1px);background-size:44px 44px}
+.grid-bg-blue{background-image:linear-gradient(rgba(30,136,229,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(30,136,229,.07) 1px,transparent 1px)}
+
+/* buttons */
+.cta-row{display:flex;gap:14px}
+.btn{display:inline-flex;flex:none;white-space:nowrap;align-items:center;height:56px;border-radius:999px;font:700 17px 'Noto Sans JP';text-decoration:none;transition:all .2s ease-out;cursor:pointer}
+.btn-primary{gap:12px;padding:0 32px;background:var(--navy);color:#fff;box-shadow:0 10px 24px rgba(11,43,76,.35)}
+.btn-primary:hover{background:var(--navy-2);transform:translateY(-1px);color:#fff}
+.btn-primary .arrow{font:700 17px 'Montserrat'}
+.btn-ghost{padding:0 30px;background:#fff;color:var(--navy);border:2px solid var(--navy)}
+.btn-ghost:hover{background:var(--sky);transform:translateY(-1px);color:var(--navy)}
+
+/* hero */
+.hero{position:relative;height:780px;background:var(--hero-grad);clip-path:polygon(0 0,100% 0,100% 620px,0 780px);overflow:hidden}
+.hero-streak{position:absolute;left:-200px;top:260px;width:1800px;transform:rotate(-24deg)}
+.hero-streak div,.cta-streak div{height:140px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.2),transparent);animation:streak 9s ease-in-out infinite alternate}
+.hero-bars,.cta-bars{position:absolute;left:-100px;width:1700px;transform:rotate(-8deg);display:flex;flex-direction:column;gap:5px;opacity:.85}
+.hero-bars{top:620px}
+.hero-bars i,.cta-bars i{display:block;height:3px}
+.hero-copy{position:absolute;left:72px;top:110px;width:540px;display:flex;flex-direction:column;gap:24px;animation:rise .7s ease-out both}
+.badge{display:flex;align-items:center;gap:12px;align-self:flex-start;background:#fff;padding:8px 16px 8px 12px;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)}
+.badge span{font:italic 800 20px 'Exo 2';color:var(--navy)}
+.lit{display:flex;gap:4px}
+.lit i{display:block;width:12px;height:7px;animation:lit .4s ease-out both}
+h1{margin:0;font:900 56px/1.3 'Noto Sans JP';color:#fff;-webkit-text-stroke:1.5px var(--navy);paint-order:stroke fill;text-shadow:0 4px 0 var(--navy),0 12px 30px rgba(11,43,76,.3)}
+.seven{display:inline-flex;align-items:baseline;gap:2px;margin-right:10px;padding:0 18px 0 12px;background:#fff;transform:skewX(-10deg);-webkit-text-stroke:0;text-shadow:none;box-shadow:6px 6px 0 var(--navy);vertical-align:baseline}
+.seven .n{font:italic 800 78px/1.05 'Exo 2';color:#2EA7F2;transform:skewX(10deg);display:inline-block}
+.seven .k{color:#2EA7F2;transform:skewX(10deg);display:inline-block}
+.sub{margin:0;font:700 18px/1.8 'Noto Sans JP';color:#fff;text-shadow:0 1px 8px rgba(11,43,76,.35)}
+.hero-copy .cta-row{margin-top:6px}
+.note{margin:0;font:500 12px 'Noto Sans JP';color:var(--sky)}
+
+/* tool-screen mock */
+.hero-mock-wrap{position:absolute;right:36px;top:84px;perspective:1800px}
+.mock{width:660px;transform:rotateY(-16deg) rotateX(7deg) rotateZ(2deg);background:#fff;border-radius:10px;box-shadow:0 40px 80px rgba(11,43,76,.45);overflow:hidden}
+.mock .bar{height:28px;background:var(--sky);display:flex;align-items:center;gap:6px;padding:0 12px}
+.mock .dot{width:8px;height:8px;border-radius:50%;background:#C3D0DE}
+.mock .url{margin-left:14px;font:600 10px 'Montserrat';color:var(--gray);background:#fff;padding:3px 12px;border-radius:999px}
+.mock .nav{height:32px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 14px}
+.mock .nav .l{display:flex;align-items:center;gap:6px}
+.mock .nav .l img{width:18px;height:18px;border-radius:3px}
+.mock .nav .l b{font:italic 800 14px 'Exo 2';color:var(--navy)}
+.mock .nav .r{display:flex;gap:14px;font:700 8px 'Montserrat';color:var(--navy);letter-spacing:.05em}
+.mock .body{display:grid;grid-template-columns:60fr 40fr;gap:12px;padding:12px}
+.mock .col{display:flex;flex-direction:column;gap:8px}
+.mock .col.r{border-left:1px solid var(--line);padding-left:12px}
+.mock .dh{background:var(--navy);height:34px;display:flex;align-items:center;gap:8px;padding:0 10px}
+.mock .dh .ch{width:18px;aspect-ratio:63/88;background:#2F6FDB;border:1.5px solid #fff;border-radius:2px}
+.mock .dh .t{font:700 11px 'Noto Sans JP';color:#fff;flex:1}
+.mock .dh .n{font:700 15px 'Exo 2';color:#fff}.mock .dh .n span{opacity:.6}
+.mock .dh .ic{display:flex;gap:4px}.mock .dh .ic i{width:16px;height:16px;background:rgba(255,255,255,.18)}
+.mock .warn{display:flex;align-items:center;gap:8px;font:500 9px 'Noto Sans JP'}
+.mock .warn b{background:#F39800;color:#fff;font-weight:700;padding:2px 6px;border-radius:2px}
+.cards10{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+.cards10.g5{gap:5px}
+.cards10 i,.cards4 i{display:block;aspect-ratio:63/88;border-radius:2px}
+.mock .search{height:24px;border:1px solid var(--line);border-radius:4px;display:flex;align-items:center;padding:0 8px;gap:6px;font:400 9px 'Noto Sans JP';color:var(--gray)}
+.mock .search i{width:8px;height:8px;border:1.5px solid var(--gray);border-radius:50%}
+.mock .chips{display:flex;gap:6px}
+.mock .chips .a{font:700 9px 'Noto Sans JP';color:var(--navy);border:1px solid var(--navy);border-radius:999px;padding:3px 8px}
+.mock .chips .b{font:700 9px 'Noto Sans JP';color:var(--blue);padding:3px 4px}
+.cards4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.cards4 i{position:relative}
+.cards4 i b{position:absolute;left:2px;bottom:2px;background:var(--blue);color:#fff;font:700 7px 'Exo 2';padding:1px 3px}
+
+/* floating dummy cards */
+.fcard{position:absolute}
+.fcard>div{animation:float 6s ease-in-out infinite}
+.fcard .face{aspect-ratio:63/88;border-radius:9px;background:#fff;overflow:hidden;box-shadow:0 22px 44px rgba(11,43,76,.4);display:flex;flex-direction:column;position:relative;border:4px solid #fff}
+.fcard .art{height:46%}
+.fcard .lv{position:absolute;top:5px;left:5px;width:26%;aspect-ratio:1;background:var(--navy);color:#fff;font:700 17px 'Exo 2';display:grid;place-items:center;clip-path:polygon(0 0,100% 0,100% 72%,72% 100%,0 100%)}
+.fcard .info{padding:8px 10px 10px;display:flex;flex-direction:column;gap:5px;flex:1}
+.fcard .cls{display:flex;align-items:center;gap:5px;font:700 10px 'Noto Sans JP'}
+.fcard .cls i{width:12px;height:7px;transform:skewX(-20deg)}
+.fcard .nm{font:800 12px 'Noto Sans JP';color:var(--ink)}
+.fcard .tx{flex:1;background:repeating-linear-gradient(180deg,var(--sky) 0 4px,transparent 4px 9px)}
+.fcard .ft2{display:flex;justify-content:space-between;align-items:center}
+.fcard .dots{display:flex;gap:3px}.fcard .dots i{width:9px;height:9px;border-radius:50%}
+.fcard .pw{font:700 12px 'Exo 2';color:var(--navy)}
+
+/* drop slot */
+.drop-slot{position:absolute;inset:0;width:100%;height:100%;border-radius:5px;overflow:hidden;cursor:pointer;color:var(--navy)}
+.drop-slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+.drop-slot.filled img{display:block}
+.drop-slot .hint{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;font:700 11px 'Noto Sans JP';background:rgba(232,243,253,.82);border:2px dashed var(--navy);border-radius:5px}
+.drop-slot:hover:not(.filled) .hint,.drop-slot.over .hint{display:flex}
+.drop-slot .clear{position:absolute;right:4px;top:4px;width:22px;height:22px;border:0;border-radius:50%;background:rgba(11,43,76,.85);color:#fff;font:700 13px/1 'Montserrat';cursor:pointer;display:none}
+.drop-slot.filled:hover .clear{display:block}
+.drop-slot input{display:none}
+
+/* features */
+.features{position:relative;padding:16px 0 96px;overflow:hidden}
+.skew{position:absolute;left:-10%;right:-10%;height:360px;background:var(--sky)}
+.skew-a{top:420px;transform:skewY(-8deg)}
+.skew-b{top:1180px;transform:skewY(8deg)}
+.sec-head{position:relative;padding:0 80px;display:flex;flex-direction:column;gap:8px}
+.eyebrow{display:flex;align-items:flex-end;gap:20px}
+.eyebrow span{font:italic 800 48px/1 'Exo 2';color:var(--navy)}
+.eyebrow .rule{flex:1;display:block;position:relative;height:2px;background:var(--navy);margin-bottom:6px}
+.eyebrow .rule::before{content:"";position:absolute;left:0;bottom:0;width:20px;height:2px;background:var(--navy);transform:rotate(-45deg) translate(4px,-6px);transform-origin:left}
+.eyebrow .rule::after{content:"";position:absolute;right:0;top:-3.5px;width:9px;height:9px;border-radius:50%;background:var(--blue)}
+.sec-head h2,.data-h{margin:8px 0 0;font:700 24px/1.4 'Noto Sans JP';color:var(--ink)}
+.feat-list{position:relative;padding:48px 80px 0;display:flex;flex-direction:column;gap:72px}
+.feat{display:flex;align-items:center;gap:72px}
+.feat.rev{flex-direction:row-reverse}
+.feat.off{opacity:.55}
+.feat .txt{flex:1;display:flex;flex-direction:column;gap:12px}
+.feat .no{display:flex;align-items:baseline;gap:14px}
+.feat .no b{font:italic 800 96px/1 'Exo 2';color:var(--blue);letter-spacing:-.02em}
+.feat .no span{font:700 12px 'Montserrat';letter-spacing:.16em;color:var(--gray)}
+.feat h3{margin:0;font:700 32px/1.3 'Noto Sans JP';color:var(--navy);display:flex;align-items:center;gap:12px}
+.feat h3 em{font:700 12px 'Noto Sans JP';color:#fff;background:var(--gray);padding:3px 8px;border-radius:2px;font-style:normal}
+.feat p{margin:0;font:400 17px/1.8 'Noto Sans JP';color:var(--ink);max-width:480px;word-break:auto-phrase;text-wrap:pretty}
+.feat .go{align-self:flex-start;margin-top:10px;display:inline-flex;align-items:center;gap:10px;height:46px;padding:0 24px;border-radius:999px;background:var(--navy);color:#fff;font:700 15px 'Noto Sans JP';text-decoration:none;transition:transform .2s}
+.feat .go:hover{transform:translateY(-1px);color:#fff}
+.feat .go.off{background:#9AA8B8;cursor:not-allowed;pointer-events:none}
+.feat .shot{width:560px;filter:drop-shadow(0 10px 24px rgba(11,43,76,.14))}
+.feat .panel{background:#fff;clip-path:polygon(0 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%);padding:20px;display:flex;flex-direction:column;gap:12px;min-height:300px}
+.lst-top{display:flex;gap:8px;align-items:center}
+.lst-top .s{flex:1;height:34px;border:1px solid var(--line);border-radius:6px;display:flex;align-items:center;gap:8px;padding:0 10px;font:400 12px 'Noto Sans JP';color:var(--gray)}
+.lst-top .s i{width:10px;height:10px;border:2px solid var(--gray);border-radius:50%}
+.lst-top .f{font:700 12px 'Noto Sans JP';color:#fff;background:var(--navy);border-radius:999px;padding:8px 14px}
+.lst-top .o{font:700 12px 'Noto Sans JP';color:var(--blue)}
+.lst-tags{display:flex;gap:6px;align-items:center}
+.lst-tags .t{font:500 12px 'Noto Sans JP';color:var(--navy);border:1px solid var(--blue);border-radius:999px;padding:3px 10px}
+.lst-tags .c{font:700 12px 'Noto Sans JP';color:var(--blue);margin-left:4px}
+.lst-tags .n{margin-left:auto;font:700 13px 'Exo 2';color:var(--gray)}
+.cards7{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.cards7 i{position:relative;display:block;aspect-ratio:63/88;border-radius:3px;box-shadow:0 3px 6px rgba(11,43,76,.14)}
+.cards7 i b{position:absolute;right:0;bottom:0;color:#fff;font:700 10px 'Exo 2';padding:1px 5px 1px 4px;clip-path:polygon(0 0,100% 0,100% 65%,75% 100%,0 100%)}
+.deckbar{background:var(--navy);height:40px;display:flex;align-items:center;gap:10px;padding:0 12px}
+.deckbar .ch{width:22px;aspect-ratio:63/88;background:#2F6FDB;border:2px solid #fff;border-radius:2px}
+.deckbar .t{font:700 13px 'Noto Sans JP';color:#fff;flex:1}
+.deckbar .ok{font:700 12px 'Noto Sans JP';color:#fff;background:#1EA86B;padding:2px 8px;border-radius:2px}
+.deckbar .n{font:700 20px 'Exo 2';color:#5FE0A5;display:flex;flex-direction:column}
+.deckbar .n i{height:2px;background:var(--c7)}
+.battle{flex:1;min-height:260px;background:#E3EAF2;display:flex;align-items:center;justify-content:center;gap:36px;position:relative}
+.battle .c{width:110px;aspect-ratio:63/88;background:#fff;border:2px dashed #C3D0DE;border-radius:4px}
+.battle .c:first-child{transform:rotate(-6deg)}.battle .c:last-child{transform:rotate(6deg)}
+.battle .vs{font:italic 800 44px 'Exo 2';color:#C3D0DE}
+.battle .cm{position:absolute;left:16px;top:14px;font:700 12px 'Montserrat';letter-spacing:.14em;color:var(--gray)}
+.guide-row{display:flex;align-items:center;gap:16px;padding:10px 4px;border-bottom:1px solid var(--line)}
+.guide-row .n{font:italic 800 28px/1 'Exo 2';color:var(--blue);width:44px}
+.guide-row .t{font:700 15px 'Noto Sans JP';color:var(--navy);flex:1}
+
+/* data */
+.data{position:relative;background:var(--sky);clip-path:polygon(0 90px,100% 0,100% 100%,0 100%);padding:150px 80px 220px}
+.data .eyebrow span{color:var(--navy)}
+.data-card-wrap{position:relative;margin-top:28px;filter:drop-shadow(0 6px 16px rgba(11,43,76,.10))}
+.data-card{background:#fff;clip-path:polygon(0 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%);display:grid;grid-template-columns:340px minmax(0,1fr)}
+.data-side{background:var(--navy);color:#fff;padding:32px;display:flex;flex-direction:column;gap:24px;position:relative;overflow:hidden}
+.data-bars{position:absolute;right:-30px;bottom:28px;display:flex;flex-direction:column;gap:5px;transform:rotate(-24deg);width:220px;opacity:.9}
+.data-bars i{display:block;height:3px}
+.kv{display:flex;flex-direction:column;gap:6px}
+.kv .k{font:700 12px 'Montserrat';letter-spacing:.16em;color:#9CC9F2}
+.kv .v-xl{font:italic 800 56px/1 'Exo 2'}
+.kv .v-lg{font:700 24px/1 'Exo 2';font-variant-numeric:tabular-nums}
+.kv .v-lg small{font:700 14px 'Noto Sans JP';margin-left:4px}
+.data-table{padding:20px 32px 24px}
+.data-table .row{display:grid;grid-template-columns:120px minmax(0,1fr) 120px 80px;gap:16px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.data-table .row-head{padding:0 0 10px;border-bottom:2px solid var(--navy);font:700 12px 'Montserrat';letter-spacing:.12em;color:var(--gray)}
+.data-table .r{text-align:right}
+.data-table .code{display:flex;align-items:center;gap:8px;font:700 13px 'Montserrat';color:var(--navy)}
+.data-table .code i{width:6px;height:16px;transform:skewX(-20deg)}
+.data-table .nm{font:700 15px 'Noto Sans JP';color:var(--ink);display:flex;align-items:center;gap:10px}
+.data-table .nm em{font:700 12px 'Noto Sans JP';color:#fff;background:var(--blue);padding:1px 7px;border-radius:2px;font-style:normal}
+.data-table .dt{font:500 14px 'Montserrat';color:var(--gray);font-variant-numeric:tabular-nums}
+.data-table .cnt{font:700 15px 'Exo 2';color:var(--navy);text-align:right;font-variant-numeric:tabular-nums}
+
+/* CTA */
+.cta{position:relative;margin-top:-130px;background:var(--hero-grad);clip-path:polygon(0 130px,100% 0,100% 100%,0 100%);height:560px;overflow:hidden}
+.cta-streak{position:absolute;left:-200px;top:260px;width:1800px;transform:rotate(-12deg)}
+.cta-streak div{height:120px}
+.cta-bars{top:200px}
+.cta-copy{position:absolute;left:80px;top:220px;display:flex;flex-direction:column;gap:28px}
+.seven-chips{display:flex;gap:4px}
+.seven-chips i{display:block;width:22px;height:8px;transform:skewX(-24deg);border:1.5px solid #fff}
+.cta h2{margin:0;font:900 48px/1.3 'Noto Sans JP';color:#fff;-webkit-text-stroke:1.5px var(--navy);paint-order:stroke fill;text-shadow:0 4px 0 var(--navy),0 12px 30px rgba(11,43,76,.3)}
+
+/* footer */
+.ft{position:relative;background:#082640;color:#fff;padding:0 80px 40px}
+.ft-line{height:3px;margin:0 -80px;background:var(--c7)}
+.totop{position:absolute;right:56px;top:-32px;width:64px;height:64px;border-radius:50%;background:#fff;box-shadow:0 8px 20px rgba(11,43,76,.3);display:grid;place-items:center;text-decoration:none;transition:transform .2s ease-out}
+.totop:hover{transform:translateY(-2px)}
+.totop span{font:700 22px/1 'Montserrat';color:var(--navy)}
+.ft-top{display:flex;justify-content:space-between;align-items:flex-start;gap:48px;padding:48px 0 32px;border-bottom:1px solid rgba(255,255,255,.14)}
+.ft-brand{display:flex;flex-direction:column;gap:16px}
+.ft .logo img{width:44px;height:44px;box-shadow:0 0 0 1px rgba(255,255,255,.18)}
+.ft .logo span{color:#fff}
+.ft .tag{font:500 13px 'Noto Sans JP';color:#B9C8D8}
+.ft-nav{display:flex;gap:32px}
+.ft-nav a{font:700 13px 'Montserrat';letter-spacing:.06em;color:#fff;text-decoration:none}
+.ft-nav a:hover{color:#9CC9F2}
+.ft-bottom{display:flex;justify-content:space-between;align-items:flex-end;gap:48px;padding-top:28px}
+.legal{display:flex;flex-direction:column;gap:6px;font:400 13px/1.7 'Noto Sans JP';color:#B9C8D8;max-width:720px}
+.legal p{margin:0}
+.legal a{align-self:flex-start;margin-top:6px;font:700 13px 'Noto Sans JP';color:#9CC9F2;text-decoration:underline;text-underline-offset:3px}
+.legal a:hover{color:#fff}
+.ver{display:flex;flex-direction:column;align-items:flex-end;gap:6px;font:500 12px 'Montserrat';color:#B9C8D8;font-variant-numeric:tabular-nums}
