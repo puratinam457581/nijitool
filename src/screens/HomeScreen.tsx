@@ -93,11 +93,14 @@ export function HomeScreen({
 
   const channels = useMemo(() => cards.filter((card) => card.type === 'channel'), [cards])
   const recentDecks = useMemo(() => sortDecks(decks, 'updatedAt').slice(0, 3), [decks])
-  // HERO・FEATURESの見本演出（装飾）用に、本物のカード画像を少数だけ借りる。読み込み中は色ブロックのままにする
+  // FEATURESの見本演出（装飾）用に、本物のカード画像を少数だけ借りる。読み込み中は色ブロックのままにする
   const mockCards = useMemo(() => cards.filter((card) => card.type !== 'channel').slice(0, 10), [cards])
-  // HEROの浮かせるカード2枚（docs/design見本の.fcardに実カードを入れたもの。2026-12-07）。実データに無いとき（ダミーデータ等）は表示しない
-  const heroFeatureCards = useMemo<[Card | undefined, Card | undefined]>(
-    () => [cardsById.get('NJ-BP01-008'), cardsById.get('NJ-BP01-085')],
+  // HEROの浮かせるカード2枚（docs/design見本の.fcardに実カードを入れたもの。2026-12-07）。指定の印刷違いまで合わせる。実データに無いとき（ダミーデータ等）は表示しない
+  const heroFeatureCards = useMemo<[FeatureCardRef | undefined, FeatureCardRef | undefined]>(
+    () => [
+      toFeatureCardRef(cardsById.get('NJ-BP01-008'), 'NJ-BP01-008-S2'),
+      toFeatureCardRef(cardsById.get('NJ-BP01-085'), 'NJ-BP01-085'),
+    ],
     [cardsById],
   )
   const selectedChannelCard = selectedChannelCardId ? (cardsById.get(selectedChannelCardId) ?? null) : null
@@ -138,12 +141,7 @@ export function HomeScreen({
 
   return (
     <div className="home-anim flex h-full flex-col overflow-y-auto bg-background">
-      <HomeHero
-        onCreateDeck={openChannelDialog}
-        onBrowseCards={browseCards}
-        mockCards={mockCards}
-        featureCards={heroFeatureCards}
-      />
+      <HomeHero onCreateDeck={openChannelDialog} onBrowseCards={browseCards} featureCards={heroFeatureCards} />
       <HomeFeatures onNavigate={onNavigate} mockCards={mockCards} />
       <HomeQuickAccess
         recentDecks={recentDecks}
@@ -199,16 +197,24 @@ export function HomeScreen({
 /* ------------------------------------------------------------------ */
 /* HERO（CONTENTS.md 4-1・docs/design見本の.hero） */
 
+/** HEROに浮かせる実カード1枚分の指定（カード＋どの印刷違いを使うか） */
+interface FeatureCardRef {
+  card: Card
+  printingId: string
+}
+
+function toFeatureCardRef(card: Card | undefined, printingId: string): FeatureCardRef | undefined {
+  return card ? { card, printingId } : undefined
+}
+
 function HomeHero({
   onCreateDeck,
   onBrowseCards,
-  mockCards,
   featureCards,
 }: {
   onCreateDeck: () => void
   onBrowseCards: () => void
-  mockCards: Card[]
-  featureCards: [Card | undefined, Card | undefined]
+  featureCards: [FeatureCardRef | undefined, FeatureCardRef | undefined]
 }) {
   return (
     <section
@@ -258,21 +264,21 @@ function HomeHero({
         </div>
 
         <div className="relative z-10 hidden w-full max-w-[640px] shrink-0 sm:block">
-          <HeroMock cards={mockCards} />
+          <HeroMock />
           <FloatingFeatureCard
-            card={featureCards[0]}
+            feature={featureCards[0]}
             wrapClassName="-right-[5%] -top-[16%] z-20 w-[21%]"
             rotateClassName="rotate-[11deg]"
           />
           <FloatingFeatureCard
-            card={featureCards[1]}
+            feature={featureCards[1]}
             wrapClassName="-bottom-[13%] left-[4%] z-20 w-[30%]"
             rotateClassName="-rotate-[9deg]"
             delayStyle={{ animationDelay: '0.4s' }}
           />
         </div>
         <div className="relative z-10 w-full max-w-[360px] self-center sm:hidden">
-          <HeroMock cards={mockCards} compact />
+          <HeroMock compact />
         </div>
       </div>
     </section>
@@ -342,10 +348,14 @@ function MiniCardImage({ card, colorClass }: { card?: Card; colorClass: string }
   )
 }
 
-/** ツール画面のミニチュア（装飾。docs/design見本の.mock＝デッキ編成画面寄りの見た目に2026-12-07変更）。本物のカード画像があれば使う */
-function HeroMock({ cards, compact = false }: { cards: Card[]; compact?: boolean }) {
-  const gridColsClass = compact ? 'grid-cols-5' : 'grid-cols-8'
-  const slotCount = compact ? 15 : 40
+/**
+ * ツール画面のミニチュア（装飾。docs/design見本の.mock＝デッキ編成画面寄りの見た目）。
+ * 2026-12-07: デッキ欄・候補欄とも本物のカード画像は一切使わない（空のデッキ欄＋抽象的な色ブロックのみ）方針に戻した。
+ * 浮かせる2枚（FloatingFeatureCard）だけが本物のカード画像を使う
+ */
+function HeroMock({ compact = false }: { compact?: boolean }) {
+  const gridColsClass = compact ? 'grid-cols-5' : 'grid-cols-10'
+  const slotCount = compact ? 15 : 50
   const candidateCount = 8
   return (
     <div
@@ -363,17 +373,17 @@ function HeroMock({ cards, compact = false }: { cards: Card[]; compact?: boolean
         <span className="h-5 w-[14px] shrink-0 rounded-[2px] border border-white bg-secondary" />
         <span className="flex-1 truncate text-xs font-bold text-white">無題のデッキ</span>
         <span className="font-display text-sm font-bold text-white">
-          47<span className="text-white/60">/50</span>
+          0<span className="text-white/60">/50</span>
         </span>
-      </div>
-      <div className="flex items-center gap-2 bg-background px-3 py-1.5 text-[10px] font-bold text-text-main">
-        <span className="rounded-[2px] bg-[#F39800] px-1.5 py-0.5 text-white">!違反1件</span>
-        あと3枚足りません
       </div>
       <div className={`grid gap-2 p-3 ${compact ? '' : 'grid-cols-[1fr_auto]'}`}>
         <div className={`grid gap-1.5 ${gridColsClass}`}>
           {Array.from({ length: slotCount }, (_, index) => index).map((index) => (
-            <MiniCardImage key={index} card={cards[index % Math.max(cards.length, 1)]} colorClass={SEVEN_COLOR_BG[index % SEVEN_COLOR_BG.length]} />
+            <span
+              key={index}
+              className="rounded-[2px] border border-dashed border-empty-slot-border bg-background"
+              style={{ aspectRatio: '63 / 88' }}
+            />
           ))}
         </div>
         {!compact && (
@@ -381,10 +391,10 @@ function HeroMock({ cards, compact = false }: { cards: Card[]; compact?: boolean
             <span className="text-[9px] font-bold text-nowrap text-text-muted">絞り込み2 ↑↓Lv順</span>
             <div className="grid grid-cols-2 gap-1.5">
               {Array.from({ length: candidateCount }, (_, index) => index).map((index) => (
-                <MiniCardImage
+                <span
                   key={index}
-                  card={cards[(index + slotCount) % Math.max(cards.length, 1)]}
-                  colorClass={SEVEN_COLOR_BG[(index + 3) % SEVEN_COLOR_BG.length]}
+                  className={`rounded-[2px] opacity-80 ${SEVEN_COLOR_BG[index % SEVEN_COLOR_BG.length]}`}
+                  style={{ aspectRatio: '63 / 88' }}
                 />
               ))}
             </div>
@@ -395,44 +405,45 @@ function HeroMock({ cards, compact = false }: { cards: Card[]; compact?: boolean
   )
 }
 
-/** HEROに浮かせる実カード2枚（docs/design見本の.fcardに、本物のカード画像を入れたもの。2026-12-07）。画像が読み込めるまでは何も出さない */
+/** HEROに浮かせる実カード2枚（docs/design見本の.fcardに、本物のカード画像を入れたもの。2026-12-07）。指定した印刷違い（parallel等）まで指定どおりに表示する。画像が読み込めるまでは何も出さない */
 function FloatingFeatureCard({
-  card,
+  feature,
   wrapClassName,
   rotateClassName,
   delayStyle,
 }: {
-  card?: Card
+  feature?: FeatureCardRef
   wrapClassName: string
   rotateClassName: string
   delayStyle?: { animationDelay: string }
 }) {
   const [imageUrl, setImageUrl] = useState<string | null>(null)
+  const printing = feature?.card.printings.find((p) => p.printingId === feature.printingId) ?? feature?.card.printings[0]
 
   useEffect(() => {
-    if (!card) {
+    if (!printing) {
       setImageUrl(null)
       return
     }
     let cancelled = false
-    void getImageUrl(card.printings[0].image, 'large').then((url) => {
+    void getImageUrl(printing.image, 'large').then((url) => {
       if (!cancelled) setImageUrl(url)
     })
     return () => {
       cancelled = true
     }
-  }, [card])
+  }, [printing])
 
-  if (!card || !imageUrl) return null
+  if (!feature || !imageUrl) return null
 
   return (
     <div className={`absolute ${wrapClassName} ${rotateClassName}`}>
       <div className="animate-float" style={delayStyle}>
         <div
           className="overflow-hidden rounded-xl border-[3px] border-white bg-white shadow-[0_22px_44px_rgba(11,43,76,0.4)]"
-          style={{ aspectRatio: cardAspectRatio(card.type) }}
+          style={{ aspectRatio: cardAspectRatio(feature.card.type) }}
         >
-          <img src={imageUrl} alt={card.name} className="h-full w-full object-cover" />
+          <img src={imageUrl} alt={feature.card.name} className="h-full w-full object-cover" />
         </div>
       </div>
     </div>
