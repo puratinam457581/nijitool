@@ -1,35 +1,65 @@
 {
   "version": "2026.12.06",
-  "updatedAt": "2026-12-06T06:19:00.915Z",
+  "updatedAt": "2026-12-06T10:58:21.302Z",
   "salt": "UdpymHZWFc85s2Dx5jODJg==",
   "pbkdf2": {
     "iterations": 600000,
     "hash": "SHA-256"
   },
   "keyCheck": {
-    "iv": "7FzbTKOt3G9Ts2DH",
-    "ciphertext": "/7yQbWTl5t431sTcamgAKL3sI8Jcoc/1ElufxLQqm1iuhA=="
+    "iv": "ah1eNr+VjIELO9EL",
+    "ciphertext": "hybHF/Zg94XmKOW9TRf3nq+XVkAxUmgrVy+UAgXz4EfFlQ=="
   },
   "products": [
     {
-      "id": "DM01",
-      "name": "はじまりの弾",
-      "releaseDate": "2026-11-01",
-      "cardCount": 12,
-      "cardsFile": "products/DM01-cards.enc",
-      "cardsHash": "3d7772931bacb8047515bb6b23bd6b86c950e019feba577c4b651b4c65730798",
-      "imagesFile": "products/DM01-images.enc",
-      "imagesHash": "9debe43a6224324c4d59dae83822cb5e5ad9d10f6fd6764c88307010bf8087cd"
+      "id": "BP01",
+      "name": "（仮）BP01",
+      "releaseDate": "2026-01-01",
+      "cardCount": 102,
+      "cardsFile": "products/BP01-cards.enc",
+      "cardsHash": "32e19602af9a9b27d984c3440da078471ee593d2a1a00e614f37483b56db3ed4",
+      "imagesFile": "products/BP01-images.enc",
+      "imagesHash": "15a6d310cf276e132565d73bfa3e8bb2000ec7988993d58b65f7bd190b84900e"
     },
     {
-      "id": "DM02",
-      "name": "つぎの弾",
-      "releaseDate": "2026-12-01",
-      "cardCount": 12,
-      "cardsFile": "products/DM02-cards.enc",
-      "cardsHash": "ad3f5739cef5d3fe5832540a4eda62c34704b02b692ce12a8a18453370b9f202",
-      "imagesFile": "products/DM02-images.enc",
-      "imagesHash": "d0f97dea87abd4bfc39262e93380a5412579e2c2c6d74fd648cd649ee320c3f3"
+      "id": "SD01",
+      "name": "（仮）SD01",
+      "releaseDate": "2026-01-01",
+      "cardCount": 16,
+      "cardsFile": "products/SD01-cards.enc",
+      "cardsHash": "50fcd649fbf88f9a1ac1f41a69ad63cc99495389d93587c27a8b184724532d80",
+      "imagesFile": "products/SD01-images.enc",
+      "imagesHash": "b68f61b550f291ae211a62353dcd91985686b35885b50a18d4c94474e3cf0f55"
+    },
+    {
+      "id": "SD02",
+      "name": "（仮）SD02",
+      "releaseDate": "2026-01-01",
+      "cardCount": 16,
+      "cardsFile": "products/SD02-cards.enc",
+      "cardsHash": "b77a5324014343a4e1e6e2ef16c6a82faf7c17ee397e98f5978e2446feac9145",
+      "imagesFile": "products/SD02-images.enc",
+      "imagesHash": "a12cb41084d4caa0bd093c1cff000a829875ae5cba2e206f2fbed0a2a6c12aa9"
+    },
+    {
+      "id": "SD03",
+      "name": "（仮）SD03",
+      "releaseDate": "2026-01-01",
+      "cardCount": 16,
+      "cardsFile": "products/SD03-cards.enc",
+      "cardsHash": "b5ba31b2e822020cbf8c8a1032c1f17fe02b59d347658bcf8ac29358e1703b4f",
+      "imagesFile": "products/SD03-images.enc",
+      "imagesHash": "07ed50df909c9c0773b13b07142461fe3634f675fa39d8f4f4d5c7489e888726"
+    },
+    {
+      "id": "SD04",
+      "name": "（仮）SD04",
+      "releaseDate": "2026-01-01",
+      "cardCount": 16,
+      "cardsFile": "products/SD04-cards.enc",
+      "cardsHash": "9a533de763a003a28ed5286e164d75f93e7849ddbbc8f1678469bfc0d27b1ce2",
+      "imagesFile": "products/SD04-images.enc",
+      "imagesHash": "b8aab4c7799a8dacc2f5319fce120a3852bba761f1cea82158cd8aace0564ad4"
     }
   ]
 }
