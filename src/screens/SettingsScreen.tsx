@@ -1,18 +1,38 @@
 // CONTENTS.md 5-11 画面：設定
-// 今回作る範囲: デッキの表示（向き）、デッキの自動保存、カードデータ（版・収録弾・最終更新日・更新を確認）、
-// バックアップ（書き出す／読み込む）、鍵を消す、誤りメモ（件数・開く）、フッター。
-// 機能の表示切替一覧・使い方への導線は、本体の機能ができてから追加する
+// 機能の表示（要素01）、デッキの表示（向き）、カードデータ（版・収録弾・最終更新日・更新を確認）、
+// バックアップ（書き出す／読み込む）、鍵を消す、誤りメモ（件数・開く）、変更メモ（件数・開く）、使い方への導線、フッター。
 import { useEffect, useRef, useState } from 'react'
-import { backupFileName, buildBackup, parseBackupFile, restoreBackup, type BackupFile } from '../lib/backup'
+import { buildBackup, parseBackupFile, restoreBackup, triggerBackupDownload, type BackupFile } from '../lib/backup'
+import { listChangeNotes } from '../lib/changeNotes'
 import { clearDeviceKey, db, type ManifestMetaRow, type ProductMetaRow } from '../lib/db'
 import { fetchManifest } from '../lib/manifest'
 import { syncCardData } from '../lib/dataLoader'
 import { listMistakeNotes } from '../lib/mistakeNotes'
-import { getSettings, updateSettings, type DeckOrientation } from '../lib/settings'
+import { useSettings } from '../lib/settingsContext'
+import { type DeckOrientation, type Settings } from '../lib/settings'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Footer } from '../components/Footer'
 import { Segmented } from '../components/Segmented'
 import { Switch } from '../components/Switch'
+
+type BooleanSettingKey = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings]
+
+type FeatureToggleKey =
+  | 'showOwnedCount'
+  | 'showCheckMark'
+  | 'showMistakeNote'
+  | 'showOwnedStatusFilter'
+  | 'showBackupReminder'
+  | 'autoSaveDeck'
+
+const FEATURE_TOGGLES: { key: FeatureToggleKey; label: string }[] = [
+  { key: 'showOwnedCount', label: '所持枚数の表示' },
+  { key: 'showCheckMark', label: '要確認の印' },
+  { key: 'showMistakeNote', label: '誤りメモ' },
+  { key: 'showOwnedStatusFilter', label: '所持状況の絞り込み' },
+  { key: 'showBackupReminder', label: 'バックアップのお知らせ' },
+  { key: 'autoSaveDeck', label: 'デッキの自動保存' },
+]
 
 const ORIENTATION_OPTIONS: { value: DeckOrientation; label: string }[] = [
   { value: '10x5', label: '10×5' },
@@ -36,12 +56,12 @@ function SettingsRow({ title, children }: SettingsRowProps) {
 interface SettingsScreenProps {
   onBackupExported?: () => void
   onOpenMistakeNotes?: () => void
+  onOpenChangeNotes?: () => void
+  onOpenGuide?: () => void
 }
 
-export function SettingsScreen({ onBackupExported, onOpenMistakeNotes }: SettingsScreenProps) {
-  const [autoSave, setAutoSave] = useState(true)
-  const [orientation, setOrientation] = useState<DeckOrientation>('10x5')
-  const [lastBackupAt, setLastBackupAt] = useState<string | undefined>(undefined)
+export function SettingsScreen({ onBackupExported, onOpenMistakeNotes, onOpenChangeNotes, onOpenGuide }: SettingsScreenProps) {
+  const { settings, setSettings } = useSettings()
   const [manifestMeta, setManifestMeta] = useState<ManifestMetaRow | null>(null)
   const [products, setProducts] = useState<ProductMetaRow[]>([])
   const [updateStatus, setUpdateStatus] = useState<'idle' | 'checking' | 'error'>('idle')
@@ -50,27 +70,22 @@ export function SettingsScreen({ onBackupExported, onOpenMistakeNotes }: Setting
   const [restoreError, setRestoreError] = useState<string | null>(null)
   const [pendingRestore, setPendingRestore] = useState<BackupFile | null>(null)
   const [mistakeNoteCount, setMistakeNoteCount] = useState(0)
+  const [changeNoteCount, setChangeNoteCount] = useState(0)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    void getSettings().then((settings) => {
-      setAutoSave(settings.autoSaveDeck)
-      setOrientation(settings.deckOrientation)
-      setLastBackupAt(settings.lastBackupAt)
-    })
     void db.manifestMeta.get('main').then((row) => setManifestMeta(row ?? null))
     void db.productMeta.toArray().then((rows) => setProducts(rows.sort((a, b) => a.releaseDate.localeCompare(b.releaseDate))))
     void listMistakeNotes().then((notes) => setMistakeNoteCount(notes.length))
+    void listChangeNotes().then((notes) => setChangeNoteCount(notes.length))
   }, [])
 
-  async function handleAutoSaveToggle(next: boolean) {
-    await updateSettings({ autoSaveDeck: next })
-    setAutoSave(next)
+  async function handleFeatureToggle(key: BooleanSettingKey, next: boolean) {
+    await setSettings({ [key as string]: next } as Partial<Settings>)
   }
 
   async function handleOrientationChange(next: DeckOrientation) {
-    await updateSettings({ deckOrientation: next })
-    setOrientation(next)
+    await setSettings({ deckOrientation: next })
   }
 
   async function handleCheckUpdate() {
@@ -96,16 +111,8 @@ export function SettingsScreen({ onBackupExported, onOpenMistakeNotes }: Setting
 
   async function handleExportBackup() {
     const backup = await buildBackup()
-    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = backupFileName(new Date())
-    link.click()
-    URL.revokeObjectURL(url)
-
-    const settings = await updateSettings({ lastBackupAt: backup.exportedAt })
-    setLastBackupAt(settings.lastBackupAt)
+    triggerBackupDownload(backup)
+    await setSettings({ lastBackupAt: backup.exportedAt, dirtySinceBackup: false })
     onBackupExported?.()
   }
 
@@ -138,15 +145,41 @@ export function SettingsScreen({ onBackupExported, onOpenMistakeNotes }: Setting
         <h2 className="text-lg font-bold text-text-main">設定</h2>
 
         <div className="mt-4">
-          <SettingsRow title="デッキの表示">
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-text-muted">デッキ欄の向き</span>
-              <Segmented value={orientation} options={ORIENTATION_OPTIONS} onChange={(value) => void handleOrientationChange(value)} />
+          <SettingsRow title="機能の表示">
+            <div className="flex flex-col gap-3">
+              {FEATURE_TOGGLES.map(({ key, label }) => (
+                <Switch
+                  key={key}
+                  checked={settings[key]}
+                  onChange={(value) => void handleFeatureToggle(key, value)}
+                  label={label}
+                />
+              ))}
             </div>
           </SettingsRow>
 
-          <SettingsRow title="デッキの自動保存">
-            <Switch checked={autoSave} onChange={(value) => void handleAutoSaveToggle(value)} label="自動保存" />
+          <SettingsRow title="デッキの表示">
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-text-muted">デッキ欄の向き</span>
+              <Segmented
+                value={settings.deckOrientation}
+                options={ORIENTATION_OPTIONS}
+                onChange={(value) => void handleOrientationChange(value)}
+              />
+            </div>
+          </SettingsRow>
+
+          <SettingsRow title="絞り込み条件の保存">
+            <div className="flex flex-col gap-2">
+              <p className="text-xs text-text-muted">
+                オンにすると、カード一覧の絞り込み条件を次回開いたときも覚えておきます。
+              </p>
+              <Switch
+                checked={settings.persistFilterState}
+                onChange={(value) => void handleFeatureToggle('persistFilterState', value)}
+                label="絞り込み条件を保存する"
+              />
+            </div>
           </SettingsRow>
 
           <SettingsRow title="カードデータ">
@@ -199,7 +232,8 @@ export function SettingsScreen({ onBackupExported, onOpenMistakeNotes }: Setting
                   読み込む
                 </button>
                 <span className="text-xs text-text-muted">
-                  最後に書き出した日: {lastBackupAt ? new Date(lastBackupAt).toLocaleDateString('ja-JP') : 'まだありません'}
+                  最後に書き出した日:{' '}
+                  {settings.lastBackupAt ? new Date(settings.lastBackupAt).toLocaleDateString('ja-JP') : 'まだありません'}
                 </span>
               </div>
               <input
@@ -232,22 +266,47 @@ export function SettingsScreen({ onBackupExported, onOpenMistakeNotes }: Setting
             </div>
           </SettingsRow>
 
-          <SettingsRow title="誤りメモ">
+          {settings.showMistakeNote && (
+            <SettingsRow title="誤りメモ">
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-text-main">{mistakeNoteCount}件</span>
+                <button
+                  type="button"
+                  onClick={onOpenMistakeNotes}
+                  className="w-fit rounded-full border border-border px-4 py-2 text-xs font-bold text-text-main hover:border-secondary"
+                >
+                  開く
+                </button>
+              </div>
+            </SettingsRow>
+          )}
+
+          <SettingsRow title="変更メモ">
             <div className="flex items-center gap-2">
-              <span className="text-sm text-text-main">{mistakeNoteCount}件</span>
+              <span className="text-sm text-text-main">{changeNoteCount}件</span>
               <button
                 type="button"
-                onClick={onOpenMistakeNotes}
+                onClick={onOpenChangeNotes}
                 className="w-fit rounded-full border border-border px-4 py-2 text-xs font-bold text-text-main hover:border-secondary"
               >
                 開く
               </button>
             </div>
           </SettingsRow>
+
+          <SettingsRow title="使い方">
+            <button
+              type="button"
+              onClick={onOpenGuide}
+              className="w-fit rounded-full border border-border px-4 py-2 text-xs font-bold text-text-main hover:border-secondary"
+            >
+              使い方を見る
+            </button>
+          </SettingsRow>
         </div>
       </div>
 
-      <Footer dataVersion={manifestMeta?.version} />
+      <Footer dataVersion={manifestMeta?.version} onOpenGuide={onOpenGuide} />
 
       {isClearKeyConfirmOpen && (
         <ConfirmDialog

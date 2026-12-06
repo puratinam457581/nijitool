@@ -5,8 +5,10 @@ import type { ReactNode } from 'react'
 import { getAdjacentCard } from '../lib/cardNavigation'
 import { printingDisplayLabel, TYPE_LABEL } from '../lib/cardLabels'
 import { getImageUrl } from '../lib/images'
+import { addChangeNote } from '../lib/changeNotes'
 import { addMistakeNote } from '../lib/mistakeNotes'
 import { setOwnedCount } from '../lib/ownedCounts'
+import { useSettings } from '../lib/settingsContext'
 import type { ProductMetaRow } from '../lib/db'
 import type { Card } from '../types/card'
 import { CardThumbnail } from './CardThumbnail'
@@ -42,6 +44,8 @@ interface CardDetailDialogProps {
   deckContext?: DeckContext
   /** 誤りメモを保存したときに呼ぶ（トースト表示用）。省略可 */
   onMistakeNoteSaved?: (message: string) => void
+  /** 変更メモを保存したときに呼ぶ（トースト表示用）。省略可 */
+  onChangeNoteSaved?: (message: string) => void
 }
 
 export function CardDetailDialog({
@@ -57,16 +61,22 @@ export function CardDetailDialog({
   onClose,
   deckContext,
   onMistakeNoteSaved,
+  onChangeNoteSaved,
 }: CardDetailDialogProps) {
+  const { settings } = useSettings()
   const [selectedPrintingId, setSelectedPrintingId] = useState(deckContext?.printingId ?? card.printings[0].printingId)
   const [imageUrl, setImageUrl] = useState<string | null>(null)
   const [isMistakeNoteOpen, setIsMistakeNoteOpen] = useState(false)
   const [mistakeMemo, setMistakeMemo] = useState('')
+  const [isChangeNoteOpen, setIsChangeNoteOpen] = useState(false)
+  const [changeMemo, setChangeMemo] = useState('')
 
   useEffect(() => {
     setSelectedPrintingId(deckContext?.printingId ?? card.printings[0].printingId)
     setIsMistakeNoteOpen(false)
     setMistakeMemo('')
+    setIsChangeNoteOpen(false)
+    setChangeMemo('')
   }, [card.id, deckContext?.printingId])
 
   async function handleSaveMistakeNote() {
@@ -76,6 +86,15 @@ export function CardDetailDialog({
     setIsMistakeNoteOpen(false)
     setMistakeMemo('')
     onMistakeNoteSaved?.('メモを保存しました')
+  }
+
+  async function handleSaveChangeNote() {
+    const memo = changeMemo.trim()
+    if (!memo) return
+    await addChangeNote(card.id, memo)
+    setIsChangeNoteOpen(false)
+    setChangeMemo('')
+    onChangeNoteSaved?.('変更メモを保存しました')
   }
 
   const selectedPrinting = card.printings.find((p) => p.printingId === selectedPrintingId) ?? card.printings[0]
@@ -175,6 +194,15 @@ export function CardDetailDialog({
         <div className="min-w-0 flex-1">
           <h2 className="text-xl font-bold text-text-main">{card.name}</h2>
 
+          {settings.showCheckMark && card.check?.uncertain && (
+            <div className="mt-2 flex items-start gap-2 rounded-md bg-warning/10 px-3 py-2 text-xs text-text-main">
+              <span className="shrink-0 rounded-full bg-warning px-2 py-0.5 font-bold text-white">
+                データ要確認
+              </span>
+              {card.check.memo && <span className="text-text-muted">{card.check.memo}</span>}
+            </div>
+          )}
+
           <dl className="mt-4 flex flex-col gap-3 text-sm">
             <DetailRow label="種類">{TYPE_LABEL[card.type]}</DetailRow>
             <DetailRow label="クラス">
@@ -229,27 +257,29 @@ export function CardDetailDialog({
             <DetailRow label="収録商品">{productNames}</DetailRow>
           </dl>
 
-          <div className="mt-6 border-t border-border pt-4">
-            <h3 className="text-sm font-bold text-text-muted">所持枚数</h3>
-            <div className="mt-2 flex flex-col gap-2">
-              {card.printings.map((printing) => (
-                <div key={printing.printingId} className="flex items-center justify-between">
-                  <span className="text-sm text-text-main">
-                    <Rarity rarity={printingDisplayLabel(printing)} />
-                  </span>
-                  <Stepper
-                    label={printingDisplayLabel(printing)}
-                    value={ownedCountByPrintingId.get(printing.printingId) ?? 0}
-                    onChange={(value) => {
-                      onOwnedCountChange(printing.printingId, value)
-                      void setOwnedCount(printing.printingId, value)
-                    }}
-                  />
-                </div>
-              ))}
+          {settings.showOwnedCount && (
+            <div className="mt-6 border-t border-border pt-4">
+              <h3 className="text-sm font-bold text-text-muted">所持枚数</h3>
+              <div className="mt-2 flex flex-col gap-2">
+                {card.printings.map((printing) => (
+                  <div key={printing.printingId} className="flex items-center justify-between">
+                    <span className="text-sm text-text-main">
+                      <Rarity rarity={printingDisplayLabel(printing)} />
+                    </span>
+                    <Stepper
+                      label={printingDisplayLabel(printing)}
+                      value={ownedCountByPrintingId.get(printing.printingId) ?? 0}
+                      onChange={(value) => {
+                        onOwnedCountChange(printing.printingId, value)
+                        void setOwnedCount(printing.printingId, value)
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+              <p className="mt-2 text-right font-display font-bold text-primary">合計 ×{totalOwned}</p>
             </div>
-            <p className="mt-2 text-right font-display font-bold text-primary">合計 ×{totalOwned}</p>
-          </div>
+          )}
 
           {deckContext && (
             <div className="mt-6 border-t border-border pt-4">
@@ -281,6 +311,7 @@ export function CardDetailDialog({
             </div>
           )}
 
+          {settings.showMistakeNote && (
           <div className="mt-6 border-t border-border pt-4">
             {isMistakeNoteOpen ? (
               <div className="flex flex-col gap-2">
@@ -324,6 +355,54 @@ export function CardDetailDialog({
                 className="text-sm font-bold text-secondary hover:underline"
               >
                 誤りをメモ
+              </button>
+            )}
+          </div>
+          )}
+
+          <div className="mt-6 border-t border-border pt-4">
+            {isChangeNoteOpen ? (
+              <div className="flex flex-col gap-2">
+                <label className="text-sm font-bold text-text-muted" htmlFor="change-memo">
+                  変更メモ
+                </label>
+                <textarea
+                  id="change-memo"
+                  autoFocus
+                  value={changeMemo}
+                  onChange={(event) => setChangeMemo(event.target.value)}
+                  placeholder="カードデータが変わったとき、変更内容をここに書いておけます"
+                  rows={2}
+                  className="w-full rounded-md border border-border px-3 py-2 text-sm text-text-main outline-none focus:border-secondary"
+                />
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsChangeNoteOpen(false)
+                      setChangeMemo('')
+                    }}
+                    className="rounded-full border border-border px-4 py-2 text-xs font-bold text-text-main hover:border-secondary"
+                  >
+                    キャンセル
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveChangeNote()}
+                    disabled={!changeMemo.trim()}
+                    className="rounded-full bg-primary px-4 py-2 text-xs font-bold text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    保存
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setIsChangeNoteOpen(true)}
+                className="text-sm font-bold text-secondary hover:underline"
+              >
+                変更メモ
               </button>
             )}
           </div>

@@ -81,4 +81,11 @@ export interface Card {
   reprintOf?: string
   /** 印刷違いの一覧（最低1件） */
   printings: Printing[]
+  /** 要確認の印。入力時に自信が無い箇所がある場合のみ持つ。無ければ undefined */
+  check?: {
+    /** 要確認かどうか */
+    uncertain: boolean
+    /** 何が不確かかのメモ */
+    memo: string
+  }
 }

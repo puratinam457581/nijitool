@@ -7,14 +7,17 @@ import { Dialog } from './Dialog'
 
 interface ImportDeckDialogProps {
   cardsById: Map<string, Card>
+  /** URL `#deck=コード` から開いたときなど、あらかじめコードを入れた状態にしたいときに渡す */
+  initialCode?: string
   onImported: (deckId: string) => void
   onClose: () => void
 }
 
-export function ImportDeckDialog({ cardsById, onImported, onClose }: ImportDeckDialogProps) {
-  const [code, setCode] = useState('')
-  const [decoded, setDecoded] = useState<DecodedDeck | null>(null)
-  const [showError, setShowError] = useState(false)
+export function ImportDeckDialog({ cardsById, initialCode, onImported, onClose }: ImportDeckDialogProps) {
+  const initialDecoded = initialCode ? decodeDeck(initialCode.trim()) : null
+  const [code, setCode] = useState(initialCode ?? '')
+  const [decoded, setDecoded] = useState<DecodedDeck | null>(initialDecoded)
+  const [showError, setShowError] = useState(Boolean(initialCode) && initialDecoded === null)
   const [saving, setSaving] = useState(false)
 
   function handleChange(value: string) {

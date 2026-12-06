@@ -1,6 +1,7 @@
 // 部品01 カードの小さい表示（グリッド用）＋ 部品03 画像なしカードの代替表示
 import { useEffect, useState } from 'react'
 import { getImageUrl } from '../lib/images'
+import { useSettings } from '../lib/settingsContext'
 import type { Card, Printing } from '../types/card'
 import { ColorDots } from './ColorDots'
 
@@ -20,6 +21,7 @@ interface CardThumbnailProps {
 
 export function CardThumbnail({ card, printing, ownedCount, onClick }: CardThumbnailProps) {
   const [imageUrl, setImageUrl] = useState<string | null>(null)
+  const { settings } = useSettings()
 
   useEffect(() => {
     let cancelled = false
@@ -55,14 +57,16 @@ export function CardThumbnail({ card, printing, ownedCount, onClick }: CardThumb
           <CardFallback card={card} />
         )}
 
-        <span
-          className={`absolute bottom-0 right-0 px-1.5 py-0.5 font-display text-xs font-bold text-white ${
-            owned ? 'bg-primary/90' : 'bg-text-muted/90'
-          }`}
-          style={{ clipPath: 'polygon(0 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%)' }}
-        >
-          ×{ownedCount}
-        </span>
+        {settings.showOwnedCount && (
+          <span
+            className={`absolute bottom-0 right-0 px-1.5 py-0.5 font-display text-xs font-bold text-white ${
+              owned ? 'bg-primary/90' : 'bg-text-muted/90'
+            }`}
+            style={{ clipPath: 'polygon(0 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%)' }}
+          >
+            ×{ownedCount}
+          </span>
+        )}
       </div>
     </button>
   )

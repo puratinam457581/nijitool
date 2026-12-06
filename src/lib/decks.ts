@@ -1,5 +1,6 @@
 // デッキの保存・一覧・複製など（CONTENTS.md 5-06）
 import { db } from './db'
+import { markDirtySinceBackup } from './settings'
 import type { Deck } from '../types/deck'
 
 export type DeckSortOrder = 'updatedAt' | 'name' | 'createdAt'
@@ -47,6 +48,7 @@ export async function getDeck(id: string): Promise<Deck | undefined> {
 /** デッキの中身をまとめて保存する（更新日時は呼び出し時刻にする） */
 export async function saveDeck(deck: Deck): Promise<void> {
   await db.decks.put({ ...deck, updatedAt: new Date().toISOString() })
+  void markDirtySinceBackup()
 }
 
 /** デッキコードを読み込んで、新しいデッキとして保存する（CONTENTS.md 5-10 要素03） */
@@ -63,6 +65,7 @@ export async function importDeck(decoded: Pick<Deck, 'channelId' | 'cards'> & { 
     updatedAt: now,
   }
   await db.decks.add(deck)
+  void markDirtySinceBackup()
   return deck
 }
 
@@ -79,6 +82,7 @@ export async function createDeck(channelId: string | null): Promise<Deck> {
     updatedAt: now,
   }
   await db.decks.add(deck)
+  void markDirtySinceBackup()
   return deck
 }
 
@@ -94,13 +98,16 @@ export async function duplicateDeck(source: Deck): Promise<Deck> {
     updatedAt: now,
   }
   await db.decks.add(deck)
+  void markDirtySinceBackup()
   return deck
 }
 
 export async function renameDeck(id: string, name: string): Promise<void> {
   await db.decks.update(id, { name, updatedAt: new Date().toISOString() })
+  void markDirtySinceBackup()
 }
 
 export async function deleteDeck(id: string): Promise<void> {
   await db.decks.delete(id)
+  void markDirtySinceBackup()
 }

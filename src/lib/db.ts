@@ -51,7 +51,20 @@ export interface MistakeNoteRow {
   createdAt: string
 }
 
-/** 設定（CONTENTS.md 5-11）。今はデッキの自動保存のオン/オフと、デッキ欄の向きだけ持つ */
+/**
+ * 変更メモ（docs/実装の順番.md項目11）。カードデータ自体の変更履歴は、暗号化前の差分を平文で
+ * 持つと機密データ漏えいになるため作らず、代わりにカード詳細に手動で残せるメモとして持つ
+ * （要確認の印・誤りメモと同じ発想。【暫定仕様・2026-12-06】正式な形は未確定）
+ */
+export interface ChangeNoteRow {
+  id: string
+  cardId: string
+  memo: string
+  /** ISO8601 */
+  createdAt: string
+}
+
+/** 設定（CONTENTS.md 5-11）。`show*` は「機能の表示」切替一覧（要素01）の各スイッチ */
 export interface SettingsRow {
   id: 'main'
   autoSaveDeck: boolean
@@ -59,6 +72,13 @@ export interface SettingsRow {
   deckOrientation?: '10x5' | '5x10'
   /** 最後にバックアップを書き出した日時（ISO8601。5-11 要素04） */
   lastBackupAt?: string
+  showOwnedCount?: boolean
+  showCheckMark?: boolean
+  showMistakeNote?: boolean
+  showOwnedStatusFilter?: boolean
+  showBackupReminder?: boolean
+  dirtySinceBackup?: boolean
+  persistFilterState?: boolean
 }
 
 class NijitoolDB extends Dexie {
@@ -71,6 +91,7 @@ class NijitoolDB extends Dexie {
   decks!: EntityTable<Deck, 'id'>
   settings!: EntityTable<SettingsRow, 'id'>
   mistakeNotes!: EntityTable<MistakeNoteRow, 'id'>
+  changeNotes!: EntityTable<ChangeNoteRow, 'id'>
 
   constructor() {
     super('nijitool')
@@ -90,6 +111,9 @@ class NijitoolDB extends Dexie {
     })
     this.version(4).stores({
       mistakeNotes: 'id, cardId',
+    })
+    this.version(5).stores({
+      changeNotes: 'id, cardId',
     })
   }
 }

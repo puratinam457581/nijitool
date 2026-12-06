@@ -213,6 +213,7 @@ export function DeckListScreen({ onOpenDeck, onImportDeck, onShowToast }: DeckLi
           onTagClick={() => {}}
           onClose={() => setSelectedChannelCardId(null)}
           onMistakeNoteSaved={onShowToast}
+          onChangeNoteSaved={onShowToast}
         />
       )}
 

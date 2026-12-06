@@ -171,6 +171,7 @@ export function MistakeNotesScreen({ onBack }: MistakeNotesScreenProps) {
           onTagClick={() => {}}
           onClose={() => setSelectedCardId(null)}
           onMistakeNoteSaved={showToast}
+          onChangeNoteSaved={showToast}
         />
       )}
 

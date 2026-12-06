@@ -5,7 +5,7 @@
 // 書き出し時のルール違反確認ダイアログ。デッキ画像(PNG)の書き出しは次回以降。
 // 自動保存・デッキ欄の向きの切替は設定画面（5-11）に正式に置き、ここでは設定値を読み込んで使うだけにしている
 // かんたん追加（5-16）: 候補・デッキ内のカードを押すと先にこの軽い小窓を開き、「もっと詳しく」でカード詳細（5-03）へ進む
-import { ArrowLeft, Save, Share2, X } from 'lucide-react'
+import { ArrowLeft, Save, Share2, Shuffle, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useToast } from '../hooks/useToast'
 import { TYPE_LABEL } from '../lib/cardLabels'
@@ -17,6 +17,7 @@ import { getImageUrl } from '../lib/images'
 import { checkDeck, isCandidate, canAddCard } from '../lib/ruleCheck'
 import { searchCards } from '../lib/search'
 import { getSettings, type DeckOrientation } from '../lib/settings'
+import { useSettings } from '../lib/settingsContext'
 import { DEFAULT_SORT_OPTION, sortCards, sortOptionLabel, type SortOption } from '../lib/sort'
 import type { Card, CardType } from '../types/card'
 import type { Deck, DeckCardEntry } from '../types/deck'
@@ -28,8 +29,10 @@ import { ClassBadge } from '../components/ClassBadge'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { DeckCardRow } from '../components/DeckCardRow'
 import { DeckSlot } from '../components/DeckSlot'
+import { DrawSimulatorDialog } from '../components/DrawSimulatorDialog'
 import { ExportDeckDialog } from '../components/ExportDeckDialog'
 import { FilterDialog } from '../components/FilterDialog'
+import { MissingCardsPanel } from '../components/MissingCardsPanel'
 import { QuickAddPanel } from '../components/QuickAddPanel'
 import { RuleCheckPanel } from '../components/RuleCheckPanel'
 import { Segmented } from '../components/Segmented'
@@ -74,6 +77,7 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
   const [isChannelDialogOpen, setIsChannelDialogOpen] = useState(false)
   const [isExportDialogOpen, setIsExportDialogOpen] = useState(false)
   const [isExportConfirmOpen, setIsExportConfirmOpen] = useState(false)
+  const [isDrawSimulatorOpen, setIsDrawSimulatorOpen] = useState(false)
   const [displayMode, setDisplayMode] = useState<DeckDisplayMode>('image')
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null)
   /** 候補・デッキ内のカードを押したときに先に開く、かんたん追加（5-16）の対象 */
@@ -91,6 +95,7 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
   const [isDirty, setIsDirty] = useState(false)
   const [isLeaveConfirmOpen, setIsLeaveConfirmOpen] = useState(false)
   const { message: toastMessage, showToast } = useToast()
+  const { settings } = useSettings()
 
   useEffect(() => {
     void Promise.all([getDeck(deckId), db.cards.toArray(), db.productMeta.toArray(), db.ownedCounts.toArray()]).then(
@@ -395,6 +400,15 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
             </button>
             <button
               type="button"
+              onClick={() => setIsDrawSimulatorOpen(true)}
+              aria-label="試し引き"
+              title="試し引き"
+              className="flex size-8 items-center justify-center rounded-full hover:bg-white/10"
+            >
+              <Shuffle className="size-4" />
+            </button>
+            <button
+              type="button"
               onClick={handleExportClick}
               aria-label="デッキの書き出し"
               className="flex size-8 items-center justify-center rounded-full hover:bg-white/10"
@@ -516,6 +530,17 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
           <div className="mt-3">
             <AnalysisPanel cards={deck.cards} cardsById={cardsById} channel={channel} />
           </div>
+
+          {settings.showOwnedCount && (
+            <div className="mt-3">
+              <MissingCardsPanel
+                cards={deck.cards}
+                cardsById={cardsById}
+                ownedCountByPrintingId={ownedCountByPrintingId}
+                onSelectCard={setSelectedCardId}
+              />
+            </div>
+          )}
         </div>
       </div>
 
@@ -675,6 +700,7 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
           onClose={() => setSelectedCardId(null)}
           deckContext={deckContextFor(selectedCard)}
           onMistakeNoteSaved={showToast}
+          onChangeNoteSaved={showToast}
         />
       )}
 
@@ -685,6 +711,16 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
           cardsById={cardsById}
           onCopy={showToast}
           onClose={() => setIsExportDialogOpen(false)}
+        />
+      )}
+
+      {isDrawSimulatorOpen && (
+        <DrawSimulatorDialog
+          cards={deck.cards}
+          cardsById={cardsById}
+          ownedCountByPrintingId={ownedCountByPrintingId}
+          onSelectCard={setSelectedCardId}
+          onClose={() => setIsDrawSimulatorOpen(false)}
         />
       )}
 

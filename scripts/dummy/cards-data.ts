@@ -243,7 +243,7 @@ export const DUMMY_CARDS: Card[] = [
     printings: [{ printingId: 'NJ-DM01-011', rarity: 'SR', image: 'NJ-DM01-011' }],
   },
   {
-    // 役割: 複数タグ・未登録の【】表記（フォールバック表示の確認用）
+    // 役割: 複数タグ・未登録の【】表記（フォールバック表示の確認用）・要確認の印の確認用
     id: 'NJ-DM01-012',
     name: '藍色の夜行師・クロト',
     nameKana: 'あいいろのやこうし・くろと',
@@ -261,6 +261,7 @@ export const DUMMY_CARDS: Card[] = [
     relatedLivers: [],
     products: ['DM01'],
     printings: [{ printingId: 'NJ-DM01-012', rarity: 'R', image: 'NJ-DM01-012' }],
+    check: { uncertain: true, memo: '「特殊早出し」の正式な条件が未確定。公式ルールが分かったら直す' },
   },
 
   // --- DM02: つぎの弾 ------------------------------------------------------

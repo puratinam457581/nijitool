@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { colorDistribution, levelDistribution, unreachableTriggerColors } from '../../src/lib/deckAnalysis'
+import { colorDistribution, levelDistribution, missingCards, typeDistribution, unreachableTriggerColors } from '../../src/lib/deckAnalysis'
 import type { Card } from '../../src/types/card'
 import type { DeckCardEntry } from '../../src/types/deck'
 
@@ -83,6 +83,30 @@ describe('colorDistribution', () => {
   })
 })
 
+describe('typeDistribution', () => {
+  it('種類（ライバー・イベント・ステージ）ごとの枚数を、この順で返す', () => {
+    const liver = makeCard({ id: 'LIV', type: 'liver' })
+    const event = makeCard({ id: 'EVT', type: 'event', level: undefined })
+    const stage = makeCard({ id: 'STG', type: 'stage', level: undefined })
+    const cardsById = new Map([liver, event, stage].map((card) => [card.id, card]))
+    const cards = [entry('LIV', 3), entry('EVT', 2), entry('STG', 1)]
+
+    const result = typeDistribution(cards, cardsById)
+
+    expect(result).toEqual([
+      { type: 'liver', count: 3 },
+      { type: 'event', count: 2 },
+      { type: 'stage', count: 1 },
+    ])
+  })
+
+  it('不明なカードは数えない', () => {
+    const cardsById = new Map<string, Card>()
+    const result = typeDistribution([entry('GHOST', 5)], cardsById)
+    expect(result.every((t) => t.count === 0)).toBe(true)
+  })
+})
+
 describe('unreachableTriggerColors', () => {
   it('チャンネルのトリガー色のうち、デッキに1枚も無い色を返す', () => {
     const channel = makeCard({ id: 'CH', type: 'channel', triggerColors: ['R', 'B'] })
@@ -106,5 +130,29 @@ describe('unreachableTriggerColors', () => {
   it('チャンネルのトリガー色が無ければ空配列', () => {
     const channel = makeCard({ id: 'CH', type: 'channel', triggerColors: [] })
     expect(unreachableTriggerColors(channel, [])).toEqual([])
+  })
+})
+
+describe('missingCards', () => {
+  it('所持枚数がデッキの必要枚数に満たないカードだけを返す', () => {
+    const cards = [entry('A', 4), entry('B', 2), entry('C', 1)]
+    const ownedCountByPrintingId = new Map([
+      ['A-C', 2],
+      ['B-C', 2],
+      // 'C-C' は所持枚数の記録が無い（0扱い）
+    ])
+
+    const result = missingCards(cards, ownedCountByPrintingId)
+
+    expect(result).toEqual([
+      { cardId: 'A', printingId: 'A-C', needed: 4, owned: 2, shortfall: 2 },
+      { cardId: 'C', printingId: 'C-C', needed: 1, owned: 0, shortfall: 1 },
+    ])
+  })
+
+  it('所持枚数が足りていれば空配列', () => {
+    const cards = [entry('A', 4)]
+    const ownedCountByPrintingId = new Map([['A-C', 4]])
+    expect(missingCards(cards, ownedCountByPrintingId)).toEqual([])
   })
 })

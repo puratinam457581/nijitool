@@ -38,6 +38,16 @@ export function QuickAddPanel({ card, orderedCards, deckContext, onSelectCard, o
   const prevCard = getAdjacentCard(orderedCards, card.id, 'prev')
   const nextCard = getAdjacentCard(orderedCards, card.id, 'next')
 
+  // キーボード操作の充実（docs/実装の順番.md項目13）。カード詳細（CardDetailDialog）と同じ←→での前後移動
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'ArrowLeft' && prevCard) onSelectCard(prevCard.id)
+      if (event.key === 'ArrowRight' && nextCard) onSelectCard(nextCard.id)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [prevCard, nextCard, onSelectCard])
+
   return (
     <Dialog ariaLabel={`${card.name}をかんたん追加`} onClose={onClose} maxWidthPx={480}>
       <div className="flex gap-4 p-4 sm:p-5">

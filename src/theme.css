@@ -18,7 +18,9 @@
   /* 2-2. 状態の色 */
   --color-success: #1ea86b;
   --color-warning: #f39800;
+  --color-warning-light: #fff4e2;
   --color-error: #e0383e;
+  --color-error-light: #fdecec;
   --color-empty-slot: #e3eaf2;
   --color-empty-slot-border: #c3d0de;
 

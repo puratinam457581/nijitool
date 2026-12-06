@@ -36,6 +36,17 @@ export async function buildBackup(): Promise<BackupFile> {
   }
 }
 
+/** バックアップの中身を、ブラウザのダウンロードとして保存する（SettingsScreen・バックアップのお知らせの帯で共用） */
+export function triggerBackupDownload(backup: BackupFile): void {
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = backupFileName(new Date())
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
 /** 例: nijinana-backup-2026-12-06.json */
 export function backupFileName(date: Date = new Date()): string {
   const y = date.getFullYear()

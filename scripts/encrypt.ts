@@ -26,10 +26,26 @@ interface ProductMeta {
   releaseDate: string
 }
 
+interface InputStatus {
+  needsReview: boolean
+  memo: string
+}
+
 async function loadProduct(productId: string) {
   const dir = path.join(PRIVATE_DATA_DIR, productId)
   const meta = JSON.parse(await readFile(path.join(dir, 'product.json'), 'utf-8')) as ProductMeta
-  const cards = JSON.parse(await readFile(path.join(dir, 'cards.json'), 'utf-8')) as Card[]
+  const rawCards = JSON.parse(await readFile(path.join(dir, 'cards.json'), 'utf-8')) as Card[]
+
+  const statusPath = path.join(dir, 'input-status.json')
+  const status = existsSync(statusPath)
+    ? (JSON.parse(await readFile(statusPath, 'utf-8')) as Record<string, InputStatus>)
+    : {}
+  // 「要確認」の印が付いているカードだけ、公開データに check を持たせる（docs/CONTENTS.md 5-03 項目10）
+  const cards = rawCards.map((card) => {
+    const cardStatus = status[card.id]
+    if (!cardStatus?.needsReview) return card
+    return { ...card, check: { uncertain: true, memo: cardStatus.memo } }
+  })
 
   const images: ImageSet = {}
   for (const card of cards) {

@@ -1,32 +1,57 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { BackupReminderBanner } from './components/BackupReminderBanner'
 import { CenteredPanel } from './components/CenteredPanel'
+import { GlobalNavHeader, GlobalNavTabBar, type NavTab } from './components/GlobalNav'
 import { Logo } from './components/Logo'
 import { Toast } from './components/Toast'
 import { useCardDataBootstrap } from './hooks/useCardDataBootstrap'
 import { useToast } from './hooks/useToast'
+import { SettingsProvider } from './lib/settingsContext'
 import { CardListScreen } from './screens/CardListScreen'
+import { ChangeNotesScreen } from './screens/ChangeNotesScreen'
 import { DeckEditScreen } from './screens/DeckEditScreen'
 import { DeckListScreen } from './screens/DeckListScreen'
+import { GuideScreen } from './screens/GuideScreen'
+import { HomeScreen } from './screens/HomeScreen'
 import { LoadingErrorScreen, LoadingScreen } from './screens/LoadingScreen'
 import { MistakeNotesScreen } from './screens/MistakeNotesScreen'
 import { PasswordScreen } from './screens/PasswordScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
 
-// 本来のナビ（CONTENTS.md 5-01、HOME/CARDS/DECKS/対戦/使い方の5項目）はトップ画面と合わせて後で作る。
-// ここでは CARDS/DECKS/SETTINGS を切り替えるだけの仮のタブにしている。
-type Tab = 'cards' | 'decks' | 'settings'
+// CONTENTS.md 1-3 グローバルナビ：HOME/CARDS/DECKS/GUIDE/SETTINGSの5項目（対戦は【v2】のためナビに無い）
+type Tab = NavTab
 
 function App() {
+  return (
+    <SettingsProvider>
+      <AppContent />
+    </SettingsProvider>
+  )
+}
+
+function AppContent() {
   const { state, submitPassword, retry, useLocalData } = useCardDataBootstrap()
-  const [tab, setTab] = useState<Tab>('cards')
+  const [tab, setTab] = useState<Tab>('home')
   const [editingDeckId, setEditingDeckId] = useState<string | null>(null)
   const [isMistakeNotesOpen, setIsMistakeNotesOpen] = useState(false)
+  const [isChangeNotesOpen, setIsChangeNotesOpen] = useState(false)
+  const [pendingDeckCode, setPendingDeckCode] = useState<string | null>(null)
   const { message: toastMessage, showToast } = useToast()
 
   function handleDeckImported(deckId: string) {
     showToast('デッキを保存しました')
     setEditingDeckId(deckId)
   }
+
+  // 仕様_デッキコード.md: URL `#deck=コード` を開いたときの自動読み込み。
+  // 小窓を開いたらURLからハッシュを取り除く（再読み込みで二度開かないため）
+  useEffect(() => {
+    if (state.phase !== 'ready') return
+    const match = window.location.hash.match(/^#deck=(.+)$/)
+    if (!match) return
+    setPendingDeckCode(match[1])
+    history.replaceState(null, '', window.location.pathname + window.location.search)
+  }, [state.phase])
 
   switch (state.phase) {
     case 'checking':
@@ -56,53 +81,57 @@ function App() {
           onUsePrevious={useLocalData}
         />
       )
-    case 'ready':
-      if (editingDeckId) {
-        return (
-          <div className="h-screen">
-            <DeckEditScreen deckId={editingDeckId} onBack={() => setEditingDeckId(null)} />
-            <Toast message={toastMessage} />
-          </div>
-        )
+    case 'ready': {
+      // CONTENTS.md 1-4: ナビ・バックアップの帯・トーストはパスワード入力・読み込み中以外の全画面に共通
+      function handleNavigate(next: Tab) {
+        setEditingDeckId(null)
+        setIsMistakeNotesOpen(false)
+        setIsChangeNotesOpen(false)
+        setTab(next)
       }
-      if (isMistakeNotesOpen) {
-        return (
-          <div className="h-screen">
-            <MistakeNotesScreen onBack={() => setIsMistakeNotesOpen(false)} />
-          </div>
-        )
-      }
+
+      const mainContent = editingDeckId ? (
+        <DeckEditScreen deckId={editingDeckId} onBack={() => setEditingDeckId(null)} />
+      ) : isMistakeNotesOpen ? (
+        <MistakeNotesScreen onBack={() => setIsMistakeNotesOpen(false)} />
+      ) : isChangeNotesOpen ? (
+        <ChangeNotesScreen onBack={() => setIsChangeNotesOpen(false)} />
+      ) : (
+        <>
+          {tab === 'home' && (
+            <HomeScreen
+              onNavigate={setTab}
+              onOpenDeck={setEditingDeckId}
+              pendingDeckCode={pendingDeckCode}
+              onPendingDeckCodeConsumed={() => setPendingDeckCode(null)}
+            />
+          )}
+          {tab === 'cards' && <CardListScreen onShowToast={showToast} />}
+          {tab === 'decks' && (
+            <DeckListScreen onOpenDeck={setEditingDeckId} onImportDeck={handleDeckImported} onShowToast={showToast} />
+          )}
+          {tab === 'guide' && <GuideScreen />}
+          {tab === 'settings' && (
+            <SettingsScreen
+              onBackupExported={() => showToast('バックアップを書き出しました')}
+              onOpenMistakeNotes={() => setIsMistakeNotesOpen(true)}
+              onOpenChangeNotes={() => setIsChangeNotesOpen(true)}
+              onOpenGuide={() => setTab('guide')}
+            />
+          )}
+        </>
+      )
+
       return (
         <div className="flex h-screen flex-col">
-          <div className="flex gap-1 border-b border-border bg-surface px-3 pt-2">
-            {(['cards', 'decks', 'settings'] satisfies Tab[]).map((value) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => setTab(value)}
-                className={`rounded-t-md px-4 py-2 text-sm font-bold ${
-                  tab === value ? 'border-b-2 border-primary text-primary' : 'text-text-muted hover:text-text-main'
-                }`}
-              >
-                {value === 'cards' ? 'CARDS' : value === 'decks' ? 'DECKS' : 'SETTINGS'}
-              </button>
-            ))}
-          </div>
-          <div className="min-h-0 flex-1">
-            {tab === 'cards' && <CardListScreen onShowToast={showToast} />}
-            {tab === 'decks' && (
-              <DeckListScreen onOpenDeck={setEditingDeckId} onImportDeck={handleDeckImported} onShowToast={showToast} />
-            )}
-            {tab === 'settings' && (
-              <SettingsScreen
-                onBackupExported={() => showToast('バックアップを書き出しました')}
-                onOpenMistakeNotes={() => setIsMistakeNotesOpen(true)}
-              />
-            )}
-          </div>
+          <BackupReminderBanner />
+          <GlobalNavHeader active={tab} onNavigate={handleNavigate} />
+          <div className="min-h-0 flex-1">{mainContent}</div>
+          <GlobalNavTabBar active={tab} onNavigate={handleNavigate} />
           <Toast message={toastMessage} />
         </div>
       )
+    }
   }
 }
 

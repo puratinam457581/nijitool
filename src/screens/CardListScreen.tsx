@@ -1,10 +1,12 @@
 // CONTENTS.md 5-02 カード一覧（一覧画面本体・カード詳細・絞り込み・並べ替え・チャンネル選択）
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Search, X } from 'lucide-react'
 import { db, type OwnedCountRow, type ProductMetaRow } from '../lib/db'
 import { searchCards } from '../lib/search'
 import type { Card } from '../types/card'
 import { DEFAULT_FILTER_STATE, buildFilterChips, countActiveConditions, filterCards, type FilterState } from '../lib/filter'
+import { isCandidate } from '../lib/ruleCheck'
+import { useSettings } from '../lib/settingsContext'
 import { DEFAULT_SORT_OPTION, sortCards, sortOptionLabel, type SortOption } from '../lib/sort'
 import { CardDetailDialog } from '../components/CardDetailDialog'
 import { CardThumbnail } from '../components/CardThumbnail'
@@ -18,6 +20,7 @@ type DisplayMode = 'grid' | 'text' | 'table'
 type ImageSize = 'small' | 'medium' | 'large'
 
 const DISPLAY_MODE_STORAGE_KEY = 'nijitool.cardListDisplayMode'
+const FILTER_STATE_STORAGE_KEY = 'nijitool.cardListFilterState'
 const IMAGE_SIZE_PX: Record<ImageSize, number> = { small: 112, medium: 152, large: 200 }
 
 const DISPLAY_MODE_LABEL: Record<DisplayMode, string> = {
@@ -35,6 +38,16 @@ const IMAGE_SIZE_LABEL: Record<ImageSize, string> = {
 function loadStoredDisplayMode(): DisplayMode {
   const stored = localStorage.getItem(DISPLAY_MODE_STORAGE_KEY)
   return stored === 'grid' || stored === 'text' || stored === 'table' ? stored : 'grid'
+}
+
+function loadStoredFilterState(): FilterState {
+  const stored = localStorage.getItem(FILTER_STATE_STORAGE_KEY)
+  if (!stored) return DEFAULT_FILTER_STATE
+  try {
+    return { ...DEFAULT_FILTER_STATE, ...(JSON.parse(stored) as Partial<FilterState>) }
+  } catch {
+    return DEFAULT_FILTER_STATE
+  }
 }
 
 function groupByProduct(cards: Card[]): { productId: string; cards: Card[] }[] {
@@ -57,6 +70,7 @@ interface CardListScreenProps {
 }
 
 export function CardListScreen({ onShowToast }: CardListScreenProps) {
+  const { settings } = useSettings()
   const [cards, setCards] = useState<Card[] | null>(null)
   const [products, setProducts] = useState<ProductMetaRow[]>([])
   const [ownedCounts, setOwnedCounts] = useState<OwnedCountRow[]>([])
@@ -70,6 +84,7 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
   const [isFilterDialogOpen, setIsFilterDialogOpen] = useState(false)
   const [selectedChannelId, setSelectedChannelId] = useState<string | null>(null)
   const [isChannelDialogOpen, setIsChannelDialogOpen] = useState(false)
+  const hasLoadedPersistedFilterRef = useRef(false)
 
   useEffect(() => {
     void Promise.all([db.cards.toArray(), db.productMeta.toArray(), db.ownedCounts.toArray()]).then(
@@ -84,6 +99,22 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
   useEffect(() => {
     localStorage.setItem(DISPLAY_MODE_STORAGE_KEY, displayMode)
   }, [displayMode])
+
+  useEffect(() => {
+    // 設定（DBからの非同期読み込み）が「保存する」になった直後、1回だけ前回の条件を読み込む。
+    // 保存用のuseEffect（下）とは依存配列をあえて分け、同じコミットの中で
+    // 読み込みと書き込みが両方走って、読み込んだ値を書き込みが上書きしてしまう事故を避ける
+    if (settings.persistFilterState && !hasLoadedPersistedFilterRef.current) {
+      hasLoadedPersistedFilterRef.current = true
+      setFilterState(loadStoredFilterState())
+    }
+  }, [settings.persistFilterState])
+
+  useEffect(() => {
+    if (settings.persistFilterState && hasLoadedPersistedFilterRef.current) {
+      localStorage.setItem(FILTER_STATE_STORAGE_KEY, JSON.stringify(filterState))
+    }
+  }, [filterState])
 
   const productNameById = useMemo(() => {
     const map = new Map<string, ProductMetaRow>()
@@ -127,7 +158,7 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
   const filteredCards = useMemo(
     () =>
       selectedChannel
-        ? conditionFilteredCards.filter((card) => card.class === selectedChannel.class)
+        ? conditionFilteredCards.filter((card) => isCandidate(selectedChannel, card))
         : conditionFilteredCards,
     [conditionFilteredCards, selectedChannel],
   )
@@ -362,6 +393,7 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
           knownTags={knownTags}
           onClose={() => setSelectedCardId(null)}
           onMistakeNoteSaved={onShowToast}
+          onChangeNoteSaved={onShowToast}
         />
       )}
     </div>

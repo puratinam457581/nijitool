@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { CLASS_LABEL, TYPE_LABEL } from '../lib/cardLabels'
 import { DEFAULT_FILTER_STATE, filterCards, type FilterState, type OwnedStatus, type TriState } from '../lib/filter'
 import type { ProductMetaRow } from '../lib/db'
+import { useSettings } from '../lib/settingsContext'
 import type { Card, CardClass, CardType, Color } from '../types/card'
 import { ColorDots } from './ColorDots'
 import { Dialog } from './Dialog'
@@ -34,6 +35,7 @@ export function FilterDialog({
   onApply,
   onClose,
 }: FilterDialogProps) {
+  const { settings } = useSettings()
   const [draft, setDraft] = useState<FilterState>(value)
 
   const allTags = useMemo(() => Array.from(new Set(allCards.flatMap((card) => card.tags))).sort(), [allCards])
@@ -227,18 +229,20 @@ export function FilterDialog({
           </Section>
         )}
 
-        <Section title="所持状況">
-          <Segmented<OwnedStatus>
-            value={draft.ownedStatus}
-            options={[
-              { value: 'any', label: '指定なし' },
-              { value: 'owned', label: '持っている' },
-              { value: 'notOwned', label: '持っていない' },
-              { value: 'lessThanFour', label: '4枚未満' },
-            ]}
-            onChange={(ownedStatus) => setDraft((prev) => ({ ...prev, ownedStatus }))}
-          />
-        </Section>
+        {settings.showOwnedStatusFilter && (
+          <Section title="所持状況">
+            <Segmented<OwnedStatus>
+              value={draft.ownedStatus}
+              options={[
+                { value: 'any', label: '指定なし' },
+                { value: 'owned', label: '持っている' },
+                { value: 'notOwned', label: '持っていない' },
+                { value: 'lessThanFour', label: '4枚未満' },
+              ]}
+              onChange={(ownedStatus) => setDraft((prev) => ({ ...prev, ownedStatus }))}
+            />
+          </Section>
+        )}
 
         <button
           type="button"
