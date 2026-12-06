@@ -1,65 +1,65 @@
 {
   "version": "2026.12.06",
-  "updatedAt": "2026-12-06T10:58:21.302Z",
+  "updatedAt": "2026-12-06T14:32:46.630Z",
   "salt": "UdpymHZWFc85s2Dx5jODJg==",
   "pbkdf2": {
     "iterations": 600000,
     "hash": "SHA-256"
   },
   "keyCheck": {
-    "iv": "ah1eNr+VjIELO9EL",
-    "ciphertext": "hybHF/Zg94XmKOW9TRf3nq+XVkAxUmgrVy+UAgXz4EfFlQ=="
+    "iv": "MK9EMUG4EFcSsDwE",
+    "ciphertext": "YK9M1zjzlS8eUsWstiKFxDoJekAYk4G0/dKI8adc7AT+dw=="
   },
   "products": [
     {
       "id": "BP01",
-      "name": "（仮）BP01",
-      "releaseDate": "2026-01-01",
+      "name": "ブースターパック COLORS IGNITION 虹の幕開け",
+      "releaseDate": "2026-12-26",
       "cardCount": 102,
       "cardsFile": "products/BP01-cards.enc",
-      "cardsHash": "32e19602af9a9b27d984c3440da078471ee593d2a1a00e614f37483b56db3ed4",
+      "cardsHash": "7aa205cb678274bf44483549f8c95ec61fea0e5cefc44dfef2421537979ae16d",
       "imagesFile": "products/BP01-images.enc",
-      "imagesHash": "15a6d310cf276e132565d73bfa3e8bb2000ec7988993d58b65f7bd190b84900e"
+      "imagesHash": "279fbfba22e4127eea6ba259694be2032ec661c8ca28a6057530a589902e7a3b"
     },
     {
       "id": "SD01",
-      "name": "（仮）SD01",
-      "releaseDate": "2026-01-01",
+      "name": "スターターデッキ 月ノ美兎",
+      "releaseDate": "2026-12-26",
       "cardCount": 16,
       "cardsFile": "products/SD01-cards.enc",
-      "cardsHash": "50fcd649fbf88f9a1ac1f41a69ad63cc99495389d93587c27a8b184724532d80",
+      "cardsHash": "8e8ba6bb49a6cb3dc115f0cdf99eb9e8089451e07fa5a26db0aa4b2cfc1e0e97",
       "imagesFile": "products/SD01-images.enc",
-      "imagesHash": "b68f61b550f291ae211a62353dcd91985686b35885b50a18d4c94474e3cf0f55"
+      "imagesHash": "b47c4b91d0211424b883b69446911125fd818f70e089a327337be47860075009"
     },
     {
       "id": "SD02",
-      "name": "（仮）SD02",
-      "releaseDate": "2026-01-01",
+      "name": "スターターデッキ 葛葉",
+      "releaseDate": "2026-12-26",
       "cardCount": 16,
       "cardsFile": "products/SD02-cards.enc",
-      "cardsHash": "b77a5324014343a4e1e6e2ef16c6a82faf7c17ee397e98f5978e2446feac9145",
+      "cardsHash": "202088ac2f99240336562aeb925d7ccff091c838881bee80d14c02fac7ea94d1",
       "imagesFile": "products/SD02-images.enc",
-      "imagesHash": "a12cb41084d4caa0bd093c1cff000a829875ae5cba2e206f2fbed0a2a6c12aa9"
+      "imagesHash": "25b09135c7dc265c42d9c158097e6324bee4b0362d9482f4f9b882f7db5924d8"
     },
     {
       "id": "SD03",
-      "name": "（仮）SD03",
-      "releaseDate": "2026-01-01",
+      "name": "スターターデッキ 笹木咲",
+      "releaseDate": "2026-12-26",
       "cardCount": 16,
       "cardsFile": "products/SD03-cards.enc",
-      "cardsHash": "b5ba31b2e822020cbf8c8a1032c1f17fe02b59d347658bcf8ac29358e1703b4f",
+      "cardsHash": "00c2cbd3e3d91dd28e36453b7bcdf5a5b8a36efbb414d9d8f60e4301d28a3f41",
       "imagesFile": "products/SD03-images.enc",
-      "imagesHash": "07ed50df909c9c0773b13b07142461fe3634f675fa39d8f4f4d5c7489e888726"
+      "imagesHash": "856ae7363c2624f6fa7f107556c349e5f2124e030f3e7f54c465f9b0a47006f0"
     },
     {
       "id": "SD04",
-      "name": "（仮）SD04",
-      "releaseDate": "2026-01-01",
+      "name": "スターターデッキ 加賀美ハヤト",
+      "releaseDate": "2026-12-26",
       "cardCount": 16,
       "cardsFile": "products/SD04-cards.enc",
-      "cardsHash": "9a533de763a003a28ed5286e164d75f93e7849ddbbc8f1678469bfc0d27b1ce2",
+      "cardsHash": "0cbdaf9e81807d26a750a6351dead7891ad005325e8072b57ef993a061ff643a",
       "imagesFile": "products/SD04-images.enc",
-      "imagesHash": "b8aab4c7799a8dacc2f5319fce120a3852bba761f1cea82158cd8aace0564ad4"
+      "imagesHash": "637a34ebe5d7cb7b0ab4f01d1ec6cee85c9705ba96e8f7d5a60248b7444d7900"
     }
   ]
 }

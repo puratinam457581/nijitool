@@ -2,7 +2,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { getAdjacentCard } from '../lib/cardNavigation'
-import { printingDisplayLabel } from '../lib/cardLabels'
+import { cardAspectRatio, printingDisplayLabel } from '../lib/cardLabels'
 import { getImageUrl } from '../lib/images'
 import type { Card } from '../types/card'
 import type { DeckContext } from './CardDetailDialog'
@@ -49,30 +49,31 @@ export function QuickAddPanel({ card, orderedCards, deckContext, onSelectCard, o
   }, [prevCard, nextCard, onSelectCard])
 
   return (
-    <Dialog ariaLabel={`${card.name}をかんたん追加`} onClose={onClose} maxWidthPx={480}>
-      <div className="flex gap-4 p-4 sm:p-5">
-        <div className="w-[38%] shrink-0 sm:w-[160px]">
+    <Dialog ariaLabel={`${card.name}をかんたん追加`} onClose={onClose} maxWidthPx={880}>
+      <div className="flex flex-col gap-5 p-5 sm:flex-row sm:p-6">
+        {/* 画像・前後移動・印刷違い切替（カード詳細5-03と同じ並びで揃え、閉じるボタンと重ならない位置にする） */}
+        <div className="flex flex-col items-center gap-3 sm:w-[340px] sm:shrink-0">
           <div
             className="relative w-full overflow-hidden rounded-[4%] shadow-[0_4px_10px_rgba(11,43,76,0.18)]"
-            style={{ aspectRatio: '63 / 88' }}
+            style={{ aspectRatio: cardAspectRatio(card.type) }}
           >
             {imageUrl ? (
               <img src={imageUrl} alt={card.name} className="h-full w-full object-cover" />
             ) : (
-              <div className="flex h-full w-full items-center justify-center bg-sky-light text-xs text-text-muted">
+              <div className="flex h-full w-full items-center justify-center bg-sky-light text-sm text-text-muted">
                 画像なし
               </div>
             )}
           </div>
 
           {card.printings.length > 1 && (
-            <div className="mt-2 flex flex-wrap justify-center gap-1">
+            <div className="flex flex-wrap justify-center gap-2">
               {card.printings.map((printing) => (
                 <button
                   key={printing.printingId}
                   type="button"
                   onClick={() => deckContext.onPrintingChange(printing.printingId)}
-                  className={`rounded-full border px-2 py-0.5 text-[11px] font-bold ${
+                  className={`rounded-full border px-3 py-1 text-xs font-bold ${
                     printing.printingId === selectedPrinting.printingId
                       ? 'border-primary bg-primary text-white'
                       : 'border-border text-text-muted'
@@ -83,35 +84,34 @@ export function QuickAddPanel({ card, orderedCards, deckContext, onSelectCard, o
               ))}
             </div>
           )}
+
+          <div className="flex w-full items-center justify-between">
+            <button
+              type="button"
+              disabled={!prevCard}
+              onClick={() => prevCard && onSelectCard(prevCard.id)}
+              aria-label="前のカード"
+              className="flex size-10 items-center justify-center rounded-full bg-primary text-white disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronLeft className="size-5" />
+            </button>
+            <button
+              type="button"
+              disabled={!nextCard}
+              onClick={() => nextCard && onSelectCard(nextCard.id)}
+              aria-label="次のカード"
+              className="flex size-10 items-center justify-center rounded-full bg-primary text-white disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronRight className="size-5" />
+            </button>
+          </div>
         </div>
 
         <div className="flex min-w-0 flex-1 flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="min-w-0 truncate text-base font-bold text-text-main">{card.name}</h2>
-              <div className="flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
-                  disabled={!prevCard}
-                  onClick={() => prevCard && onSelectCard(prevCard.id)}
-                  aria-label="前のカード"
-                  className="flex size-7 items-center justify-center rounded-full bg-primary text-white disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <ChevronLeft className="size-4" />
-                </button>
-                <button
-                  type="button"
-                  disabled={!nextCard}
-                  onClick={() => nextCard && onSelectCard(nextCard.id)}
-                  aria-label="次のカード"
-                  className="flex size-7 items-center justify-center rounded-full bg-primary text-white disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <ChevronRight className="size-4" />
-                </button>
-              </div>
-            </div>
+            <h2 className="min-w-0 pr-8 text-xl font-bold text-text-main">{card.name}</h2>
 
-            <div className="mt-4 flex items-center justify-between">
+            <div className="mt-6 flex items-center justify-between">
               <span className="text-sm text-text-main">
                 デッキ内 {deckContext.count}/{deckContext.limit}枚
               </span>

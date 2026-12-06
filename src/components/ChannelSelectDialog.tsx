@@ -1,8 +1,9 @@
 // CONTENTS.md 5-08 ダイアログ：チャンネル選択
-import { useEffect, useState } from 'react'
-import { Info } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Info, Search, X } from 'lucide-react'
 import { CLASS_LABEL, cardAspectRatio } from '../lib/cardLabels'
 import { getImageUrl } from '../lib/images'
+import { searchCards } from '../lib/search'
 import type { Card, CardClass } from '../types/card'
 import { Dialog } from './Dialog'
 
@@ -16,9 +17,13 @@ interface ChannelSelectDialogProps {
 }
 
 export function ChannelSelectDialog({ channels, onSelect, onViewDetail, onClose }: ChannelSelectDialogProps) {
+  const [keyword, setKeyword] = useState('')
+
+  // チャンネルカードの増加を見据えた絞り込み（docs指示書 2026-12-06 項目3）。名前で部分一致検索する
+  const filteredChannels = useMemo(() => searchCards(channels, keyword), [channels, keyword])
   const groups = CLASS_ORDER.map((cardClass) => ({
     cardClass,
-    channels: channels.filter((channel) => channel.class === cardClass),
+    channels: filteredChannels.filter((channel) => channel.class === cardClass),
   })).filter((group) => group.channels.length > 0)
 
   return (
@@ -34,6 +39,31 @@ export function ChannelSelectDialog({ channels, onSelect, onViewDetail, onClose 
             指定なし
           </button>
         </div>
+
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-muted" />
+          <input
+            type="text"
+            value={keyword}
+            onChange={(event) => setKeyword(event.target.value)}
+            placeholder="チャンネル名で検索"
+            className="h-11 w-full rounded-md border border-border bg-surface pl-9 pr-9 text-sm text-text-main outline-none focus:border-secondary focus:ring-[3px] focus:ring-secondary/20"
+          />
+          {keyword && (
+            <button
+              type="button"
+              onClick={() => setKeyword('')}
+              aria-label="検索キーワードを消す"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-main"
+            >
+              <X className="size-4" />
+            </button>
+          )}
+        </div>
+
+        {groups.length === 0 && (
+          <p className="py-6 text-center text-sm text-text-muted">条件に合うチャンネルがありません</p>
+        )}
 
         {groups.map((group) => (
           <section key={group.cardClass}>

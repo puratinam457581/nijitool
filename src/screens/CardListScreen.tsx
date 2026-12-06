@@ -1,20 +1,20 @@
 // CONTENTS.md 5-02 カード一覧（一覧画面本体・カード詳細・絞り込み・並べ替え・チャンネル選択）
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Search, X } from 'lucide-react'
+import { CLASS_LABEL } from '../lib/cardLabels'
 import { db, type OwnedCountRow, type ProductMetaRow } from '../lib/db'
 import { searchCards } from '../lib/search'
-import type { Card } from '../types/card'
+import type { Card, CardClass } from '../types/card'
 import { DEFAULT_FILTER_STATE, buildFilterChips, countActiveConditions, filterCards, type FilterState } from '../lib/filter'
 import { isCandidate } from '../lib/ruleCheck'
 import { useSettings } from '../lib/settingsContext'
-import { DEFAULT_SORT_OPTION, sortCards, sortOptionLabel, type SortOption } from '../lib/sort'
 import { CardDetailDialog } from '../components/CardDetailDialog'
 import { CardThumbnail } from '../components/CardThumbnail'
 import { CardRow, CardRowHeader } from '../components/CardRow'
 import { ChannelSelectDialog } from '../components/ChannelSelectDialog'
 import { FilterDialog } from '../components/FilterDialog'
+import { ProductSelector } from '../components/ProductSelector'
 import { Segmented } from '../components/Segmented'
-import { SortDialog } from '../components/SortDialog'
 
 type DisplayMode = 'grid' | 'text' | 'table'
 type ImageSize = 'small' | 'medium' | 'large'
@@ -64,6 +64,15 @@ function groupByProduct(cards: Card[]): { productId: string; cards: Card[] }[] {
   return groups
 }
 
+const CLASS_ORDER: CardClass[] = ['sol', 'luna', 'comet', 'stella']
+
+/** 商品（弾）を1つ選んでいるとき、その中をクラスごとに区切って見やすくする */
+function groupByClass(cards: Card[]): { cardClass: CardClass; cards: Card[] }[] {
+  return CLASS_ORDER.map((cardClass) => ({ cardClass, cards: cards.filter((card) => card.class === cardClass) })).filter(
+    (group) => group.cards.length > 0,
+  )
+}
+
 interface CardListScreenProps {
   /** 誤りメモ保存時のトースト表示用。省略可 */
   onShowToast?: (message: string) => void
@@ -78,8 +87,7 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
   const [displayMode, setDisplayMode] = useState<DisplayMode>(loadStoredDisplayMode)
   const [imageSize, setImageSize] = useState<ImageSize>('medium')
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null)
-  const [sortOption, setSortOption] = useState<SortOption>(DEFAULT_SORT_OPTION)
-  const [isSortDialogOpen, setIsSortDialogOpen] = useState(false)
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(null)
   const [filterState, setFilterState] = useState<FilterState>(DEFAULT_FILTER_STATE)
   const [isFilterDialogOpen, setIsFilterDialogOpen] = useState(false)
   const [selectedChannelId, setSelectedChannelId] = useState<string | null>(null)
@@ -155,7 +163,7 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
     () => filterCards(searchedCards, filterState, ownedCountByPrintingId),
     [searchedCards, filterState, ownedCountByPrintingId],
   )
-  const filteredCards = useMemo(
+  const channelFilteredCards = useMemo(
     () =>
       selectedChannel
         ? conditionFilteredCards.filter((card) => isCandidate(selectedChannel, card))
@@ -163,13 +171,30 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
     [conditionFilteredCards, selectedChannel],
   )
   const sortedCards = useMemo(
-    () => sortCards(filteredCards, sortOption, ownedCountByPrintingId),
-    [filteredCards, sortOption, ownedCountByPrintingId],
+    () =>
+      selectedProductId
+        ? channelFilteredCards.filter((card) => card.products.includes(selectedProductId))
+        : channelFilteredCards,
+    [channelFilteredCards, selectedProductId],
   )
-  const showProductGroups = sortOption.primary === 'cardNumber'
+  const cardCountByProductId = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const card of cards ?? []) {
+      for (const productId of card.products) map.set(productId, (map.get(productId) ?? 0) + 1)
+    }
+    return map
+  }, [cards])
   const groups = useMemo(
-    () => (showProductGroups ? groupByProduct(sortedCards) : [{ productId: '', cards: sortedCards }]),
-    [showProductGroups, sortedCards],
+    () =>
+      selectedProductId
+        ? groupByClass(sortedCards).map((group) => ({ key: group.cardClass, label: CLASS_LABEL[group.cardClass], sublabel: undefined, cards: group.cards }))
+        : groupByProduct(sortedCards).map((group) => ({
+            key: group.productId || 'all',
+            label: productNameById.get(group.productId)?.name ?? group.productId,
+            sublabel: productNameById.get(group.productId)?.releaseDate,
+            cards: group.cards,
+          })),
+    [selectedProductId, sortedCards, productNameById],
   )
   const selectedCard = selectedCardId ? (cardsById.get(selectedCardId) ?? null) : null
   const filterChips = useMemo(() => buildFilterChips(filterState, productNameById), [filterState, productNameById])
@@ -215,13 +240,6 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
         >
           絞り込み{activeConditionCount > 0 ? `（${activeConditionCount}）` : ''}
         </button>
-        <button
-          type="button"
-          onClick={() => setIsSortDialogOpen(true)}
-          className="shrink-0 whitespace-nowrap rounded-full border border-border px-4 py-2 text-sm font-bold text-text-main hover:border-secondary"
-        >
-          並べ替え：{sortOptionLabel(sortOption)}
-        </button>
 
         <Segmented
           value={displayMode}
@@ -251,6 +269,14 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
           チャンネル：{selectedChannel ? selectedChannel.name : '指定なし'}
         </button>
       </div>
+
+      <ProductSelector
+        products={products}
+        cardCountByProductId={cardCountByProductId}
+        totalCardCount={(cards ?? []).length}
+        selectedProductId={selectedProductId}
+        onSelect={setSelectedProductId}
+      />
 
       {filterChips.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 border-b border-border bg-surface px-3 py-2 sm:px-4">
@@ -292,19 +318,14 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
           </div>
         ) : (
           groups.map((group) => {
-            const product = productNameById.get(group.productId)
             return (
-              <section key={group.productId || 'all'} className="py-4">
-                {showProductGroups && (
-                  <h2 className="mb-3 font-display text-lg font-extrabold italic text-primary">
-                    {product ? product.name : group.productId}
-                    {product && (
-                      <span className="ml-2 text-xs font-sans font-normal not-italic text-text-muted">
-                        {product.releaseDate}
-                      </span>
-                    )}
-                  </h2>
-                )}
+              <section key={group.key} className="py-4">
+                <h2 className="mb-3 font-display text-lg font-extrabold italic text-primary">
+                  {group.label}
+                  {group.sublabel && (
+                    <span className="ml-2 text-xs font-sans font-normal not-italic text-text-muted">{group.sublabel}</span>
+                  )}
+                </h2>
 
                 {displayMode === 'grid' ? (
                   <div
@@ -339,17 +360,6 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
           })
         )}
       </div>
-
-      {isSortDialogOpen && (
-        <SortDialog
-          value={sortOption}
-          onApply={(option) => {
-            setSortOption(option)
-            setIsSortDialogOpen(false)
-          }}
-          onClose={() => setIsSortDialogOpen(false)}
-        />
-      )}
 
       {isFilterDialogOpen && (
         <FilterDialog

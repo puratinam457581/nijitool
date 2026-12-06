@@ -19,11 +19,11 @@ export function DrawSimulatorDialog({ cards, cardsById, ownedCountByPrintingId, 
   const [deckQueue, setDeckQueue] = useState<DrawableCard[]>(() => shuffle(expandDeckCards(cards)))
   const [hand, setHand] = useState<DrawableCard[]>([])
 
-  function handleDraw() {
+  function handleDraw(count: number) {
     if (deckQueue.length === 0) return
-    const [drawn, ...rest] = deckQueue
-    setDeckQueue(rest)
-    setHand((previous) => [...previous, drawn])
+    const drawn = deckQueue.slice(0, count)
+    setDeckQueue((previous) => previous.slice(count))
+    setHand((previous) => [...previous, ...drawn])
   }
 
   function handleReshuffle() {
@@ -44,9 +44,25 @@ export function DrawSimulatorDialog({ cards, cardsById, ownedCountByPrintingId, 
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
-            onClick={handleDraw}
+            onClick={() => handleDraw(5)}
             disabled={deckQueue.length === 0}
             className="rounded-full bg-primary px-4 py-2 text-sm font-bold text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            5枚引く
+          </button>
+          <button
+            type="button"
+            onClick={() => handleDraw(7)}
+            disabled={deckQueue.length === 0}
+            className="rounded-full bg-primary px-4 py-2 text-sm font-bold text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            7枚引く
+          </button>
+          <button
+            type="button"
+            onClick={() => handleDraw(1)}
+            disabled={deckQueue.length === 0}
+            className="rounded-full border border-border px-4 py-2 text-sm font-bold text-text-main hover:border-secondary disabled:cursor-not-allowed disabled:opacity-50"
           >
             1枚引く
           </button>
