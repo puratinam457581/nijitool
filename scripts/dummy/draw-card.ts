@@ -1,6 +1,7 @@
 // ダミーカード1枚分の仮画像を作る（CLAUDE.md 6-7: 63:88比率・クラス色の枠・名前・Lv・「DUMMY」の文字）。
 // SVGを組み立ててから sharp で WebP に変換する（node-canvasのネイティブビルドを避けるため）。
 import sharp from 'sharp'
+import { cardAspectRatio } from '../../src/lib/cardLabels.ts'
 import type { Card, CardClass } from '../../src/types/card.ts'
 
 const CLASS_COLOR: Record<CardClass, string> = {
@@ -33,7 +34,10 @@ function escapeXml(text: string): string {
 }
 
 function buildSvg(card: Card, rarity: string, width: number): string {
-  const height = Math.round((width * 88) / 63)
+  // チャンネルカードは横長（88:63）、それ以外は縦長（63:88）。実物の縦横比に合わせないと
+  // 画面側（object-cover）で大きく切り取られてガビガビに見えてしまう
+  const [ratioW, ratioH] = cardAspectRatio(card.type).split('/').map(Number)
+  const height = Math.round((width * ratioH) / ratioW)
   const classColor = CLASS_COLOR[card.class]
   const borderWidth = Math.max(2, Math.round(width * 0.03))
   const radius = Math.round(width * 0.04)

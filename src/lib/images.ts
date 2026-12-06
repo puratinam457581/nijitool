@@ -1,6 +1,8 @@
 // 復号済み画像（db.images の Blob）を表示用URLに変換し、使い回す
 import { db } from './db'
 
+export { coverImageKey } from './imageKeys'
+
 type Size = 'small' | 'large'
 
 const urlCache = new Map<string, Partial<Record<Size, string>>>()

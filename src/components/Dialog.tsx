@@ -8,9 +8,17 @@ interface DialogProps {
   onClose: () => void
   maxWidthPx?: number
   children: ReactNode
+  /**
+   * スマホでの見せ方。'sheet'（既定）は画面下にくっついた小窓（DESIGN.md 5-1「下から出る小窓」）。
+   * 'popup'は、スマホでもPCと同じく画面から浮いた（下の画面端と切り離れた）ポップアップにする
+   * （2026-12-07、QuickAddPanel用に追加。他の小窓の見た目は変えない）
+   */
+  mobilePresentation?: 'sheet' | 'popup'
 }
 
-export function Dialog({ ariaLabel, onClose, maxWidthPx = 560, children }: DialogProps) {
+export function Dialog({ ariaLabel, onClose, maxWidthPx = 560, children, mobilePresentation = 'sheet' }: DialogProps) {
+  const isPopup = mobilePresentation === 'popup'
+
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') onClose()
@@ -21,7 +29,9 @@ export function Dialog({ ariaLabel, onClose, maxWidthPx = 560, children }: Dialo
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[rgba(8,38,64,0.55)] backdrop-blur-sm sm:items-center sm:p-6"
+      className={`fixed inset-0 z-50 flex justify-center bg-[rgba(8,38,64,0.55)] backdrop-blur-sm sm:items-center sm:p-6 ${
+        isPopup ? 'items-center p-4' : 'items-end'
+      }`}
       onClick={onClose}
     >
       <div
@@ -30,12 +40,14 @@ export function Dialog({ ariaLabel, onClose, maxWidthPx = 560, children }: Dialo
         aria-label={ariaLabel}
         onClick={(event) => event.stopPropagation()}
         className="dialog-panel relative max-h-[90vh] w-full overflow-y-auto sm:max-h-[85vh]"
-        style={{ maxWidth: maxWidthPx }}
+        style={{ maxWidth: maxWidthPx, ...(isPopup ? { borderRadius: 16 } : {}) }}
       >
         <div className="rainbow-gradient h-1 w-full" />
-        <div className="flex justify-center py-1.5 sm:hidden">
-          <span className="h-1 w-10 rounded-full bg-border" />
-        </div>
+        {!isPopup && (
+          <div className="flex justify-center py-1.5 sm:hidden">
+            <span className="h-1 w-10 rounded-full bg-border" />
+          </div>
+        )}
 
         <button
           type="button"

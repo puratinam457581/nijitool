@@ -35,6 +35,7 @@ describe('encryptProduct', () => {
 
     const { cardsEncrypted, imagesEncrypted } = await encryptProduct(
       key,
+      'TEST01',
       [sampleCard],
       sampleImages,
     )
@@ -51,8 +52,21 @@ describe('encryptProduct', () => {
   it('printingsに対応する画像が無いとエラーになる', async () => {
     const salt = randomSalt()
     const key = await deriveKey('test-password-123', salt)
-    await expect(encryptProduct(key, [sampleCard], {})).rejects.toThrow(
+    await expect(encryptProduct(key, 'TEST01', [sampleCard], {})).rejects.toThrow(
       '画像が見つかりません',
     )
+  })
+
+  it('商品カバー画像を渡すと、cover:商品コードのキーで一緒に暗号化される', async () => {
+    const salt = randomSalt()
+    const key = await deriveKey('test-password-123', salt)
+    const cover = { small: Buffer.from('cover-small'), large: Buffer.from('cover-large') }
+
+    const { imagesEncrypted } = await encryptProduct(key, 'TEST01', [sampleCard], sampleImages, cover)
+
+    const imagesJson = await decryptText(key, imagesEncrypted)
+    const images = JSON.parse(imagesJson)
+    expect(Buffer.from(images['cover:TEST01'].small, 'base64').toString()).toBe('cover-small')
+    expect(Buffer.from(images['cover:TEST01'].large, 'base64').toString()).toBe('cover-large')
   })
 })

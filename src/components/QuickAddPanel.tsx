@@ -1,28 +1,39 @@
-// CONTENTS.md 5-16 ダイアログ：かんたん追加。デッキ編成の候補・デッキ内カードを、画像の横の操作で素早く増減する軽い小窓
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+// CONTENTS.md 5-16 ダイアログ：かんたん追加。デッキ編成の候補・デッキ内カードを、画像の下の操作で素早く増減する軽い小窓
+// 2026-12-07: 右側の情報パネルを廃止し、カード画像を中心に圧縮したレイアウトに変更。
+// 前後移動の矢印とカードの間の余白に、同じ大きさの−／＋ボタンを置き、現在のデッキ内枚数はカード下部のバッジで示す。
+// 印刷違い（イラスト違い）は、文字のレアリティ表示ではなく小さな画像のサムネイルで選べるようにした
+// 2026-12-07（再修正）: 前後のカードへ移動する矢印ボタンを廃止。−／＋ボタンはカードの下に置き、
+// カード名は表示しない。空いたスペースには、カード下部に重ねていたデッキ内枚数の表示を移した
+// 2026-12-07（さらに修正）: デッキ内枚数は、−／＋ボタンの間に1行で収める形に変更（省スペース）。
+// スマホでも、画面下にくっつく小窓ではなく、PCと同じ浮いたポップアップで表示する（DialogのmobilePresentation="popup"）
+import { Minus, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { getAdjacentCard } from '../lib/cardNavigation'
-import { cardAspectRatio, printingDisplayLabel } from '../lib/cardLabels'
+import { cardAspectRatio } from '../lib/cardLabels'
 import { getImageUrl } from '../lib/images'
-import type { Card } from '../types/card'
+import type { Card, Printing } from '../types/card'
 import type { DeckContext } from './CardDetailDialog'
 import { Dialog } from './Dialog'
-import { Rarity } from './Rarity'
-import { Stepper } from './Stepper'
 
 interface QuickAddPanelProps {
   card: Card
-  orderedCards: Card[]
   deckContext: DeckContext
-  onSelectCard: (cardId: string) => void
   onMoreDetail: () => void
   onClose: () => void
 }
 
-export function QuickAddPanel({ card, orderedCards, deckContext, onSelectCard, onMoreDetail, onClose }: QuickAddPanelProps) {
+export function QuickAddPanel({ card, deckContext, onMoreDetail, onClose }: QuickAddPanelProps) {
   const [imageUrl, setImageUrl] = useState<string | null>(null)
-  const selectedPrinting =
-    card.printings.find((p) => p.printingId === deckContext.printingId) ?? card.printings[0]
+  // デッキに未追加（printingIdがない）でも印刷違いを選べるよう、見た目の選択はこちらの状態で持つ
+  // （CardDetailDialogの同種の選択と同じ考え方）。カードが切り替わったら選び直しにする
+  const [selectedPrintingId, setSelectedPrintingId] = useState(
+    deckContext.printingId ?? card.printings[0].printingId,
+  )
+
+  useEffect(() => {
+    setSelectedPrintingId(deckContext.printingId ?? card.printings[0].printingId)
+  }, [card.id, deckContext.printingId])
+
+  const selectedPrinting = card.printings.find((p) => p.printingId === selectedPrintingId) ?? card.printings[0]
 
   useEffect(() => {
     let cancelled = false
@@ -35,99 +46,130 @@ export function QuickAddPanel({ card, orderedCards, deckContext, onSelectCard, o
     }
   }, [selectedPrinting.image])
 
-  const prevCard = getAdjacentCard(orderedCards, card.id, 'prev')
-  const nextCard = getAdjacentCard(orderedCards, card.id, 'next')
-
-  // キーボード操作の充実（docs/実装の順番.md項目13）。カード詳細（CardDetailDialog）と同じ←→での前後移動
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'ArrowLeft' && prevCard) onSelectCard(prevCard.id)
-      if (event.key === 'ArrowRight' && nextCard) onSelectCard(nextCard.id)
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [prevCard, nextCard, onSelectCard])
+  const canRemove = deckContext.count > 0
+  const canAdd = deckContext.count < deckContext.limit
 
   return (
-    <Dialog ariaLabel={`${card.name}をかんたん追加`} onClose={onClose} maxWidthPx={880}>
-      <div className="flex flex-col gap-5 p-5 sm:flex-row sm:p-6">
-        {/* 画像・前後移動・印刷違い切替（カード詳細5-03と同じ並びで揃え、閉じるボタンと重ならない位置にする） */}
-        <div className="flex flex-col items-center gap-3 sm:w-[340px] sm:shrink-0">
-          <div
-            className="relative w-full overflow-hidden rounded-[4%] shadow-[0_4px_10px_rgba(11,43,76,0.18)]"
-            style={{ aspectRatio: cardAspectRatio(card.type) }}
-          >
-            {imageUrl ? (
-              <img src={imageUrl} alt={card.name} className="h-full w-full object-cover" />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center bg-sky-light text-sm text-text-muted">
-                画像なし
-              </div>
-            )}
-          </div>
-
-          {card.printings.length > 1 && (
-            <div className="flex flex-wrap justify-center gap-2">
-              {card.printings.map((printing) => (
-                <button
-                  key={printing.printingId}
-                  type="button"
-                  onClick={() => deckContext.onPrintingChange(printing.printingId)}
-                  className={`rounded-full border px-3 py-1 text-xs font-bold ${
-                    printing.printingId === selectedPrinting.printingId
-                      ? 'border-primary bg-primary text-white'
-                      : 'border-border text-text-muted'
-                  }`}
-                >
-                  <Rarity rarity={printingDisplayLabel(printing)} />
-                </button>
-              ))}
+    <Dialog ariaLabel={`${card.name}をかんたん追加`} onClose={onClose} maxWidthPx={440} mobilePresentation="popup">
+      <div className="flex flex-col items-center gap-3 p-5 pt-10">
+        <div
+          className="w-full overflow-hidden rounded-[4%] shadow-[0_4px_10px_rgba(11,43,76,0.18)]"
+          style={{ aspectRatio: cardAspectRatio(card.type) }}
+        >
+          {imageUrl ? (
+            <img src={imageUrl} alt={card.name} className="h-full w-full object-cover" />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center bg-sky-light text-sm text-text-muted">
+              画像なし
             </div>
           )}
-
-          <div className="flex w-full items-center justify-between">
-            <button
-              type="button"
-              disabled={!prevCard}
-              onClick={() => prevCard && onSelectCard(prevCard.id)}
-              aria-label="前のカード"
-              className="flex size-10 items-center justify-center rounded-full bg-primary text-white disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <ChevronLeft className="size-5" />
-            </button>
-            <button
-              type="button"
-              disabled={!nextCard}
-              onClick={() => nextCard && onSelectCard(nextCard.id)}
-              aria-label="次のカード"
-              className="flex size-10 items-center justify-center rounded-full bg-primary text-white disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <ChevronRight className="size-5" />
-            </button>
-          </div>
         </div>
 
-        <div className="flex min-w-0 flex-1 flex-col justify-between">
-          <div>
-            <h2 className="min-w-0 pr-8 text-xl font-bold text-text-main">{card.name}</h2>
+        <div className="flex items-center gap-4">
+          <button
+            type="button"
+            disabled={!canRemove}
+            onClick={() => deckContext.onChange(deckContext.count - 1, selectedPrintingId)}
+            aria-label="1枚減らす"
+            className="flex size-10 items-center justify-center rounded-full border-2 border-primary text-primary disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <Minus className="size-5" />
+          </button>
 
-            <div className="mt-6 flex items-center justify-between">
-              <span className="text-sm text-text-main">
-                デッキ内 {deckContext.count}/{deckContext.limit}枚
-              </span>
-              <Stepper label="デッキ内" value={deckContext.count} max={deckContext.limit} onChange={deckContext.onChange} />
-            </div>
-          </div>
+          <p className="min-w-16 text-center font-display text-lg font-bold text-text-main">
+            {deckContext.count}/{deckContext.limit}枚
+          </p>
 
           <button
             type="button"
-            onClick={onMoreDetail}
-            className="mt-4 self-start text-sm font-bold text-secondary hover:underline"
+            disabled={!canAdd}
+            onClick={() => deckContext.onChange(deckContext.count + 1, selectedPrintingId)}
+            aria-label="1枚増やす"
+            className="flex size-10 items-center justify-center rounded-full bg-primary text-white disabled:cursor-not-allowed disabled:opacity-40"
           >
-            もっと詳しく
+            <Plus className="size-5" />
           </button>
         </div>
+
+        {card.printings.length > 1 && (
+          <PrintingThumbnails
+            printings={card.printings}
+            selectedPrintingId={selectedPrinting.printingId}
+            onSelect={(printingId) => {
+              setSelectedPrintingId(printingId)
+              // すでにデッキに入っているカードなら、選び直しをその場で反映する
+              if (deckContext.printingId) deckContext.onPrintingChange(printingId)
+            }}
+          />
+        )}
+
+        <button type="button" onClick={onMoreDetail} className="text-sm font-bold text-secondary hover:underline">
+          もっと詳しく
+        </button>
       </div>
     </Dialog>
+  )
+}
+
+/** イラスト違い（印刷違い）を小さな画像で選べる横一列（デッキメーカー参考） */
+function PrintingThumbnails({
+  printings,
+  selectedPrintingId,
+  onSelect,
+}: {
+  printings: Printing[]
+  selectedPrintingId: string
+  onSelect: (printingId: string) => void
+}) {
+  return (
+    <div className="flex w-full flex-wrap justify-center gap-2">
+      {printings.map((printing) => (
+        <PrintingThumbnail
+          key={printing.printingId}
+          printing={printing}
+          selected={printing.printingId === selectedPrintingId}
+          onSelect={() => onSelect(printing.printingId)}
+        />
+      ))}
+    </div>
+  )
+}
+
+function PrintingThumbnail({
+  printing,
+  selected,
+  onSelect,
+}: {
+  printing: Printing
+  selected: boolean
+  onSelect: () => void
+}) {
+  const [thumbUrl, setThumbUrl] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    void getImageUrl(printing.image, 'small').then((url) => {
+      if (!cancelled) setThumbUrl(url)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [printing.image])
+
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-label={`${printing.rarity}の印刷違いを選ぶ`}
+      className={`size-12 shrink-0 overflow-hidden rounded-md border-2 ${
+        selected ? 'border-primary' : 'border-transparent'
+      }`}
+    >
+      {thumbUrl ? (
+        <img src={thumbUrl} alt={printing.rarity} className="h-full w-full object-cover" />
+      ) : (
+        <div className="h-full w-full bg-sky-light" />
+      )}
+    </button>
   )
 }

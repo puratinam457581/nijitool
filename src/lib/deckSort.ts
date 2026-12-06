@@ -43,3 +43,23 @@ export function sortDeckCardsByLevel(cards: DeckCardEntry[], cardsById: Map<stri
     return a.cardId.localeCompare(b.cardId)
   })
 }
+
+/** Lv順（7〜0の降順）。Lvを持たないカードは変わらず後ろにまとめる（不明なカードはさらに後ろ） */
+export function sortDeckCardsByLevelDesc(cards: DeckCardEntry[], cardsById: Map<string, Card>): DeckCardEntry[] {
+  return [...cards].sort((a, b) => {
+    const cardA = cardsById.get(a.cardId)
+    const cardB = cardsById.get(b.cardId)
+    const aHasLevel = cardA?.level !== undefined
+    const bHasLevel = cardB?.level !== undefined
+    if (aHasLevel && bHasLevel) {
+      const levelDiff = (cardB?.level ?? 0) - (cardA?.level ?? 0)
+      if (levelDiff !== 0) return levelDiff
+    } else {
+      const levelDiff = levelRank(cardA) - levelRank(cardB)
+      if (levelDiff !== 0) return levelDiff
+    }
+    const typeDiff = typeRank(cardA) - typeRank(cardB)
+    if (typeDiff !== 0) return typeDiff
+    return a.cardId.localeCompare(b.cardId)
+  })
+}

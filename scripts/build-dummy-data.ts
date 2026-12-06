@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import type { Manifest } from '../src/types/manifest.ts'
 import { DUMMY_CARDS, DUMMY_PRODUCTS } from './dummy/cards-data.ts'
 import { generateDummyImages } from './dummy/generate-images.ts'
+import { drawProductCover } from './dummy/draw-product-cover.ts'
 import { deriveKey, encryptKeyCheck, sha256Hex, toBase64 } from './lib/crypto.ts'
 import { localDateVersion } from './lib/date.ts'
 import { encryptProduct } from './lib/encrypt-product.ts'
@@ -29,7 +30,8 @@ async function main() {
 
   for (const product of DUMMY_PRODUCTS) {
     const cards = DUMMY_CARDS.filter((card) => card.products.includes(product.id))
-    const { cardsEncrypted, imagesEncrypted } = await encryptProduct(key, cards, images)
+    const cover = await drawProductCover(product.id, product.name, product.releaseDate)
+    const { cardsEncrypted, imagesEncrypted } = await encryptProduct(key, product.id, cards, images, cover)
 
     const cardsFile = `products/${product.id}-cards.enc`
     const imagesFile = `products/${product.id}-images.enc`

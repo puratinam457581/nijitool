@@ -1,13 +1,11 @@
 // CONTENTS.md 4. トップページ。docs/design/の見本（HERO・FEATURES・DATA・CTA）を元にReact+Tailwindで作り直した本格デザイン
 import { useEffect, useMemo, useState } from 'react'
 import { Lock } from 'lucide-react'
-import { db, type ManifestMetaRow, type OwnedCountRow, type ProductMetaRow } from '../lib/db'
+import { db, type ManifestMetaRow, type ProductMetaRow } from '../lib/db'
 import { getImageUrl } from '../lib/images'
-import { createDeck, sortDecks } from '../lib/decks'
+import { sortDecks } from '../lib/decks'
 import type { Card, CardClass } from '../types/card'
 import type { Deck } from '../types/deck'
-import { CardDetailDialog } from '../components/CardDetailDialog'
-import { ChannelSelectDialog } from '../components/ChannelSelectDialog'
 import { ClassBadge } from '../components/ClassBadge'
 import { ColorDots } from '../components/ColorDots'
 import { Footer } from '../components/Footer'
@@ -46,27 +44,23 @@ const FEATURES: FeatureItem[] = [
 interface HomeScreenProps {
   onNavigate: (tab: NavTab) => void
   onOpenDeck: (deckId: string) => void
+  onStartCreateDeck: () => void
   /** URL `#deck=コード` を開いたときのデッキコード。読み込みの小窓を自動で開いた後は、呼び出し側で消すこと */
   pendingDeckCode?: string | null
   onPendingDeckCodeConsumed?: () => void
-  /** 変更メモ・誤りメモ保存時のトースト表示用。省略可 */
-  onShowToast?: (message: string) => void
 }
 
 export function HomeScreen({
   onNavigate,
   onOpenDeck,
+  onStartCreateDeck,
   pendingDeckCode,
   onPendingDeckCodeConsumed,
-  onShowToast,
 }: HomeScreenProps) {
   const [decks, setDecks] = useState<Deck[]>([])
   const [cards, setCards] = useState<Card[]>([])
   const [products, setProducts] = useState<ProductMetaRow[]>([])
   const [manifestMeta, setManifestMeta] = useState<ManifestMetaRow | null>(null)
-  const [ownedCounts, setOwnedCounts] = useState<OwnedCountRow[]>([])
-  const [isChannelDialogOpen, setIsChannelDialogOpen] = useState(false)
-  const [selectedChannelCardId, setSelectedChannelCardId] = useState<string | null>(null)
   const [importDialogCode, setImportDialogCode] = useState<string | null>(null)
 
   useEffect(() => {
@@ -74,7 +68,6 @@ export function HomeScreen({
     void db.cards.toArray().then(setCards)
     void db.productMeta.toArray().then((rows) => setProducts(rows.sort((a, b) => a.releaseDate.localeCompare(b.releaseDate))))
     void db.manifestMeta.get('main').then((row) => setManifestMeta(row ?? null))
-    void db.ownedCounts.toArray().then(setOwnedCounts)
   }, [])
 
   useEffect(() => {
@@ -90,83 +83,29 @@ export function HomeScreen({
     return map
   }, [cards])
 
-  const channels = useMemo(() => cards.filter((card) => card.type === 'channel'), [cards])
   const recentDecks = useMemo(() => sortDecks(decks, 'updatedAt').slice(0, 3), [decks])
-  const selectedChannelCard = selectedChannelCardId ? (cardsById.get(selectedChannelCardId) ?? null) : null
-
-  const productNameById = useMemo(() => {
-    const map = new Map<string, ProductMetaRow>()
-    for (const product of products) map.set(product.id, product)
-    return map
-  }, [products])
-
-  const ownedCountByPrintingId = useMemo(() => {
-    const map = new Map<string, number>()
-    for (const row of ownedCounts) map.set(row.printingId, row.count)
-    return map
-  }, [ownedCounts])
 
   const latestProductId = useMemo(() => {
     if (products.length === 0) return null
     return products.reduce((latest, product) => (product.releaseDate > latest.releaseDate ? product : latest)).id
   }, [products])
 
-  function handleOwnedCountChange(printingId: string, count: number) {
-    setOwnedCounts((previous) => {
-      const next = previous.filter((row) => row.printingId !== printingId)
-      next.push({ printingId, count })
-      return next
-    })
-  }
-
-  async function handleCreateDeck(channelId: string | null) {
-    const deck = await createDeck(channelId)
-    setIsChannelDialogOpen(false)
-    onOpenDeck(deck.id)
-  }
-
-  const openChannelDialog = () => setIsChannelDialogOpen(true)
   const browseCards = () => onNavigate('cards')
 
   return (
     <div className="home-anim flex h-full flex-col overflow-y-auto bg-background">
-      <HomeHero onCreateDeck={openChannelDialog} onBrowseCards={browseCards} />
+      <HomeHero onCreateDeck={onStartCreateDeck} onBrowseCards={browseCards} />
       <HomeFeatures onNavigate={onNavigate} />
       <HomeQuickAccess
         recentDecks={recentDecks}
         cardsById={cardsById}
         onOpenDeck={onOpenDeck}
-        onCreateDeck={openChannelDialog}
+        onCreateDeck={onStartCreateDeck}
       />
       <HomeData manifestMeta={manifestMeta} products={products} cards={cards} latestProductId={latestProductId} />
-      <HomeCta onCreateDeck={openChannelDialog} onBrowseCards={browseCards} />
+      <HomeCta onCreateDeck={onStartCreateDeck} onBrowseCards={browseCards} />
 
       <Footer dataVersion={manifestMeta?.version} onOpenGuide={() => onNavigate('guide')} />
-
-      {isChannelDialogOpen && (
-        <ChannelSelectDialog
-          channels={channels}
-          onSelect={(channelId) => void handleCreateDeck(channelId)}
-          onViewDetail={(cardId) => setSelectedChannelCardId(cardId)}
-          onClose={() => setIsChannelDialogOpen(false)}
-        />
-      )}
-
-      {selectedChannelCard && (
-        <CardDetailDialog
-          card={selectedChannelCard}
-          orderedCards={channels}
-          cardsById={cardsById}
-          productNameById={productNameById}
-          ownedCountByPrintingId={ownedCountByPrintingId}
-          onOwnedCountChange={handleOwnedCountChange}
-          onSelectCard={setSelectedChannelCardId}
-          onTagClick={() => {}}
-          onClose={() => setSelectedChannelCardId(null)}
-          onMistakeNoteSaved={onShowToast}
-          onChangeNoteSaved={onShowToast}
-        />
-      )}
 
       {importDialogCode !== null && (
         <ImportDeckDialog

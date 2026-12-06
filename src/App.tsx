@@ -9,6 +9,7 @@ import { useToast } from './hooks/useToast'
 import { SettingsProvider } from './lib/settingsContext'
 import { CardListScreen } from './screens/CardListScreen'
 import { ChangeNotesScreen } from './screens/ChangeNotesScreen'
+import { ChannelSelectScreen } from './screens/ChannelSelectScreen'
 import { DeckEditScreen } from './screens/DeckEditScreen'
 import { DeckListScreen } from './screens/DeckListScreen'
 import { GuideScreen } from './screens/GuideScreen'
@@ -33,6 +34,7 @@ function AppContent() {
   const { state, submitPassword, retry, useLocalData } = useCardDataBootstrap()
   const [tab, setTab] = useState<Tab>('home')
   const [editingDeckId, setEditingDeckId] = useState<string | null>(null)
+  const [isCreatingDeck, setIsCreatingDeck] = useState(false)
   const [isMistakeNotesOpen, setIsMistakeNotesOpen] = useState(false)
   const [isChangeNotesOpen, setIsChangeNotesOpen] = useState(false)
   const [pendingDeckCode, setPendingDeckCode] = useState<string | null>(null)
@@ -85,12 +87,21 @@ function AppContent() {
       // CONTENTS.md 1-4: ナビ・バックアップの帯・トーストはパスワード入力・読み込み中以外の全画面に共通
       function handleNavigate(next: Tab) {
         setEditingDeckId(null)
+        setIsCreatingDeck(false)
         setIsMistakeNotesOpen(false)
         setIsChangeNotesOpen(false)
         setTab(next)
       }
 
-      const mainContent = editingDeckId ? (
+      const mainContent = isCreatingDeck ? (
+        <ChannelSelectScreen
+          onCreated={(deckId) => {
+            setIsCreatingDeck(false)
+            setEditingDeckId(deckId)
+          }}
+          onCancel={() => setIsCreatingDeck(false)}
+        />
+      ) : editingDeckId ? (
         <DeckEditScreen deckId={editingDeckId} onBack={() => setEditingDeckId(null)} />
       ) : isMistakeNotesOpen ? (
         <MistakeNotesScreen onBack={() => setIsMistakeNotesOpen(false)} />
@@ -102,14 +113,18 @@ function AppContent() {
             <HomeScreen
               onNavigate={setTab}
               onOpenDeck={setEditingDeckId}
+              onStartCreateDeck={() => setIsCreatingDeck(true)}
               pendingDeckCode={pendingDeckCode}
               onPendingDeckCodeConsumed={() => setPendingDeckCode(null)}
-              onShowToast={showToast}
             />
           )}
           {tab === 'cards' && <CardListScreen onShowToast={showToast} />}
           {tab === 'decks' && (
-            <DeckListScreen onOpenDeck={setEditingDeckId} onImportDeck={handleDeckImported} onShowToast={showToast} />
+            <DeckListScreen
+              onOpenDeck={setEditingDeckId}
+              onStartCreateDeck={() => setIsCreatingDeck(true)}
+              onImportDeck={handleDeckImported}
+            />
           )}
           {tab === 'guide' && <GuideScreen />}
           {tab === 'settings' && (

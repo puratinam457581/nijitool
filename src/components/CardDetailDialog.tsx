@@ -23,7 +23,8 @@ import { Stepper } from './Stepper'
 export interface DeckContext {
   count: number
   limit: number
-  onChange: (count: number) => void
+  /** printingIdを渡すと、0枚→1枚以上にする新規追加時にその印刷違いで登録する */
+  onChange: (count: number, printingId?: string) => void
   /** このデッキで使っている印刷違い。デッキに入っていなければ null */
   printingId: string | null
   onPrintingChange: (printingId: string) => void

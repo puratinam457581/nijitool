@@ -1,12 +1,13 @@
 // CONTENTS.md 5-02 カード一覧（一覧画面本体・カード詳細・絞り込み・並べ替え・チャンネル選択）
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Search, X } from 'lucide-react'
+import { ChevronLeft, Search, X } from 'lucide-react'
 import { CLASS_LABEL } from '../lib/cardLabels'
 import { db, type OwnedCountRow, type ProductMetaRow } from '../lib/db'
 import { searchCards } from '../lib/search'
 import type { Card, CardClass } from '../types/card'
 import { DEFAULT_FILTER_STATE, buildFilterChips, countActiveConditions, filterCards, type FilterState } from '../lib/filter'
 import { isCandidate } from '../lib/ruleCheck'
+import { DEFAULT_SORT_OPTION, sortCards, sortOptionLabel, type SortOption } from '../lib/sort'
 import { useSettings } from '../lib/settingsContext'
 import { CardDetailDialog } from '../components/CardDetailDialog'
 import { CardThumbnail } from '../components/CardThumbnail'
@@ -15,9 +16,12 @@ import { ChannelSelectDialog } from '../components/ChannelSelectDialog'
 import { FilterDialog } from '../components/FilterDialog'
 import { ProductSelector } from '../components/ProductSelector'
 import { Segmented } from '../components/Segmented'
+import { SortDialog } from '../components/SortDialog'
 
-type DisplayMode = 'grid' | 'text' | 'table'
+type DisplayMode = 'grid' | 'table'
 type ImageSize = 'small' | 'medium' | 'large'
+/** チャンネルカードは横長・それ以外は縦長で形が違うため、一覧をタブで分けて表示する */
+type CardKindTab = 'channel' | 'other'
 
 const DISPLAY_MODE_STORAGE_KEY = 'nijitool.cardListDisplayMode'
 const FILTER_STATE_STORAGE_KEY = 'nijitool.cardListFilterState'
@@ -25,8 +29,12 @@ const IMAGE_SIZE_PX: Record<ImageSize, number> = { small: 112, medium: 152, larg
 
 const DISPLAY_MODE_LABEL: Record<DisplayMode, string> = {
   grid: 'グリッド',
-  text: 'テキスト',
   table: '表',
+}
+
+const CARD_KIND_TAB_LABEL: Record<CardKindTab, string> = {
+  channel: 'チャンネル',
+  other: 'その他',
 }
 
 const IMAGE_SIZE_LABEL: Record<ImageSize, string> = {
@@ -37,7 +45,7 @@ const IMAGE_SIZE_LABEL: Record<ImageSize, string> = {
 
 function loadStoredDisplayMode(): DisplayMode {
   const stored = localStorage.getItem(DISPLAY_MODE_STORAGE_KEY)
-  return stored === 'grid' || stored === 'text' || stored === 'table' ? stored : 'grid'
+  return stored === 'grid' || stored === 'table' ? stored : 'grid'
 }
 
 function loadStoredFilterState(): FilterState {
@@ -88,8 +96,13 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
   const [imageSize, setImageSize] = useState<ImageSize>('medium')
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null)
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null)
+  // 最初は商品選択画面（参考ツールの「商品を選ぶ」）。商品を選ぶか「すべてのカードを見る」を押すとtrueにする
+  const [isBrowsing, setIsBrowsing] = useState(false)
+  const [cardKindTab, setCardKindTab] = useState<CardKindTab>('other')
   const [filterState, setFilterState] = useState<FilterState>(DEFAULT_FILTER_STATE)
   const [isFilterDialogOpen, setIsFilterDialogOpen] = useState(false)
+  const [sortOption, setSortOption] = useState<SortOption>(DEFAULT_SORT_OPTION)
+  const [isSortDialogOpen, setIsSortDialogOpen] = useState(false)
   const [selectedChannelId, setSelectedChannelId] = useState<string | null>(null)
   const [isChannelDialogOpen, setIsChannelDialogOpen] = useState(false)
   const hasLoadedPersistedFilterRef = useRef(false)
@@ -163,12 +176,19 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
     () => filterCards(searchedCards, filterState, ownedCountByPrintingId),
     [searchedCards, filterState, ownedCountByPrintingId],
   )
+  const cardKindFilteredCards = useMemo(
+    () =>
+      conditionFilteredCards.filter((card) =>
+        cardKindTab === 'channel' ? card.type === 'channel' : card.type !== 'channel',
+      ),
+    [conditionFilteredCards, cardKindTab],
+  )
   const channelFilteredCards = useMemo(
     () =>
       selectedChannel
-        ? conditionFilteredCards.filter((card) => isCandidate(selectedChannel, card))
-        : conditionFilteredCards,
-    [conditionFilteredCards, selectedChannel],
+        ? cardKindFilteredCards.filter((card) => isCandidate(selectedChannel, card))
+        : cardKindFilteredCards,
+    [cardKindFilteredCards, selectedChannel],
   )
   const sortedCards = useMemo(
     () =>
@@ -184,18 +204,18 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
     }
     return map
   }, [cards])
-  const groups = useMemo(
-    () =>
-      selectedProductId
-        ? groupByClass(sortedCards).map((group) => ({ key: group.cardClass, label: CLASS_LABEL[group.cardClass], sublabel: undefined, cards: group.cards }))
-        : groupByProduct(sortedCards).map((group) => ({
-            key: group.productId || 'all',
-            label: productNameById.get(group.productId)?.name ?? group.productId,
-            sublabel: productNameById.get(group.productId)?.releaseDate,
-            cards: group.cards,
-          })),
-    [selectedProductId, sortedCards, productNameById],
-  )
+  const groups = useMemo(() => {
+    const rawGroups = selectedProductId
+      ? groupByClass(sortedCards).map((group) => ({ key: group.cardClass, label: CLASS_LABEL[group.cardClass], sublabel: undefined, cards: group.cards }))
+      : groupByProduct(sortedCards).map((group) => ({
+          key: group.productId || 'all',
+          label: productNameById.get(group.productId)?.name ?? group.productId,
+          sublabel: productNameById.get(group.productId)?.releaseDate,
+          cards: group.cards,
+        }))
+    // 並べ替えはグループ分け（商品ごと・クラスごと）自体は保ったまま、各グループの中の順番だけ変える
+    return rawGroups.map((group) => ({ ...group, cards: sortCards(group.cards, sortOption, ownedCountByPrintingId) }))
+  }, [selectedProductId, sortedCards, productNameById, sortOption, ownedCountByPrintingId])
   const selectedCard = selectedCardId ? (cardsById.get(selectedCardId) ?? null) : null
   const filterChips = useMemo(() => buildFilterChips(filterState, productNameById), [filterState, productNameById])
   const activeConditionCount = countActiveConditions(filterState)
@@ -209,8 +229,43 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
     return <p className="p-6 text-text-muted">読み込み中…</p>
   }
 
+  // 商品を選ぶ前（参考ツールの「商品を選ぶ」画面に配置を合わせた入口）。検索・絞り込みはここには出さない
+  if (!isBrowsing) {
+    return (
+      <div className="h-full overflow-y-auto bg-background">
+        <ProductSelector
+          products={products}
+          cardCountByProductId={cardCountByProductId}
+          totalCardCount={cards.length}
+          onSelectProduct={(productId) => {
+            setSelectedProductId(productId)
+            setIsBrowsing(true)
+          }}
+          onViewAll={() => {
+            setSelectedProductId(null)
+            setIsBrowsing(true)
+          }}
+        />
+      </div>
+    )
+  }
+
+  const selectedProduct = selectedProductId ? productNameById.get(selectedProductId) : undefined
+
   return (
     <div className="flex h-full flex-col bg-background">
+      <div className="flex items-center gap-2 border-b border-border bg-surface px-3 py-2 sm:px-4">
+        <button
+          type="button"
+          onClick={() => setIsBrowsing(false)}
+          className="flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-sm font-bold text-text-muted hover:text-primary"
+        >
+          <ChevronLeft className="size-4" />
+          商品選択に戻る
+        </button>
+        <span className="text-sm font-bold text-text-main">{selectedProduct ? selectedProduct.name : 'すべてのカード'}</span>
+      </div>
+
       <div className="flex flex-wrap items-center gap-1.5 border-b border-border bg-surface px-3 py-3 sm:gap-2 sm:px-4">
         <div className="relative min-w-[200px] flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-muted" />
@@ -241,9 +296,17 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
           絞り込み{activeConditionCount > 0 ? `（${activeConditionCount}）` : ''}
         </button>
 
+        <button
+          type="button"
+          onClick={() => setIsSortDialogOpen(true)}
+          className="shrink-0 whitespace-nowrap rounded-full border border-border px-4 py-2 text-sm font-bold text-text-main hover:border-secondary"
+        >
+          並べ替え：{sortOptionLabel(sortOption)}
+        </button>
+
         <Segmented
           value={displayMode}
-          options={(['grid', 'text', 'table'] satisfies DisplayMode[]).map((mode) => ({
+          options={(['grid', 'table'] satisfies DisplayMode[]).map((mode) => ({
             value: mode,
             label: DISPLAY_MODE_LABEL[mode],
           }))}
@@ -270,13 +333,16 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
         </button>
       </div>
 
-      <ProductSelector
-        products={products}
-        cardCountByProductId={cardCountByProductId}
-        totalCardCount={(cards ?? []).length}
-        selectedProductId={selectedProductId}
-        onSelect={setSelectedProductId}
-      />
+      <div className="border-b border-border bg-surface px-3 py-2 sm:px-4">
+        <Segmented
+          value={cardKindTab}
+          options={(['channel', 'other'] satisfies CardKindTab[]).map((tab) => ({
+            value: tab,
+            label: CARD_KIND_TAB_LABEL[tab],
+          }))}
+          onChange={setCardKindTab}
+        />
+      </div>
 
       {filterChips.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 border-b border-border bg-surface px-3 py-2 sm:px-4">
@@ -344,7 +410,7 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
                   </div>
                 ) : (
                   <div className="overflow-x-auto rounded-md border border-border">
-                    {displayMode === 'table' && <CardRowHeader />}
+                    <CardRowHeader />
                     {group.cards.map((card) => (
                       <CardRow
                         key={card.id}
@@ -372,6 +438,17 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
             setIsFilterDialogOpen(false)
           }}
           onClose={() => setIsFilterDialogOpen(false)}
+        />
+      )}
+
+      {isSortDialogOpen && (
+        <SortDialog
+          value={sortOption}
+          onApply={(option) => {
+            setSortOption(option)
+            setIsSortDialogOpen(false)
+          }}
+          onClose={() => setIsSortDialogOpen(false)}
         />
       )}
 

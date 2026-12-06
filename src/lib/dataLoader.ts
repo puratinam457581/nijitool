@@ -3,6 +3,7 @@
 // Reactに依存しない（テストしやすくするため）。UI側は src/hooks/useCardDataBootstrap.ts を使う。
 import { db } from './db'
 import { decryptText, deriveKey, fromBase64, sha256Hex, validateKeyCheck } from './crypto'
+import { coverImageKey } from './imageKeys'
 import type { Manifest, ManifestProduct } from '../types/manifest'
 import type { Card } from '../types/card'
 
@@ -117,6 +118,7 @@ async function removeStaleProducts(currentProductIds: Set<string>): Promise<void
         await db.cards.update(card.id, { products: remainingProducts })
       }
     }
+    await db.images.delete(coverImageKey(staleId))
     await db.productMeta.delete(staleId)
   }
 }

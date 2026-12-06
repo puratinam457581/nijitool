@@ -18,6 +18,14 @@ interface ProductMeta {
   releaseDate: string
 }
 
+/** 商品カバー画像（任意。無ければ商品選択タイルは仮の色ブロックのまま表示される） */
+async function loadCover(productDir: string): Promise<{ small: Buffer; large: Buffer } | undefined> {
+  const smallPath = path.join(productDir, 'cover-small.webp')
+  const largePath = path.join(productDir, 'cover-large.webp')
+  if (!existsSync(smallPath) || !existsSync(largePath)) return undefined
+  return { small: await readFile(smallPath), large: await readFile(largePath) }
+}
+
 interface InputStatus {
   needsReview: boolean
   memo: string
@@ -46,7 +54,8 @@ async function loadProduct(productDir: string) {
       images[printing.printingId] = { small, large }
     }
   }
-  return { meta, cards, images }
+  const cover = await loadCover(productDir)
+  return { meta, cards, images, cover }
 }
 
 export interface EncryptAllResult {
@@ -97,8 +106,8 @@ export async function encryptAllProducts(params: {
   const summary: EncryptAllResult['products'] = []
 
   for (const productId of productIds) {
-    const { meta, cards, images } = await loadProduct(path.join(privateDataProductsDir, productId))
-    const { cardsEncrypted, imagesEncrypted } = await encryptProduct(key, cards, images)
+    const { meta, cards, images, cover } = await loadProduct(path.join(privateDataProductsDir, productId))
+    const { cardsEncrypted, imagesEncrypted } = await encryptProduct(key, productId, cards, images, cover)
 
     const cardsFile = `products/${productId}-cards.enc`
     const imagesFile = `products/${productId}-images.enc`

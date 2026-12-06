@@ -69,12 +69,12 @@ export async function importDeck(decoded: Pick<Deck, 'channelId' | 'cards'> & { 
   return deck
 }
 
-export async function createDeck(channelId: string | null): Promise<Deck> {
+export async function createDeck(channelId: string | null, name?: string): Promise<Deck> {
   const existingNames = (await listDecks()).map((deck) => deck.name)
   const now = new Date().toISOString()
   const deck: Deck = {
     id: crypto.randomUUID(),
-    name: uniqueDeckName(DEFAULT_DECK_NAME, existingNames),
+    name: uniqueDeckName(name?.trim() || DEFAULT_DECK_NAME, existingNames),
     memo: '',
     channelId,
     cards: [],
