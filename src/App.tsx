@@ -104,6 +104,7 @@ function AppContent() {
               onOpenDeck={setEditingDeckId}
               pendingDeckCode={pendingDeckCode}
               onPendingDeckCodeConsumed={() => setPendingDeckCode(null)}
+              onShowToast={showToast}
             />
           )}
           {tab === 'cards' && <CardListScreen onShowToast={showToast} />}

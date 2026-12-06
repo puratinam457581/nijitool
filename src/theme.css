@@ -75,6 +75,91 @@
   }
 }
 
+/* トップページの演出（DESIGN.md 7-1・8）。OSの「視差効果を減らす」設定がオンなら止める */
+@media (prefers-reduced-motion: reduce) {
+  .home-anim,
+  .home-anim * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@layer utilities {
+  @keyframes nijitool-rise {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes nijitool-lit {
+    from {
+      opacity: 0;
+      transform: skewX(-24deg) scaleX(0.1);
+    }
+    to {
+      opacity: 1;
+      transform: skewX(-24deg) scaleX(1);
+    }
+  }
+  @keyframes nijitool-float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-10px);
+    }
+  }
+  @keyframes nijitool-streak {
+    from {
+      transform: translateX(-30%);
+    }
+    to {
+      transform: translateX(30%);
+    }
+  }
+}
+
+@utility animate-rise {
+  animation: nijitool-rise 0.7s ease-out both;
+}
+@utility animate-lit {
+  animation: nijitool-lit 0.4s ease-out both;
+}
+@utility animate-float {
+  animation: nijitool-float 6s ease-in-out infinite;
+}
+@utility animate-streak {
+  animation: nijitool-streak 9s ease-in-out infinite alternate;
+}
+
+/* HEROなどの淡い格子模様（DESIGN.md 7-1 ヒーローイメージ） */
+@utility bg-grid-lines {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.12) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+@utility bg-grid-lines-blue {
+  background-image:
+    linear-gradient(rgba(30, 136, 229, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(30, 136, 229, 0.07) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+/* HEROのメインコピー（DESIGN.md 3. タイポグラフィ）。白い文字に紺の縁取りと影 */
+@utility text-hero-outline {
+  -webkit-text-stroke: 1.5px var(--color-primary);
+  paint-order: stroke fill;
+  text-shadow:
+    0 4px 0 var(--color-primary),
+    0 12px 30px rgba(11, 43, 76, 0.3);
+}
+
 /* 2-4. 空のグラデーション（HERO・見出しの帯・パスワード入力/読み込み中の背景） */
 @utility bg-sky-gradient {
   background: linear-gradient(160deg, #5bb8f5 0%, #1e88e5 55%, #2a5fd8 100%);
