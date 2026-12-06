@@ -335,7 +335,11 @@ function HomeFeatures({ onNavigate }: { onNavigate: (tab: NavTab) => void }) {
                 feature.reverse ? 'sm:flex-row-reverse' : 'sm:flex-row'
               } ${feature.target === null ? 'opacity-60' : ''}`}
             >
-              <div className="flex flex-1 flex-col justify-center gap-3">
+              <div
+                className={`flex flex-1 flex-col justify-center gap-3 ${
+                  feature.reverse ? 'sm:items-end sm:text-right' : ''
+                }`}
+              >
                 <div className="flex items-baseline gap-3">
                   <span className="font-display text-5xl font-extrabold italic text-secondary sm:text-7xl">
                     {feature.no}
@@ -351,7 +355,7 @@ function HomeFeatures({ onNavigate }: { onNavigate: (tab: NavTab) => void }) {
                     </span>
                   )}
                 </h3>
-                <p className="max-w-md text-base text-text-main">{feature.body}</p>
+                <p className="max-w-xl text-base text-text-main">{feature.body}</p>
                 {feature.target !== null && (
                   <button
                     type="button"
@@ -363,7 +367,7 @@ function HomeFeatures({ onNavigate }: { onNavigate: (tab: NavTab) => void }) {
                 )}
               </div>
 
-              <div className="panel w-full shrink-0 p-4 sm:w-[420px]">
+              <div className="panel w-full shrink-0 p-4 sm:w-[44%] sm:max-w-[480px]">
                 <FeatureShot kind={feature.shot} />
               </div>
             </div>
