@@ -4,6 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Connect, Plugin } from 'vite'
 import {
   addBracketTemplate,
+  addCardImage,
   addLiverCandidate,
   addTagCandidate,
   findTagsForName,
@@ -16,7 +17,7 @@ import {
   writeCard,
   writeStatus,
 } from './store.ts'
-import type { Card } from '../src/types'
+import type { Card, CardClass, CardType, PrintingKind } from '../src/types'
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   const text = JSON.stringify(body)
@@ -74,6 +75,36 @@ const routes: Route[] = [
       }
       await writeCard(code, body)
       sendJson(res, 200, { ok: true })
+    },
+  },
+  {
+    method: 'POST',
+    pattern: /^\/api\/products\/([^/]+)\/card-images$/,
+    handler: async (req, res, [code]) => {
+      const body = (await readJsonBody(req)) as {
+        cardId?: string
+        type?: CardType
+        class?: CardClass
+        printingKind?: PrintingKind
+        imageBase64?: string
+      }
+      if (!body.cardId || !body.type || !body.class || !body.printingKind || !body.imageBase64) {
+        sendError(res, 400, '必要な項目が不足しています')
+        return
+      }
+      const imageBuffer = Buffer.from(body.imageBase64, 'base64')
+      if (imageBuffer.length === 0) {
+        sendError(res, 400, '画像データが空です')
+        return
+      }
+      const result = await addCardImage(code, {
+        cardId: body.cardId,
+        type: body.type,
+        class: body.class,
+        printingKind: body.printingKind,
+        imageBuffer,
+      })
+      sendJson(res, 200, { ok: true, ...result })
     },
   },
   {

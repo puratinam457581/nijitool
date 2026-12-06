@@ -16,9 +16,11 @@ const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
 export function CardListScreen({
   products,
   onOpenCard,
+  onNewCard,
 }: {
   products: ProductDetail[]
   onOpenCard: (code: string, cardId: string) => void
+  onNewCard: () => void
 }) {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [search, setSearch] = useState('')
@@ -46,7 +48,12 @@ export function CardListScreen({
 
   return (
     <div className="mx-auto max-w-3xl p-4">
-      <h1 className="mb-4 text-lg font-bold">NIJITOOL カード入力</h1>
+      <div className="mb-4 flex items-center justify-between">
+        <h1 className="text-lg font-bold">NIJITOOL カード入力</h1>
+        <button type="button" onClick={onNewCard} className="rounded bg-indigo-600 px-3 py-1.5 text-sm text-white">
+          ＋ 新規カード追加
+        </button>
+      </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <input

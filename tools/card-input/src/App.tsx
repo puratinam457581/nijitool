@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { fetchCandidates, fetchProductDetail, fetchProducts, saveCard, saveStatus as saveStatusApi } from './api.ts'
 import { CardListScreen } from './screens/CardListScreen.tsx'
 import { CardEditScreen } from './screens/CardEditScreen.tsx'
+import { NewCardScreen } from './screens/NewCardScreen.tsx'
 import { cardStatus } from './lib/cardStatus.ts'
 import type { Candidates, Card, InputStatus, ProductDetail } from './types'
 
-type Screen = { view: 'list' } | { view: 'edit'; code: string; cardId: string }
+type Screen = { view: 'list' } | { view: 'edit'; code: string; cardId: string } | { view: 'new' }
 
 export default function App() {
   const [products, setProducts] = useState<ProductDetail[] | null>(null)
@@ -80,6 +81,18 @@ export default function App() {
     return <div className="p-6 text-gray-500">読み込み中…</div>
   }
 
+  if (screen.view === 'new') {
+    return (
+      <NewCardScreen
+        productCodes={products.map((p) => p.code)}
+        onBack={() => setScreen({ view: 'list' })}
+        onCreated={(code, cardId) => {
+          void loadAll().then(() => setScreen({ view: 'edit', code, cardId }))
+        }}
+      />
+    )
+  }
+
   if (screen.view === 'edit' && activeProduct && activeCard) {
     return (
       <CardEditScreen
@@ -99,6 +112,10 @@ export default function App() {
   }
 
   return (
-    <CardListScreen products={products} onOpenCard={(code, cardId) => setScreen({ view: 'edit', code, cardId })} />
+    <CardListScreen
+      products={products}
+      onOpenCard={(code, cardId) => setScreen({ view: 'edit', code, cardId })}
+      onNewCard={() => setScreen({ view: 'new' })}
+    />
   )
 }

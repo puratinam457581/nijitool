@@ -1,5 +1,5 @@
 // /api/... を呼ぶだけの薄いラッパー
-import type { Candidates, Card, InputStatus, LiverCandidate, ProductDetail, ProductSummary } from './types'
+import type { Candidates, Card, CardClass, CardType, InputStatus, LiverCandidate, PrintingKind, ProductDetail, ProductSummary } from './types'
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init)
@@ -31,6 +31,17 @@ export function saveStatus(code: string, cardId: string, status: InputStatus): P
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(status),
+  })
+}
+
+export function addCardImage(
+  code: string,
+  payload: { cardId: string; type: CardType; class: CardClass; printingKind: PrintingKind; imageBase64: string },
+): Promise<{ ok: true; cardId: string; created: boolean }> {
+  return request(`/api/products/${encodeURIComponent(code)}/card-images`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
   })
 }
 

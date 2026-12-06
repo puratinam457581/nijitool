@@ -4,7 +4,20 @@ import { existsSync } from 'node:fs'
 import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { BracketTemplate, Candidates, Card, InputStatus, LiverCandidate, ProductDetail, ProductSummary } from '../src/types'
+import sharp from 'sharp'
+import type {
+  BracketTemplate,
+  Candidates,
+  Card,
+  CardClass,
+  CardType,
+  InputStatus,
+  LiverCandidate,
+  Printing,
+  PrintingKind,
+  ProductDetail,
+  ProductSummary,
+} from '../src/types'
 import { isCardEntered } from '../src/lib/cardStatus.ts'
 
 const HERE = fileURLToPath(new URL('.', import.meta.url))
@@ -53,6 +66,34 @@ function cardsFile(code: string): string {
 
 function statusFile(code: string): string {
   return path.join(PRODUCTS_ROOT, code, 'input-status.json')
+}
+
+function productJsonFile(code: string): string {
+  return path.join(PRODUCTS_ROOT, code, 'product.json')
+}
+
+function imagesDir(code: string): string {
+  return path.join(PRODUCTS_ROOT, code, 'images')
+}
+
+// scripts/import-raw-images.ts と揃える（小200px・大600px、WebP品質85）
+const IMAGE_SMALL_WIDTH = 200
+const IMAGE_LARGE_WIDTH = 600
+
+/** 印刷違いの種類→ファイル名に付ける印。通常版は印を付けない（scripts/import-raw-images.ts と同じ規則） */
+const PRINTING_KIND_SUFFIX: Record<PrintingKind, string | null> = {
+  normal: null,
+  parallel: 'P',
+  special: 'S1',
+  specialSigned: 'S2',
+}
+
+/** printings配列内の並び順（通常版を先頭にする） */
+const PRINTING_KIND_ORDER: Record<PrintingKind, number> = {
+  normal: 0,
+  parallel: 1,
+  special: 2,
+  specialSigned: 3,
 }
 
 export async function listProductCodes(): Promise<string[]> {
@@ -112,6 +153,87 @@ export async function writeStatus(code: string, cardId: string, value: InputStat
   const status = await readJson<Record<string, InputStatus>>(file, {})
   status[cardId] = value
   await writeJson(file, status)
+}
+
+/**
+ * 画面からアップロードされた画像1枚を、命名規則どおりのファイル名でWebP（小・大）に変換して保存し、
+ * 対象カードが `cards.json` に無ければ骨組みとして新規作成、あれば印刷違いを追加・更新する。
+ * `scripts/import-raw-images.ts`（フォルダに置いた画像をまとめて取り込む）の1枚版。
+ */
+export async function addCardImage(
+  code: string,
+  params: { cardId: string; type: CardType; class: CardClass; printingKind: PrintingKind; imageBuffer: Buffer },
+): Promise<{ cardId: string; created: boolean }> {
+  assertSafeSegment(code)
+  assertSafeSegment(params.cardId)
+  if (!/^NJ-[A-Za-z0-9]+-\d{3}$/.test(params.cardId)) {
+    throw new Error(`カード番号の形式が正しくありません（例: NJ-BP01-045）: ${params.cardId}`)
+  }
+  if (!params.cardId.includes(code)) {
+    throw new Error(`商品コードとカード番号が食い違っています: ${code} / ${params.cardId}`)
+  }
+
+  const suffix = PRINTING_KIND_SUFFIX[params.printingKind]
+  const printingId = suffix ? `${params.cardId}-${suffix}` : params.cardId
+
+  const dir = imagesDir(code)
+  await mkdir(dir, { recursive: true })
+  const [small, large] = await Promise.all([
+    sharp(params.imageBuffer).resize({ width: IMAGE_SMALL_WIDTH }).webp({ quality: 85 }).toBuffer(),
+    sharp(params.imageBuffer).resize({ width: IMAGE_LARGE_WIDTH }).webp({ quality: 85 }).toBuffer(),
+  ])
+  await writeFile(path.join(dir, `${printingId}-small.webp`), small)
+  await writeFile(path.join(dir, `${printingId}-large.webp`), large)
+
+  const file = cardsFile(code)
+  const cards = await readJson<Card[]>(file, [])
+  const index = cards.findIndex((c) => c.id === params.cardId)
+  const created = index === -1
+  const newPrinting: Printing = { printingId, kind: params.printingKind, image: printingId }
+
+  if (created) {
+    cards.push({
+      id: params.cardId,
+      name: '',
+      nameKana: '',
+      type: params.type,
+      class: params.class,
+      colors: [],
+      triggerColors: [],
+      tags: [],
+      limited: null,
+      irisOne: false,
+      keywords: [],
+      text: '',
+      relatedLivers: [],
+      products: [code],
+      printings: [newPrinting],
+    })
+  } else {
+    const existing = cards[index]
+    const existingPrinting = existing.printings.find((p) => p.printingId === printingId)
+    const printings = existingPrinting
+      ? existing.printings.map((p) => (p.printingId === printingId ? { ...newPrinting, rarity: p.rarity } : p))
+      : [...existing.printings, newPrinting].sort(
+          (a, b) => PRINTING_KIND_ORDER[a.kind ?? 'normal'] - PRINTING_KIND_ORDER[b.kind ?? 'normal'],
+        )
+    cards[index] = {
+      ...existing,
+      type: params.type,
+      class: params.class,
+      products: existing.products.includes(code) ? existing.products : [...existing.products, code],
+      printings,
+    }
+  }
+
+  cards.sort((a, b) => a.id.localeCompare(b.id))
+  await writeJson(file, cards)
+
+  if (!existsSync(productJsonFile(code))) {
+    await writeJson(productJsonFile(code), { name: `（仮）${code}`, releaseDate: '2026-01-01' })
+  }
+
+  return { cardId: params.cardId, created }
 }
 
 export async function readCandidates(): Promise<Candidates> {
