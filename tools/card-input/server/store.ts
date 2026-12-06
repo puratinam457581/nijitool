@@ -21,7 +21,7 @@ import type {
 import { isCardEntered } from '../src/lib/cardStatus.ts'
 
 const HERE = fileURLToPath(new URL('.', import.meta.url))
-const REPO_ROOT = path.resolve(HERE, '..', '..', '..')
+export const REPO_ROOT = path.resolve(HERE, '..', '..', '..')
 export const PRIVATE_DATA_ROOT = path.join(REPO_ROOT, 'private-data')
 export const PRODUCTS_ROOT = path.join(PRIVATE_DATA_ROOT, 'products')
 export const INPUT_DATA_ROOT = path.join(PRIVATE_DATA_ROOT, 'input-data')

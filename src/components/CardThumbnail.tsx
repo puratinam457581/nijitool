@@ -1,5 +1,6 @@
 // 部品01 カードの小さい表示（グリッド用）＋ 部品03 画像なしカードの代替表示
 import { useEffect, useState } from 'react'
+import { cardAspectRatio } from '../lib/cardLabels'
 import { getImageUrl } from '../lib/images'
 import { useSettings } from '../lib/settingsContext'
 import type { Card, Printing } from '../types/card'
@@ -34,25 +35,20 @@ export function CardThumbnail({ card, printing, ownedCount, onClick }: CardThumb
     }
   }, [printing.image])
 
-  const owned = ownedCount > 0
-
   return (
     <button
       type="button"
       onClick={onClick}
       className="group relative block w-full text-left"
+      style={card.type === 'channel' ? { gridColumn: 'span 2' } : undefined}
       aria-label={`${card.name}のカード詳細を開く`}
     >
       <div
         className="relative overflow-hidden rounded-[4%] shadow-[0_4px_10px_rgba(11,43,76,0.18)] transition-transform group-hover:scale-[1.04]"
-        style={{ aspectRatio: '63 / 88' }}
+        style={{ aspectRatio: cardAspectRatio(card.type) }}
       >
         {imageUrl ? (
-          <img
-            src={imageUrl}
-            alt={card.name}
-            className={`h-full w-full object-cover ${owned ? '' : 'opacity-70'}`}
-          />
+          <img src={imageUrl} alt={card.name} className="h-full w-full object-cover" />
         ) : (
           <CardFallback card={card} />
         )}
@@ -60,7 +56,7 @@ export function CardThumbnail({ card, printing, ownedCount, onClick }: CardThumb
         {settings.showOwnedCount && (
           <span
             className={`absolute bottom-0 right-0 px-1.5 py-0.5 font-display text-xs font-bold text-white ${
-              owned ? 'bg-primary/90' : 'bg-text-muted/90'
+              ownedCount > 0 ? 'bg-primary/90' : 'bg-text-muted/90'
             }`}
             style={{ clipPath: 'polygon(0 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%)' }}
           >

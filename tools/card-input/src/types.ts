@@ -41,3 +41,11 @@ export interface ProductDetail {
   cards: import('../../../src/types/card').Card[]
   status: Record<string, InputStatus>
 }
+
+/** 「本番に反映」の結果。tools/card-input/server/deploy.ts の DeployResult と対応する */
+export interface DeployResult {
+  version: string
+  products: { id: string; name: string; cardCount: number }[]
+  committed: boolean
+  pushed: boolean
+}

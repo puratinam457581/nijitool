@@ -17,10 +17,12 @@ export function CardListScreen({
   products,
   onOpenCard,
   onNewCard,
+  onDeploy,
 }: {
   products: ProductDetail[]
   onOpenCard: (code: string, cardId: string) => void
   onNewCard: () => void
+  onDeploy: () => void
 }) {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [search, setSearch] = useState('')
@@ -50,9 +52,14 @@ export function CardListScreen({
     <div className="mx-auto max-w-3xl p-4">
       <div className="mb-4 flex items-center justify-between">
         <h1 className="text-lg font-bold">NIJITOOL カード入力</h1>
-        <button type="button" onClick={onNewCard} className="rounded bg-indigo-600 px-3 py-1.5 text-sm text-white">
-          ＋ 新規カード追加
-        </button>
+        <div className="flex gap-2">
+          <button type="button" onClick={onDeploy} className="rounded bg-green-700 px-3 py-1.5 text-sm text-white">
+            本番に反映
+          </button>
+          <button type="button" onClick={onNewCard} className="rounded bg-indigo-600 px-3 py-1.5 text-sm text-white">
+            ＋ 新規カード追加
+          </button>
+        </div>
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">

@@ -1,7 +1,7 @@
 // CONTENTS.md 5-08 ダイアログ：チャンネル選択
 import { useEffect, useState } from 'react'
 import { Info } from 'lucide-react'
-import { CLASS_LABEL } from '../lib/cardLabels'
+import { CLASS_LABEL, cardAspectRatio } from '../lib/cardLabels'
 import { getImageUrl } from '../lib/images'
 import type { Card, CardClass } from '../types/card'
 import { Dialog } from './Dialog'
@@ -86,7 +86,7 @@ function ChannelCard({
       >
         <div
           className="overflow-hidden rounded-[4%] shadow-[0_4px_10px_rgba(11,43,76,0.18)] transition-transform group-hover:scale-[1.04]"
-          style={{ aspectRatio: '63 / 88' }}
+          style={{ aspectRatio: cardAspectRatio(channel.type) }}
         >
           {imageUrl ? (
             <img src={imageUrl} alt={channel.name} className="h-full w-full object-cover" />

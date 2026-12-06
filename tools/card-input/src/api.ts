@@ -1,5 +1,16 @@
 // /api/... を呼ぶだけの薄いラッパー
-import type { Candidates, Card, CardClass, CardType, InputStatus, LiverCandidate, PrintingKind, ProductDetail, ProductSummary } from './types'
+import type {
+  Candidates,
+  Card,
+  CardClass,
+  CardType,
+  DeployResult,
+  InputStatus,
+  LiverCandidate,
+  PrintingKind,
+  ProductDetail,
+  ProductSummary,
+} from './types'
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init)
@@ -80,6 +91,14 @@ export function removeBracketTemplate(label: string): Promise<Candidates['bracke
 export async function fetchTagsForName(name: string): Promise<string[] | null> {
   const result = await request<{ tags: string[] | null }>(`/api/name-tags/${encodeURIComponent(name)}`)
   return result.tags
+}
+
+export function deploy(password: string): Promise<DeployResult> {
+  return request('/api/deploy', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password }),
+  })
 }
 
 export function rawImageUrl(code: string, printingId: string): string {

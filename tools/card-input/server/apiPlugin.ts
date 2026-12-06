@@ -2,6 +2,7 @@
 // ここでNode.jsのfsを使ってprivate-data/を直接読み書きする
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Connect, Plugin } from 'vite'
+import { deployToProduction } from './deploy.ts'
 import {
   addBracketTemplate,
   addCardImage,
@@ -159,6 +160,19 @@ const routes: Route[] = [
     pattern: /^\/api\/name-tags\/([^/]+)$/,
     handler: async (_req, res, [name]) => {
       sendJson(res, 200, { tags: await findTagsForName(name) })
+    },
+  },
+  {
+    method: 'POST',
+    pattern: /^\/api\/deploy$/,
+    handler: async (req, res) => {
+      const body = (await readJsonBody(req)) as { password?: string }
+      if (!body.password) {
+        sendError(res, 400, 'パスワードが入力されていません')
+        return
+      }
+      const result = await deployToProduction(body.password)
+      sendJson(res, 200, result)
     },
   },
   {

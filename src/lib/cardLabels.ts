@@ -36,3 +36,8 @@ export const PRINTING_KIND_LABEL: Record<PrintingKind, string> = {
 export function printingDisplayLabel(printing: Printing): string {
   return printing.rarity ?? PRINTING_KIND_LABEL[printing.kind ?? 'normal']
 }
+
+/** カード画像のCSS aspect-ratio用の値。チャンネルだけ実物が横長なので縦横を入れ替える */
+export function cardAspectRatio(type: Card['type']): string {
+  return type === 'channel' ? '88 / 63' : '63 / 88'
+}

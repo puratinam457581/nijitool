@@ -2,11 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { fetchCandidates, fetchProductDetail, fetchProducts, saveCard, saveStatus as saveStatusApi } from './api.ts'
 import { CardListScreen } from './screens/CardListScreen.tsx'
 import { CardEditScreen } from './screens/CardEditScreen.tsx'
+import { DeployScreen } from './screens/DeployScreen.tsx'
 import { NewCardScreen } from './screens/NewCardScreen.tsx'
 import { cardStatus } from './lib/cardStatus.ts'
 import type { Candidates, Card, InputStatus, ProductDetail } from './types'
 
-type Screen = { view: 'list' } | { view: 'edit'; code: string; cardId: string } | { view: 'new' }
+type Screen = { view: 'list' } | { view: 'edit'; code: string; cardId: string } | { view: 'new' } | { view: 'deploy' }
 
 export default function App() {
   const [products, setProducts] = useState<ProductDetail[] | null>(null)
@@ -93,6 +94,10 @@ export default function App() {
     )
   }
 
+  if (screen.view === 'deploy') {
+    return <DeployScreen onBack={() => setScreen({ view: 'list' })} />
+  }
+
   if (screen.view === 'edit' && activeProduct && activeCard) {
     return (
       <CardEditScreen
@@ -116,6 +121,7 @@ export default function App() {
       products={products}
       onOpenCard={(code, cardId) => setScreen({ view: 'edit', code, cardId })}
       onNewCard={() => setScreen({ view: 'new' })}
+      onDeploy={() => setScreen({ view: 'deploy' })}
     />
   )
 }

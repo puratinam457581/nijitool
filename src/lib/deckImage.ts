@@ -17,6 +17,8 @@ const GRID_COLS = 10
 const GRID_ROWS = 5
 const GRID_GAP = 10
 const CARD_RATIO = 63 / 88
+/** チャンネルカードは実物が横長なので、縦横を入れ替えた比率で描く */
+const CHANNEL_RATIO = 88 / 63
 const ANALYSIS_HEIGHT = 240
 const FOOTER_HEIGHT = 220
 
@@ -191,7 +193,7 @@ export async function renderDeckImage(
 
   // チャンネル（ヘッダー右側）
   const channelImgW = 96
-  const channelImgH = channelImgW / CARD_RATIO
+  const channelImgH = channelImgW / CHANNEL_RATIO
   const channelX = CANVAS_WIDTH - PAD - channelImgW - 180
   const channelY = (HEADER_HEIGHT - channelImgH) / 2
   if (channelImage) {

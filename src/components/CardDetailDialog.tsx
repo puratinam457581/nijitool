@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { getAdjacentCard } from '../lib/cardNavigation'
-import { printingDisplayLabel, TYPE_LABEL } from '../lib/cardLabels'
+import { cardAspectRatio, printingDisplayLabel, TYPE_LABEL } from '../lib/cardLabels'
 import { getImageUrl } from '../lib/images'
 import { addChangeNote } from '../lib/changeNotes'
 import { addMistakeNote } from '../lib/mistakeNotes'
@@ -136,7 +136,7 @@ export function CardDetailDialog({
         <div className="flex flex-col items-center gap-3 sm:w-[280px] sm:shrink-0">
           <div
             className="relative w-full overflow-hidden rounded-[4%] shadow-[0_4px_10px_rgba(11,43,76,0.18)]"
-            style={{ aspectRatio: '63 / 88' }}
+            style={{ aspectRatio: cardAspectRatio(card.type) }}
           >
             {imageUrl ? (
               <img src={imageUrl} alt={card.name} className="h-full w-full object-cover" />

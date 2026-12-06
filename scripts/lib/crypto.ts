@@ -2,11 +2,11 @@
 // Web Crypto API（標準の範囲）のみを使い、追加のライブラリは使わない。
 
 const PBKDF2_ITERATIONS = 600_000
-const PBKDF2_HASH = 'SHA-256'
+const PBKDF2_HASH = 'SHA-256' as const
 const IV_BYTES = 12
 const SALT_BYTES = 16
 
-export const PBKDF2_PARAMS = { iterations: PBKDF2_ITERATIONS, hash: PBKDF2_HASH as const }
+export const PBKDF2_PARAMS = { iterations: PBKDF2_ITERATIONS, hash: PBKDF2_HASH }
 
 /** 鍵確認用の固定の平文。カードデータとは無関係 */
 export const KEY_CHECK_PLAINTEXT = 'NIJITOOL-KEY-CHECK'
