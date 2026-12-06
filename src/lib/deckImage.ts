@@ -1,7 +1,9 @@
 // デッキ画像（PNG）の書き出し（CONTENTS.md 7-1）。
 // Canvasで直接描画し、どの端末で書き出しても同じ大きさ・10×5になるようにする（画面のレイアウトとは別物）。
-// 他ツールの書き出し画像の配置は写さず、ここで独自に組んだ配置にする。
-// 横長レイアウト: 左にカード群（10×5）、右に詳細情報（Lv分布・色別枚数・デッキコード・QR）を並べる。
+// 配置は参考にしているウェブツールの書き出し画像に合わせる（2026-12-07、ユーザーの指示）。
+// 上部に「デッキ名・メモ／QR／チャンネル（大きめ）／Lv分布・種類別の枚数・色別の枚数を縦に並べた列」を横並びで置き、
+// 下に50枚のカード（10×5）を全幅で並べる。デッキコードは出さず、その場所にメモを出す。
+// 色別の枚数は参考画像の数字表示ではなく、Lv分布と同じ縦棒グラフのスタイルで出す（2026-12-07、ユーザーの指示）。
 // 並び順は、デッキ編成側の並べ替えボタンで確定済みのdeck.cardsの順番をそのまま使う（この画面側の並び順切替は廃止）
 import { COLOR_LABEL, TYPE_LABEL } from './cardLabels'
 import { colorDistribution, levelDistribution, typeDistribution } from './deckAnalysis'
@@ -11,23 +13,31 @@ import type { Deck, DeckCardEntry } from '../types/deck'
 
 const CANVAS_WIDTH = 1840
 const PAD = 48
-const HEADER_HEIGHT = 190
 const GRID_COLS = 10
 const GRID_ROWS = 5
 const GRID_GAP = 10
 const CARD_RATIO = 63 / 88
 /** チャンネルカードは実物が横長なので、縦横を入れ替えた比率で描く */
 const CHANNEL_RATIO = 88 / 63
-const COLUMN_GAP = 48
-const RIGHT_COL_WIDTH = 540
-const LEFT_COL_WIDTH = CANVAS_WIDTH - PAD * 2 - COLUMN_GAP - RIGHT_COL_WIDTH
 const BOTTOM_PAD = 48
 
-const LEVEL_SECTION_HEIGHT = 190
-const COLOR_SECTION_HEIGHT = 310
-const CODE_SECTION_HEIGHT = 140
-const QR_SIZE = 150
-const SECTION_GAP = 28
+// 上段（デッキ名・メモ／QR／チャンネル／「Lv分布・種類別の枚数・色別の枚数」の列を横並び）
+// チャンネルカードの大きさは、参考ツールの共有画像を実測した比率（画像全体の幅の約27%）に合わせている（2026-12-07）
+const BLOCK_GAP = 28
+const NAME_BLOCK_W = 380
+const QR_BLOCK_W = 160
+const CHANNEL_BLOCK_W = 540
+const RIGHT_COL_W = CANVAS_WIDTH - PAD * 2 - BLOCK_GAP * 3 - NAME_BLOCK_W - QR_BLOCK_W - CHANNEL_BLOCK_W
+const QR_SIZE = 140
+const CHANNEL_IMG_W = 500
+
+// 右の列の中身（Lv分布・色別の枚数は同じ縦棒グラフのスタイルで、間に種類別の枚数を挟む）
+const CHART_SECTION_H = 190
+const TYPE_BOX_H = 70
+const SECTION_GAP = 24
+const HEADER_HEIGHT = CHART_SECTION_H * 2 + TYPE_BOX_H + SECTION_GAP * 2
+
+const HEADER_TO_GRID_GAP = 40
 
 const COLOR_HEX: Record<Color, string> = {
   R: '#e5333a',
@@ -39,11 +49,11 @@ const COLOR_HEX: Record<Color, string> = {
   V: '#8e44ad',
 }
 
-const PRIMARY = '#0b2b4c'
-const SECONDARY = '#1e88e5'
 const TEXT_MAIN = '#0f2238'
 const TEXT_MUTED = '#5e6e82'
+const SECONDARY = '#1e88e5'
 const BORDER = '#d5e1ee'
+const BOX_FILL = '#f7fafd'
 const EMPTY_SLOT = '#e3eaf2'
 const EMPTY_SLOT_BORDER = '#c3d0de'
 const SKY_LIGHT = '#e8f3fd'
@@ -141,6 +151,55 @@ function formatDate(date: Date): string {
   return `${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()}`
 }
 
+interface BarItem {
+  label: string
+  count: number
+  color: string
+  /** 白背景で見づらい色（黄）だけ、棒に枠を付ける */
+  outline?: boolean
+}
+
+/** Lv分布・色別の枚数で共通の縦棒グラフ（タイトル→棒→ラベル→枚数の順） */
+function drawBarChart(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  title: string,
+  bars: BarItem[],
+) {
+  ctx.fillStyle = TEXT_MUTED
+  ctx.font = `700 18px "${SANS}"`
+  ctx.textAlign = 'left'
+  ctx.fillText(title, x, y + 18)
+
+  const maxCount = Math.max(1, ...bars.map((b) => b.count))
+  const gap = 12
+  const barW = (width - gap * (bars.length - 1)) / bars.length
+  const barMaxH = 100
+  const baseY = y + 40 + barMaxH
+
+  bars.forEach((bar, index) => {
+    const barX = x + index * (barW + gap)
+    const barH = bar.count === 0 ? 2 : (bar.count / maxCount) * barMaxH
+    ctx.fillStyle = bar.color
+    ctx.fillRect(barX, baseY - barH, barW, barH)
+    if (bar.outline) {
+      ctx.strokeStyle = '#c99a00'
+      ctx.lineWidth = 1
+      ctx.strokeRect(barX + 0.5, baseY - barH + 0.5, barW - 1, Math.max(1, barH - 1))
+    }
+    ctx.textAlign = 'center'
+    ctx.fillStyle = TEXT_MUTED
+    ctx.font = `500 13px "${SANS}"`
+    ctx.fillText(bar.label, barX + barW / 2, baseY + 20)
+    ctx.fillStyle = TEXT_MAIN
+    ctx.font = `700 15px "${DISPLAY}"`
+    ctx.fillText(String(bar.count), barX + barW / 2, baseY + 40)
+    ctx.textAlign = 'left'
+  })
+}
+
 /**
  * デッキ画像（PNG）を描いて返す。50枚ちょうどで描画し、無ければ空き枠、
  * 50枚を超える分（ルール違反で組みかけのとき）は並び順の先頭50枚だけを描く
@@ -149,7 +208,6 @@ export async function renderDeckImage(
   deck: Deck,
   channel: Card | null,
   cardsById: Map<string, Card>,
-  deckCode: string,
   qrDataUrl: string | null,
 ): Promise<Blob> {
   await document.fonts.ready
@@ -157,13 +215,14 @@ export async function renderDeckImage(
   const flat = flattenCards(deck.cards).slice(0, GRID_COLS * GRID_ROWS)
   const slots: (DeckCardEntry | null)[] = Array.from({ length: GRID_COLS * GRID_ROWS }, (_, i) => flat[i] ?? null)
 
-  const cellW = (LEFT_COL_WIDTH - GRID_GAP * (GRID_COLS - 1)) / GRID_COLS
+  const cellW = (CANVAS_WIDTH - PAD * 2 - GRID_GAP * (GRID_COLS - 1)) / GRID_COLS
   const cellH = cellW / CARD_RATIO
   const gridHeight = cellH * GRID_ROWS + GRID_GAP * (GRID_ROWS - 1)
 
-  const rightContentHeight = LEVEL_SECTION_HEIGHT + SECTION_GAP + COLOR_SECTION_HEIGHT + SECTION_GAP + CODE_SECTION_HEIGHT + SECTION_GAP + QR_SIZE
+  const row1Y = PAD
+  const gridY = row1Y + HEADER_HEIGHT + HEADER_TO_GRID_GAP
 
-  const canvasHeight = PAD + HEADER_HEIGHT + Math.max(gridHeight, rightContentHeight) + BOTTOM_PAD
+  const canvasHeight = gridY + gridHeight + BOTTOM_PAD
 
   const [cardImages, channelImage, qrImage] = await Promise.all([
     loadCardImages(slots, cardsById),
@@ -180,72 +239,132 @@ export async function renderDeckImage(
   // 背景
   ctx.fillStyle = '#ffffff'
   ctx.fillRect(0, 0, CANVAS_WIDTH, canvasHeight)
-
-  // ヘッダー帯（デッキ名・メモ・種類別の枚数を左、チャンネルを右に）
-  ctx.fillStyle = PRIMARY
-  ctx.fillRect(0, 0, CANVAS_WIDTH, HEADER_HEIGHT)
-
-  const channelImgW = 230
-  const channelImgH = channelImgW / CHANNEL_RATIO
-  const channelTextW = 220
-  const channelBlockW = channelImgW + 20 + channelTextW
-  const headerTextMaxWidth = CANVAS_WIDTH - PAD * 2 - channelBlockW - 40
-
-  ctx.fillStyle = '#ffffff'
   ctx.textBaseline = 'alphabetic'
-  ctx.font = `800 40px "${SANS}"`
-  const nameLines = wrapLines(ctx, deck.name || '名前未設定のデッキ', headerTextMaxWidth, 1)
-  ctx.fillText(nameLines[0] ?? '', PAD, 64)
+
+  const nameX = PAD
+  const qrX = nameX + NAME_BLOCK_W + BLOCK_GAP
+  const channelX = qrX + QR_BLOCK_W + BLOCK_GAP
+  const rightColX = channelX + CHANNEL_BLOCK_W + BLOCK_GAP
+
+  // ブロック1: デッキ名・メモ・書き出した日（デッキコードの代わりにメモを出す）
+  ctx.fillStyle = TEXT_MUTED
+  ctx.font = `700 14px "${SANS}"`
+  ctx.fillText('デッキ名', nameX, row1Y + 14)
+
+  ctx.fillStyle = TEXT_MAIN
+  ctx.font = `800 34px "${SANS}"`
+  const nameLines = wrapLines(ctx, deck.name || '名前未設定のデッキ', NAME_BLOCK_W, 1)
+  ctx.fillText(nameLines[0] ?? '', nameX, row1Y + 58)
 
   if (deck.memo) {
-    ctx.font = `500 20px "${SANS}"`
-    ctx.fillStyle = 'rgba(255,255,255,0.78)'
-    const memoLines = wrapLines(ctx, deck.memo, headerTextMaxWidth, 2)
-    memoLines.forEach((line, index) => ctx.fillText(line, PAD, 98 + index * 26))
+    ctx.fillStyle = TEXT_MUTED
+    ctx.font = `700 13px "${SANS}"`
+    ctx.fillText('メモ', nameX, row1Y + 84)
+
+    ctx.fillStyle = TEXT_MAIN
+    ctx.font = `500 15px "${SANS}"`
+    const memoLines = wrapLines(ctx, deck.memo, NAME_BLOCK_W, 2)
+    memoLines.forEach((line, index) => ctx.fillText(line, nameX, row1Y + 105 + index * 20))
   }
 
-  // 種類別の枚数（ヘッダー下部に横並び）
-  const types = typeDistribution(deck.cards, cardsById)
-  ctx.font = `700 15px "${SANS}"`
-  let typeX = PAD
-  const typeY = HEADER_HEIGHT - 26
-  for (const { type, count } of types) {
-    ctx.fillStyle = 'rgba(255,255,255,0.7)'
-    ctx.fillText(`${TYPE_LABEL[type]}`, typeX, typeY)
-    const labelW = ctx.measureText(`${TYPE_LABEL[type]}  `).width
-    ctx.fillStyle = '#ffffff'
-    ctx.font = `700 15px "${DISPLAY}"`
-    ctx.fillText(`${count}`, typeX + labelW, typeY)
-    typeX += labelW + ctx.measureText(`${count}`).width + 28
-    ctx.font = `700 15px "${SANS}"`
-  }
+  ctx.fillStyle = TEXT_MUTED
+  ctx.font = `500 13px "${SANS}"`
+  ctx.fillText(`書き出した日: ${formatDate(new Date())}`, nameX, row1Y + HEADER_HEIGHT - 10)
 
-  // チャンネル（ヘッダー右側、拡大）
-  const channelX = CANVAS_WIDTH - PAD - channelBlockW
-  const channelY = (HEADER_HEIGHT - channelImgH) / 2
-  if (channelImage) {
-    ctx.save()
-    roundRectPath(ctx, channelX, channelY, channelImgW, channelImgH, 10)
-    ctx.clip()
-    ctx.drawImage(channelImage, channelX, channelY, channelImgW, channelImgH)
-    ctx.restore()
+  // ブロック2: QRコード（列の高さに対して中央に置く）
+  const qrContentH = QR_SIZE + 20 + 13
+  const qrY = row1Y + (HEADER_HEIGHT - qrContentH) / 2
+  if (qrImage) {
+    ctx.drawImage(qrImage, qrX + (QR_BLOCK_W - QR_SIZE) / 2, qrY, QR_SIZE, QR_SIZE)
   } else {
-    ctx.fillStyle = 'rgba(255,255,255,0.15)'
-    roundRectPath(ctx, channelX, channelY, channelImgW, channelImgH, 10)
+    ctx.fillStyle = EMPTY_SLOT
+    roundRectPath(ctx, qrX + (QR_BLOCK_W - QR_SIZE) / 2, qrY, QR_SIZE, QR_SIZE, 8)
     ctx.fill()
   }
-  ctx.fillStyle = '#ffffff'
-  ctx.font = `700 26px "${SANS}"`
+  ctx.fillStyle = TEXT_MUTED
+  ctx.font = `500 13px "${SANS}"`
+  ctx.textAlign = 'center'
+  ctx.fillText('スキャンしてデッキを開く', qrX + QR_BLOCK_W / 2, qrY + QR_SIZE + 20)
+  ctx.textAlign = 'left'
+
+  // ブロック3: チャンネルカード（大きめに表示する。2026-12-07）
+  const channelImgH = CHANNEL_IMG_W / CHANNEL_RATIO
+  const channelImgX = channelX + (CHANNEL_BLOCK_W - CHANNEL_IMG_W) / 2
+  const channelContentH = channelImgH + 16 + 52
+  const channelY = row1Y + (HEADER_HEIGHT - channelContentH) / 2
+  if (channelImage) {
+    ctx.save()
+    roundRectPath(ctx, channelImgX, channelY, CHANNEL_IMG_W, channelImgH, 12)
+    ctx.clip()
+    ctx.drawImage(channelImage, channelImgX, channelY, CHANNEL_IMG_W, channelImgH)
+    ctx.restore()
+  } else {
+    ctx.fillStyle = SKY_LIGHT
+    roundRectPath(ctx, channelImgX, channelY, CHANNEL_IMG_W, channelImgH, 12)
+    ctx.fill()
+  }
+  ctx.fillStyle = TEXT_MAIN
+  ctx.font = `700 24px "${SANS}"`
+  ctx.textAlign = 'center'
   const channelName = channel ? channel.name : 'チャンネル未選択'
-  const channelNameLines = wrapLines(ctx, channelName, channelTextW, 2)
-  const channelTextX = channelX + channelImgW + 20
+  const channelNameLines = wrapLines(ctx, channelName, CHANNEL_BLOCK_W - 12, 2)
   channelNameLines.forEach((line, index) =>
-    ctx.fillText(line, channelTextX, channelY + channelImgH / 2 - (channelNameLines.length - 1) * 15 + index * 30 + 9),
+    ctx.fillText(line, channelX + CHANNEL_BLOCK_W / 2, channelY + channelImgH + 34 + index * 28),
+  )
+  ctx.textAlign = 'left'
+
+  // ブロック4: 右の列（Lv分布 → 種類別の枚数 → 色別の枚数、縦に並べる）
+  const levels = levelDistribution(deck.cards, cardsById)
+  drawBarChart(
+    ctx,
+    rightColX,
+    row1Y,
+    RIGHT_COL_W,
+    'Lv分布',
+    levels.map(({ level, count }) => ({ label: `Lv${level}`, count, color: SECONDARY })),
   )
 
-  // 左: 50枚のカード（10×5）
+  const typeY = row1Y + CHART_SECTION_H + SECTION_GAP
+  const types = typeDistribution(deck.cards, cardsById)
+  const typeBoxGap = 16
+  const typeBoxW = (RIGHT_COL_W - typeBoxGap * (types.length - 1)) / types.length
+  types.forEach(({ type, count }, index) => {
+    const boxX = rightColX + index * (typeBoxW + typeBoxGap)
+    ctx.fillStyle = BOX_FILL
+    roundRectPath(ctx, boxX, typeY, typeBoxW, TYPE_BOX_H, 8)
+    ctx.fill()
+    ctx.strokeStyle = BORDER
+    roundRectPath(ctx, boxX + 0.5, typeY + 0.5, typeBoxW - 1, TYPE_BOX_H - 1, 8)
+    ctx.stroke()
+
+    ctx.textAlign = 'center'
+    ctx.fillStyle = TEXT_MUTED
+    ctx.font = `700 14px "${SANS}"`
+    ctx.fillText(TYPE_LABEL[type], boxX + typeBoxW / 2, typeY + 26)
+    ctx.fillStyle = TEXT_MAIN
+    ctx.font = `700 15px "${DISPLAY}"`
+    ctx.fillText(`${count}枚`, boxX + typeBoxW / 2, typeY + 54)
+    ctx.textAlign = 'left'
+  })
+
+  const colorY = typeY + TYPE_BOX_H + SECTION_GAP
+  const colors = colorDistribution(deck.cards, cardsById)
+  drawBarChart(
+    ctx,
+    rightColX,
+    colorY,
+    RIGHT_COL_W,
+    '色別の枚数',
+    colors.map(({ color, count }) => ({
+      label: COLOR_LABEL[color],
+      count,
+      color: COLOR_HEX[color],
+      outline: color === 'Y',
+    })),
+  )
+
+  // 下段: 50枚のカード（10×5、全幅）
   const gridX = PAD
-  const gridY = HEADER_HEIGHT + PAD
   slots.forEach((entry, index) => {
     const col = index % GRID_COLS
     const row = Math.floor(index / GRID_COLS)
@@ -283,107 +402,6 @@ export async function renderDeckImage(
     }
     ctx.restore()
   })
-
-  // 右: 詳細情報パネル
-  const rightX = PAD + LEFT_COL_WIDTH + COLUMN_GAP
-  let cursorY = gridY
-
-  // Lv分布（縦棒）
-  ctx.fillStyle = TEXT_MUTED
-  ctx.font = `700 18px "${SANS}"`
-  ctx.fillText('Lv分布', rightX, cursorY)
-
-  const levels = levelDistribution(deck.cards, cardsById)
-  const maxLevelCount = Math.max(1, ...levels.map((l) => l.count))
-  const levelBarW = (RIGHT_COL_WIDTH - 7 * 10) / 8
-  const levelBarMaxH = 100
-  const levelBarBaseY = cursorY + 24 + levelBarMaxH
-  levels.forEach(({ level, count }, index) => {
-    const barX = rightX + index * (levelBarW + 10)
-    const barH = count === 0 ? 2 : (count / maxLevelCount) * levelBarMaxH
-    ctx.fillStyle = SECONDARY
-    ctx.fillRect(barX, levelBarBaseY - barH, levelBarW, barH)
-    ctx.fillStyle = TEXT_MUTED
-    ctx.font = `500 13px "${SANS}"`
-    ctx.textAlign = 'center'
-    ctx.fillText(`Lv${level}`, barX + levelBarW / 2, levelBarBaseY + 20)
-    ctx.fillStyle = TEXT_MAIN
-    ctx.font = `700 15px "${DISPLAY}"`
-    ctx.fillText(String(count), barX + levelBarW / 2, levelBarBaseY + 40)
-    ctx.textAlign = 'left'
-  })
-
-  cursorY += LEVEL_SECTION_HEIGHT + SECTION_GAP
-
-  // 色別の枚数（横棒グラフ。トリガー色の強調は行わない）
-  ctx.fillStyle = TEXT_MUTED
-  ctx.font = `700 18px "${SANS}"`
-  ctx.fillText('色別の枚数', rightX, cursorY)
-
-  const colors = colorDistribution(deck.cards, cardsById)
-  const maxColorCount = Math.max(1, ...colors.map((c) => c.count))
-  const colorRowH = (COLOR_SECTION_HEIGHT - 34) / colors.length
-  const colorLabelW = 56
-  const colorCountW = 48
-  const colorBarMaxW = RIGHT_COL_WIDTH - colorLabelW - colorCountW - 16
-  colors.forEach(({ color, count }, index) => {
-    const rowY = cursorY + 34 + index * colorRowH
-    const dotCy = rowY + colorRowH / 2 - 8
-
-    ctx.beginPath()
-    ctx.arc(rightX + 8, dotCy, 8, 0, Math.PI * 2)
-    ctx.fillStyle = COLOR_HEX[color]
-    ctx.fill()
-    if (color === 'Y') {
-      ctx.strokeStyle = '#c99a00'
-      ctx.lineWidth = 1
-      ctx.stroke()
-    }
-    ctx.fillStyle = TEXT_MUTED
-    ctx.font = `500 13px "${SANS}"`
-    ctx.textAlign = 'left'
-    ctx.fillText(COLOR_LABEL[color], rightX + 20, dotCy + 5)
-
-    const barX = rightX + colorLabelW
-    const barW = count === 0 ? 2 : (count / maxColorCount) * colorBarMaxW
-    ctx.fillStyle = EMPTY_SLOT
-    ctx.fillRect(barX, dotCy - 8, colorBarMaxW, 16)
-    ctx.fillStyle = COLOR_HEX[color]
-    ctx.fillRect(barX, dotCy - 8, barW, 16)
-
-    ctx.fillStyle = TEXT_MAIN
-    ctx.font = `700 14px "${DISPLAY}"`
-    ctx.fillText(String(count), barX + colorBarMaxW + 10, dotCy + 5)
-  })
-
-  cursorY += COLOR_SECTION_HEIGHT + SECTION_GAP
-
-  // デッキコード・書き出した日付
-  ctx.fillStyle = TEXT_MUTED
-  ctx.font = `700 15px "${SANS}"`
-  ctx.fillText('デッキコード', rightX, cursorY)
-  const codeBoxW = RIGHT_COL_WIDTH
-  ctx.fillStyle = '#f7fafd'
-  roundRectPath(ctx, rightX, cursorY + 10, codeBoxW, 64, 6)
-  ctx.fill()
-  ctx.strokeStyle = BORDER
-  roundRectPath(ctx, rightX + 0.5, cursorY + 10.5, codeBoxW - 1, 63, 6)
-  ctx.stroke()
-  ctx.fillStyle = TEXT_MAIN
-  ctx.font = '13px monospace'
-  const codeLines = wrapLines(ctx, deckCode, codeBoxW - 24, 3)
-  codeLines.forEach((line, index) => ctx.fillText(line, rightX + 12, cursorY + 32 + index * 18))
-
-  ctx.fillStyle = TEXT_MUTED
-  ctx.font = `500 13px "${SANS}"`
-  ctx.fillText(`書き出した日: ${formatDate(new Date())}`, rightX, cursorY + 100)
-
-  cursorY += CODE_SECTION_HEIGHT + SECTION_GAP
-
-  // QRコード
-  if (qrImage) {
-    ctx.drawImage(qrImage, rightX, cursorY, QR_SIZE, QR_SIZE)
-  }
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {

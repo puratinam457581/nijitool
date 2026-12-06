@@ -126,10 +126,17 @@ describe('validateCard', () => {
     expect(result.errors.some((e) => e.field === 'level')).toBe(true)
   })
 
-  it('イベントはLv・パワーが無くてもエラーにならない', () => {
-    const card = makeCard({ id: 'A', type: 'event', level: undefined, power: undefined, colors: [] })
+  it('イベントはパワーが無くてもエラーにならない（Lvは必須）', () => {
+    const card = makeCard({ id: 'A', type: 'event', level: 2, power: undefined, colors: [] })
     const result = validateCard(card, context)
     expect(result.errors).toEqual([])
+  })
+
+  it('イベント・ステージでもLvが無ければエラー', () => {
+    const event = makeCard({ id: 'A', type: 'event', level: undefined, power: undefined, colors: [] })
+    const stage = makeCard({ id: 'A', type: 'stage', level: undefined, power: undefined, colors: [] })
+    expect(validateCard(event, context).errors.some((e) => e.field === 'level')).toBe(true)
+    expect(validateCard(stage, context).errors.some((e) => e.field === 'level')).toBe(true)
   })
 
   it('レアリティ未入力は注意（保存できる）', () => {

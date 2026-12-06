@@ -22,7 +22,6 @@ import { getImageUrl } from '../lib/images'
 import { checkDeck, isCandidate, canAddCard } from '../lib/ruleCheck'
 import { searchCards } from '../lib/search'
 import { getSettings, type DeckOrientation } from '../lib/settings'
-import { useSettings } from '../lib/settingsContext'
 import { DEFAULT_SORT_OPTION, sortCards, type SortOption } from '../lib/sort'
 import type { Card, CardType } from '../types/card'
 import type { Deck, DeckCardEntry } from '../types/deck'
@@ -36,7 +35,6 @@ import { DeckSlot } from '../components/DeckSlot'
 import { DrawSimulatorDialog } from '../components/DrawSimulatorDialog'
 import { ExportDeckDialog } from '../components/ExportDeckDialog'
 import { FilterDialog } from '../components/FilterDialog'
-import { MissingCardsPanel } from '../components/MissingCardsPanel'
 import { QuickAddPanel } from '../components/QuickAddPanel'
 import { RuleCheckPanel } from '../components/RuleCheckPanel'
 import { Segmented } from '../components/Segmented'
@@ -106,7 +104,6 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
   const [isDirty, setIsDirty] = useState(false)
   const [isLeaveConfirmOpen, setIsLeaveConfirmOpen] = useState(false)
   const { message: toastMessage, showToast } = useToast()
-  const { settings } = useSettings()
 
   useEffect(() => {
     void Promise.all([getDeck(deckId), db.cards.toArray(), db.productMeta.toArray(), db.ownedCounts.toArray()]).then(
@@ -444,7 +441,7 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
         >
           {displayMode === 'image' && (
             <div
-              className={`grid gap-2 sm:mx-auto sm:w-[90%] sm:gap-1.5 ${orientation === '10x5' ? 'grid-cols-10' : 'grid-cols-5'}`}
+              className={`grid grid-cols-5 gap-2 sm:mx-auto sm:w-[90%] sm:gap-1.5 ${orientation === '10x5' ? 'sm:grid-cols-10' : 'sm:grid-cols-5'}`}
             >
               {slots.map((entry, index) => {
                 const card = entry ? (cardsById.get(entry.cardId) ?? null) : null
@@ -533,19 +530,11 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
             cards={deck.cards}
             cardsById={cardsById}
             channel={channel}
+            onViewChannel={() => channel && setQuickAddCardId(channel.id)}
             onChangeChannel={() => setIsChannelDialogOpen(true)}
             sortOrder={deckSortOrder}
             onSortOrderChange={(order) => void handleDeckSortOrderChange(order)}
           />
-
-          {settings.showOwnedCount && (
-            <MissingCardsPanel
-              cards={deck.cards}
-              cardsById={cardsById}
-              ownedCountByPrintingId={ownedCountByPrintingId}
-              onSelectCard={setSelectedCardId}
-            />
-          )}
         </div>
       </div>
 
@@ -601,18 +590,25 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
             <button
               type="button"
               onClick={() => setIsFilterDialogOpen(true)}
-              className="flex h-10 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-border px-3 text-xs font-bold text-text-main hover:border-secondary"
+              aria-label={`絞り込み${activeConditionCount > 0 ? `（${activeConditionCount}）` : ''}`}
+              className="relative flex h-10 w-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-border text-xs font-bold text-text-main hover:border-secondary sm:w-auto sm:px-3"
             >
               <SlidersHorizontal className="size-4" />
-              絞り込み{activeConditionCount > 0 ? `（${activeConditionCount}）` : ''}
+              <span className="hidden sm:inline">
+                絞り込み{activeConditionCount > 0 ? `（${activeConditionCount}）` : ''}
+              </span>
+              {activeConditionCount > 0 && (
+                <span className="absolute right-1 top-1 size-1.5 rounded-full bg-secondary sm:hidden" />
+              )}
             </button>
             <button
               type="button"
               onClick={() => setIsSortDialogOpen(true)}
-              className="flex h-10 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-border px-3 text-xs font-bold text-text-main hover:border-secondary"
+              aria-label="並べ替え"
+              className="flex h-10 w-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-border text-xs font-bold text-text-main hover:border-secondary sm:w-auto sm:px-3"
             >
               <ArrowUpDown className="size-4" />
-              並べ替え
+              <span className="hidden sm:inline">並べ替え</span>
             </button>
           </div>
         </div>
@@ -655,7 +651,7 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
       {quickAddCard && (
         <QuickAddPanel
           card={quickAddCard}
-          deckContext={deckContextFor(quickAddCard) ?? { count: 0, limit: 0, onChange: () => {}, printingId: null, onPrintingChange: () => {} }}
+          deckContext={deckContextFor(quickAddCard)}
           onMoreDetail={() => {
             setSelectedCardId(quickAddCard.id)
             setQuickAddCardId(null)

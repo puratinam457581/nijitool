@@ -6,6 +6,8 @@
 // カード名は表示しない。空いたスペースには、カード下部に重ねていたデッキ内枚数の表示を移した
 // 2026-12-07（さらに修正）: デッキ内枚数は、−／＋ボタンの間に1行で収める形に変更（省スペース）。
 // スマホでも、画面下にくっつく小窓ではなく、PCと同じ浮いたポップアップで表示する（DialogのmobilePresentation="popup"）
+// 2026-12-07（チャンネルカードでも使用）: deckContextを省略可にし、省略時（チャンネルカードなど、デッキ内枚数の概念が無いカード）は
+// −／＋と枚数の行を表示しない（画像・印刷違い選択・「もっと詳しく」のみの軽い確認用ポップアップになる）
 import { Minus, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { cardAspectRatio } from '../lib/cardLabels'
@@ -16,7 +18,8 @@ import { Dialog } from './Dialog'
 
 interface QuickAddPanelProps {
   card: Card
-  deckContext: DeckContext
+  /** 省略時は−／＋と枚数の行を表示しない（チャンネルカードなど、デッキ内枚数の概念が無いカード用） */
+  deckContext?: DeckContext
   onMoreDetail: () => void
   onClose: () => void
 }
@@ -26,12 +29,12 @@ export function QuickAddPanel({ card, deckContext, onMoreDetail, onClose }: Quic
   // デッキに未追加（printingIdがない）でも印刷違いを選べるよう、見た目の選択はこちらの状態で持つ
   // （CardDetailDialogの同種の選択と同じ考え方）。カードが切り替わったら選び直しにする
   const [selectedPrintingId, setSelectedPrintingId] = useState(
-    deckContext.printingId ?? card.printings[0].printingId,
+    deckContext?.printingId ?? card.printings[0].printingId,
   )
 
   useEffect(() => {
-    setSelectedPrintingId(deckContext.printingId ?? card.printings[0].printingId)
-  }, [card.id, deckContext.printingId])
+    setSelectedPrintingId(deckContext?.printingId ?? card.printings[0].printingId)
+  }, [card.id, deckContext?.printingId])
 
   const selectedPrinting = card.printings.find((p) => p.printingId === selectedPrintingId) ?? card.printings[0]
 
@@ -46,8 +49,8 @@ export function QuickAddPanel({ card, deckContext, onMoreDetail, onClose }: Quic
     }
   }, [selectedPrinting.image])
 
-  const canRemove = deckContext.count > 0
-  const canAdd = deckContext.count < deckContext.limit
+  const canRemove = (deckContext?.count ?? 0) > 0
+  const canAdd = deckContext !== undefined && deckContext.count < deckContext.limit
 
   return (
     <Dialog ariaLabel={`${card.name}をかんたん追加`} onClose={onClose} maxWidthPx={440} mobilePresentation="popup">
@@ -65,31 +68,33 @@ export function QuickAddPanel({ card, deckContext, onMoreDetail, onClose }: Quic
           )}
         </div>
 
-        <div className="flex items-center gap-4">
-          <button
-            type="button"
-            disabled={!canRemove}
-            onClick={() => deckContext.onChange(deckContext.count - 1, selectedPrintingId)}
-            aria-label="1枚減らす"
-            className="flex size-10 items-center justify-center rounded-full border-2 border-primary text-primary disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <Minus className="size-5" />
-          </button>
+        {deckContext && (
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              disabled={!canRemove}
+              onClick={() => deckContext.onChange(deckContext.count - 1, selectedPrintingId)}
+              aria-label="1枚減らす"
+              className="flex size-10 items-center justify-center rounded-full border-2 border-primary text-primary disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Minus className="size-5" />
+            </button>
 
-          <p className="min-w-16 text-center font-display text-lg font-bold text-text-main">
-            {deckContext.count}/{deckContext.limit}枚
-          </p>
+            <p className="min-w-16 text-center font-display text-lg font-bold text-text-main">
+              {deckContext.count}/{deckContext.limit}枚
+            </p>
 
-          <button
-            type="button"
-            disabled={!canAdd}
-            onClick={() => deckContext.onChange(deckContext.count + 1, selectedPrintingId)}
-            aria-label="1枚増やす"
-            className="flex size-10 items-center justify-center rounded-full bg-primary text-white disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <Plus className="size-5" />
-          </button>
-        </div>
+            <button
+              type="button"
+              disabled={!canAdd}
+              onClick={() => deckContext.onChange(deckContext.count + 1, selectedPrintingId)}
+              aria-label="1枚増やす"
+              className="flex size-10 items-center justify-center rounded-full bg-primary text-white disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Plus className="size-5" />
+            </button>
+          </div>
+        )}
 
         {card.printings.length > 1 && (
           <PrintingThumbnails
@@ -98,7 +103,7 @@ export function QuickAddPanel({ card, deckContext, onMoreDetail, onClose }: Quic
             onSelect={(printingId) => {
               setSelectedPrintingId(printingId)
               // すでにデッキに入っているカードなら、選び直しをその場で反映する
-              if (deckContext.printingId) deckContext.onPrintingChange(printingId)
+              if (deckContext?.printingId) deckContext.onPrintingChange(printingId)
             }}
           />
         )}

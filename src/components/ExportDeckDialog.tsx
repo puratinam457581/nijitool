@@ -40,7 +40,7 @@ export function ExportDeckDialog({ deck, channel, cardsById, onCopy, onClose }: 
     if (!qrUrl) return
     let cancelled = false
     setImageError(null)
-    void renderDeckImage(deck, channel, cardsById, code, qrUrl)
+    void renderDeckImage(deck, channel, cardsById, qrUrl)
       .then((blob) => {
         if (cancelled) return
         setImageBlob(blob)
@@ -56,7 +56,7 @@ export function ExportDeckDialog({ deck, channel, cardsById, onCopy, onClose }: 
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deck, channel, cardsById, qrUrl, code])
+  }, [deck, channel, cardsById, qrUrl])
 
   useEffect(() => {
     return () => {

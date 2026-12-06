@@ -233,15 +233,18 @@ export function CardEditScreen({
           />
         </Field>
 
+        {card.type !== 'channel' && (
+          <Field label="Lv（0〜7）">
+            <input
+              value={card.level ?? ''}
+              onChange={(e) => update({ level: parseNumberInput(e.target.value) })}
+              className="w-24 rounded border border-gray-300 px-2 py-1"
+            />
+          </Field>
+        )}
+
         {card.type === 'liver' && (
           <>
-            <Field label="Lv（0〜7）">
-              <input
-                value={card.level ?? ''}
-                onChange={(e) => update({ level: parseNumberInput(e.target.value) })}
-                className="w-24 rounded border border-gray-300 px-2 py-1"
-              />
-            </Field>
             <Field label="パワー">
               <input
                 value={card.power ?? ''}

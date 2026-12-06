@@ -136,12 +136,13 @@ export const DUMMY_CARDS: Card[] = [
     printings: [{ printingId: 'NJ-DM01-006', rarity: 'C', image: 'NJ-DM01-006' }],
   },
   {
-    // 役割: イベント（Lv・パワーが無い）・長い効果テキスト
+    // 役割: イベント（パワーが無い。Lvはある）・長い効果テキスト
     id: 'NJ-DM01-007',
     name: '一斉コラボ告知',
     nameKana: 'いっせいこらぼこくち',
     type: 'event',
     class: 'sol',
+    level: 2,
     colors: ['O'],
     triggerColors: [],
     tags: ['コラボ'],
@@ -157,12 +158,13 @@ export const DUMMY_CARDS: Card[] = [
     printings: [{ printingId: 'NJ-DM01-007', rarity: 'R', image: 'NJ-DM01-007' }],
   },
   {
-    // 役割: ステージ（Lv・パワーが無い）
+    // 役割: ステージ（パワーが無い。Lvはある）
     id: 'NJ-DM01-008',
     name: '満月のスタジオ',
     nameKana: 'まんげつのすたじお',
     type: 'stage',
     class: 'luna',
+    level: 4,
     colors: ['B'],
     triggerColors: [],
     tags: [],
@@ -391,12 +393,13 @@ export const DUMMY_CARDS: Card[] = [
     printings: [{ printingId: 'NJ-DM02-006', rarity: 'C', image: 'NJ-DM02-006' }],
   },
   {
-    // 役割: イベント（Lv・パワーが無い）
+    // 役割: イベント（パワーが無い。Lvはある）
     id: 'NJ-DM02-007',
     name: '星めぐりの宣誓',
     nameKana: 'ほしめぐりのせんせい',
     type: 'event',
     class: 'stella',
+    level: 1,
     colors: ['V'],
     triggerColors: [],
     tags: [],
@@ -409,12 +412,13 @@ export const DUMMY_CARDS: Card[] = [
     printings: [{ printingId: 'NJ-DM02-007', rarity: 'R', image: 'NJ-DM02-007' }],
   },
   {
-    // 役割: ステージ（Lv・パワーが無い）
+    // 役割: ステージ（パワーが無い。Lvはある）
     id: 'NJ-DM02-008',
     name: '潜水調査船ネプトゥーン',
     nameKana: 'せんすいちょうさせんねぷとぅーん',
     type: 'stage',
     class: 'comet',
+    level: 6,
     colors: ['G'],
     triggerColors: [],
     tags: [],

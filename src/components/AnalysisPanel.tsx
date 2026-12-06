@@ -32,12 +32,23 @@ interface AnalysisPanelProps {
   cards: DeckCardEntry[]
   cardsById: Map<string, Card>
   channel: Card | null
+  /** チャンネルカードの画像を押したとき。かんたん確認用の軽いポップアップ（QuickAddPanel）を開く（2026-12-07） */
+  onViewChannel: () => void
+  /** チャンネルカードの名前（画像以外の部分）を押したとき。チャンネル選択を開く */
   onChangeChannel: () => void
   sortOrder: DeckSortOrder
   onSortOrderChange: (order: DeckSortOrder) => void
 }
 
-export function AnalysisPanel({ cards, cardsById, channel, onChangeChannel, sortOrder, onSortOrderChange }: AnalysisPanelProps) {
+export function AnalysisPanel({
+  cards,
+  cardsById,
+  channel,
+  onViewChannel,
+  onChangeChannel,
+  sortOrder,
+  onSortOrderChange,
+}: AnalysisPanelProps) {
   const [channelImageUrl, setChannelImageUrl] = useState<string | null>(null)
 
   useEffect(() => {
@@ -63,14 +74,13 @@ export function AnalysisPanel({ cards, cardsById, channel, onChangeChannel, sort
 
   return (
     <div className="flex flex-col gap-4">
-      <button
-        type="button"
-        onClick={onChangeChannel}
-        className="flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-xs font-bold text-text-main hover:border-secondary"
-      >
-        {channel && (
-          <span
-            className="block w-10 shrink-0 overflow-hidden rounded-[4%]"
+      <div className="flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-xs font-bold text-text-main sm:gap-3 sm:px-4 sm:py-2 sm:text-sm">
+        {channel ? (
+          <button
+            type="button"
+            onClick={onViewChannel}
+            aria-label={`${channel.name}の詳細を見る`}
+            className="block w-10 shrink-0 overflow-hidden rounded-[4%] sm:w-16"
             style={{ aspectRatio: cardAspectRatio(channel.type) }}
           >
             {channelImageUrl ? (
@@ -78,12 +88,17 @@ export function AnalysisPanel({ cards, cardsById, channel, onChangeChannel, sort
             ) : (
               <span className="block h-full w-full bg-sky-light" />
             )}
-          </span>
-        )}
-        <span className="min-w-0 flex-1 truncate text-left">
+          </button>
+        ) : null}
+        <button
+          type="button"
+          onClick={onChangeChannel}
+          aria-label={channel ? 'チャンネルを変える' : 'チャンネルカードを変更'}
+          className="min-w-0 flex-1 truncate text-left hover:text-secondary"
+        >
           {channel ? channel.name : 'チャンネルカードを変更'}
-        </span>
-      </button>
+        </button>
+      </div>
 
       <div>
         <h4 className="mb-2 text-xs font-bold text-text-muted">カード種別の枚数</h4>
@@ -97,58 +112,60 @@ export function AnalysisPanel({ cards, cardsById, channel, onChangeChannel, sort
         </div>
       </div>
 
-      <div>
-        <h4 className="mb-2 text-xs font-bold text-text-muted">Lv分布</h4>
-        <div className="flex items-end gap-1.5">
-          {levels.map(({ level, count }) => (
-            <div key={level} className="flex flex-1 flex-col items-center gap-1">
-              <div className="flex h-16 w-full items-end">
-                <div
-                  className="w-full rounded-sm bg-secondary"
-                  style={{ height: count === 0 ? '2px' : `${(count / maxLevelCount) * 100}%` }}
-                />
-              </div>
-              <span className="text-[10px] text-text-muted">Lv{level}</span>
-              <span className="font-display text-xs font-bold tabular-nums text-text-main">{count}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <h4 className="mb-2 text-xs font-bold text-text-muted">色分布</h4>
-        <div className="flex items-end gap-2">
-          {colors.map(({ color, count }) => {
-            const isTriggerColor = channel?.triggerColors.includes(color) ?? false
-            const isUnreachable = warningColors.includes(color)
-            return (
-              <div key={color} className="flex flex-1 flex-col items-center gap-1">
-                <div className="flex h-16 w-full items-end">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div>
+          <h4 className="mb-2 text-xs font-bold text-text-muted">Lv分布</h4>
+          <div className="flex items-end gap-1.5">
+            {levels.map(({ level, count }) => (
+              <div key={level} className="flex flex-1 flex-col items-center gap-1">
+                <div className="flex h-16 w-full items-end sm:h-40">
                   <div
-                    className={`w-full rounded-sm ${COLOR_CLASS[color]}`}
-                    style={{ height: count === 0 ? '2px' : `${(count / maxColorCount) * 100}%` }}
+                    className="w-full rounded-sm bg-secondary"
+                    style={{ height: count === 0 ? '2px' : `${(count / maxLevelCount) * 100}%` }}
                   />
                 </div>
-                <span
-                  title={COLOR_LABEL[color]}
-                  className={`size-4 rounded-full ${COLOR_CLASS[color]} ${
-                    isTriggerColor ? 'ring-2 ring-offset-1 ring-primary' : ''
-                  } ${color === 'Y' ? 'border border-nj-y-border' : ''}`}
-                />
-                <span
-                  className={`font-display text-xs font-bold tabular-nums ${isUnreachable ? 'text-error' : 'text-text-main'}`}
-                >
-                  {count}
-                </span>
+                <span className="text-[10px] text-text-muted">Lv{level}</span>
+                <span className="font-display text-xs font-bold tabular-nums text-text-main">{count}</span>
               </div>
-            )
-          })}
+            ))}
+          </div>
         </div>
-        {warningColors.length > 0 && (
-          <p className="mt-2 text-xs font-bold text-error">
-            ! 当てられない色があります：{warningColors.map((color) => COLOR_LABEL[color]).join('・')}
-          </p>
-        )}
+
+        <div>
+          <h4 className="mb-2 text-xs font-bold text-text-muted">色分布</h4>
+          <div className="flex items-end gap-2">
+            {colors.map(({ color, count }) => {
+              const isTriggerColor = channel?.triggerColors.includes(color) ?? false
+              const isUnreachable = warningColors.includes(color)
+              return (
+                <div key={color} className="flex flex-1 flex-col items-center gap-1">
+                  <div className="flex h-16 w-full items-end sm:h-40">
+                    <div
+                      className={`w-full rounded-sm ${COLOR_CLASS[color]}`}
+                      style={{ height: count === 0 ? '2px' : `${(count / maxColorCount) * 100}%` }}
+                    />
+                  </div>
+                  <span
+                    title={COLOR_LABEL[color]}
+                    className={`size-4 rounded-full ${COLOR_CLASS[color]} ${
+                      isTriggerColor ? 'ring-2 ring-offset-1 ring-primary' : ''
+                    } ${color === 'Y' ? 'border border-nj-y-border' : ''}`}
+                  />
+                  <span
+                    className={`font-display text-xs font-bold tabular-nums ${isUnreachable ? 'text-error' : 'text-text-main'}`}
+                  >
+                    {count}
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+          {warningColors.length > 0 && (
+            <p className="mt-2 text-xs font-bold text-error">
+              ! 当てられない色があります：{warningColors.map((color) => COLOR_LABEL[color]).join('・')}
+            </p>
+          )}
+        </div>
       </div>
 
       <div>

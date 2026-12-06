@@ -3,10 +3,11 @@ import type { Card, InputStatus } from '../types'
 
 export type CardStatus = 'needsReview' | 'entered' | 'unentered'
 
-/** 名前・読み仮名・（ライバーなら）Lv/パワー・全印刷違いのレアリティが埋まっているか */
+/** 名前・読み仮名・Lv（チャンネル以外）・パワー（ライバーのみ）・全印刷違いのレアリティが埋まっているか */
 export function isCardEntered(card: Card): boolean {
   if (!card.name.trim() || !card.nameKana.trim()) return false
-  if (card.type === 'liver' && (card.level === undefined || card.power === undefined)) return false
+  if (card.type !== 'channel' && card.level === undefined) return false
+  if (card.type === 'liver' && card.power === undefined) return false
   if (card.type === 'channel' && card.relatedLivers.length === 0) return false
   return card.printings.every((printing) => !!printing.rarity?.trim())
 }
