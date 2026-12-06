@@ -95,6 +95,11 @@ export function HomeScreen({
   const recentDecks = useMemo(() => sortDecks(decks, 'updatedAt').slice(0, 3), [decks])
   // HERO・FEATURESの見本演出（装飾）用に、本物のカード画像を少数だけ借りる。読み込み中は色ブロックのままにする
   const mockCards = useMemo(() => cards.filter((card) => card.type !== 'channel').slice(0, 10), [cards])
+  // HEROの浮かせるカード2枚（docs/design見本の.fcardに実カードを入れたもの。2026-12-07）。実データに無いとき（ダミーデータ等）は表示しない
+  const heroFeatureCards = useMemo<[Card | undefined, Card | undefined]>(
+    () => [cardsById.get('NJ-BP01-008'), cardsById.get('NJ-BP01-085')],
+    [cardsById],
+  )
   const selectedChannelCard = selectedChannelCardId ? (cardsById.get(selectedChannelCardId) ?? null) : null
 
   const productNameById = useMemo(() => {
@@ -133,7 +138,12 @@ export function HomeScreen({
 
   return (
     <div className="home-anim flex h-full flex-col overflow-y-auto bg-background">
-      <HomeHero onCreateDeck={openChannelDialog} onBrowseCards={browseCards} mockCards={mockCards} />
+      <HomeHero
+        onCreateDeck={openChannelDialog}
+        onBrowseCards={browseCards}
+        mockCards={mockCards}
+        featureCards={heroFeatureCards}
+      />
       <HomeFeatures onNavigate={onNavigate} mockCards={mockCards} />
       <HomeQuickAccess
         recentDecks={recentDecks}
@@ -193,10 +203,12 @@ function HomeHero({
   onCreateDeck,
   onBrowseCards,
   mockCards,
+  featureCards,
 }: {
   onCreateDeck: () => void
   onBrowseCards: () => void
   mockCards: Card[]
+  featureCards: [Card | undefined, Card | undefined]
 }) {
   return (
     <section
@@ -245,8 +257,19 @@ function HomeHero({
           <p className="text-xs font-medium text-sky-light">データは端末の中だけに保存されます。登録不要で今すぐ使えます</p>
         </div>
 
-        <div className="relative z-10 hidden w-full max-w-[560px] shrink-0 sm:block">
+        <div className="relative z-10 hidden w-full max-w-[640px] shrink-0 sm:block">
           <HeroMock cards={mockCards} />
+          <FloatingFeatureCard
+            card={featureCards[0]}
+            wrapClassName="-right-[5%] -top-[16%] z-20 w-[21%]"
+            rotateClassName="rotate-[11deg]"
+          />
+          <FloatingFeatureCard
+            card={featureCards[1]}
+            wrapClassName="-bottom-[13%] left-[4%] z-20 w-[30%]"
+            rotateClassName="-rotate-[9deg]"
+            delayStyle={{ animationDelay: '0.4s' }}
+          />
         </div>
         <div className="relative z-10 w-full max-w-[360px] self-center sm:hidden">
           <HeroMock cards={mockCards} compact />
@@ -319,30 +342,98 @@ function MiniCardImage({ card, colorClass }: { card?: Card; colorClass: string }
   )
 }
 
-/** ツール画面のミニチュア（装飾。docs/design見本の.mock）。本物のカード画像があれば使う */
+/** ツール画面のミニチュア（装飾。docs/design見本の.mock＝デッキ編成画面寄りの見た目に2026-12-07変更）。本物のカード画像があれば使う */
 function HeroMock({ cards, compact = false }: { cards: Card[]; compact?: boolean }) {
-  const slotCount = compact ? 3 : 7
+  const gridColsClass = compact ? 'grid-cols-5' : 'grid-cols-8'
+  const slotCount = compact ? 15 : 40
+  const candidateCount = 8
   return (
     <div
-      className={`overflow-hidden rounded-lg bg-surface shadow-[0_30px_60px_rgba(11,43,76,0.4)] ${compact ? '' : 'rotate-[2deg]'}`}
+      className={`overflow-hidden rounded-lg bg-surface shadow-[0_30px_60px_rgba(11,43,76,0.4)] ${compact ? '' : 'rotate-[3deg]'}`}
     >
       <div className="flex h-7 items-center gap-1.5 bg-sky-light px-3">
         <span className="size-2 rounded-full bg-empty-slot-border" />
         <span className="size-2 rounded-full bg-empty-slot-border" />
         <span className="size-2 rounded-full bg-empty-slot-border" />
         <span className="ml-3 rounded-full bg-surface px-3 py-0.5 font-latin text-[10px] font-semibold text-text-muted">
-          nijitool.app/decks
+          nijitool / decks / edit
         </span>
       </div>
-      <div className="grid grid-cols-5 gap-2 p-3 sm:grid-cols-7">
-        {Array.from({ length: slotCount }, (_, index) => index).map((index) => (
-          <MiniCardImage key={index} card={cards[index % Math.max(cards.length, 1)]} colorClass={SEVEN_COLOR_BG[index % SEVEN_COLOR_BG.length]} />
-        ))}
+      <div className="flex h-8 items-center gap-2 bg-primary px-3">
+        <span className="h-5 w-[14px] shrink-0 rounded-[2px] border border-white bg-secondary" />
+        <span className="flex-1 truncate text-xs font-bold text-white">無題のデッキ</span>
+        <span className="font-display text-sm font-bold text-white">
+          47<span className="text-white/60">/50</span>
+        </span>
       </div>
-      <div className="flex h-9 items-center gap-2 bg-primary px-3">
-        <span className="h-5 w-[14px] rounded-[2px] border border-white bg-secondary" />
-        <span className="flex-1 text-xs font-bold text-white">テストデッキ</span>
-        <span className="font-display text-sm font-bold text-[#5FE0A5]">50</span>
+      <div className="flex items-center gap-2 bg-background px-3 py-1.5 text-[10px] font-bold text-text-main">
+        <span className="rounded-[2px] bg-[#F39800] px-1.5 py-0.5 text-white">!違反1件</span>
+        あと3枚足りません
+      </div>
+      <div className={`grid gap-2 p-3 ${compact ? '' : 'grid-cols-[1fr_auto]'}`}>
+        <div className={`grid gap-1.5 ${gridColsClass}`}>
+          {Array.from({ length: slotCount }, (_, index) => index).map((index) => (
+            <MiniCardImage key={index} card={cards[index % Math.max(cards.length, 1)]} colorClass={SEVEN_COLOR_BG[index % SEVEN_COLOR_BG.length]} />
+          ))}
+        </div>
+        {!compact && (
+          <div className="flex w-24 shrink-0 flex-col gap-1.5 border-l border-border pl-2">
+            <span className="text-[9px] font-bold text-nowrap text-text-muted">絞り込み2 ↑↓Lv順</span>
+            <div className="grid grid-cols-2 gap-1.5">
+              {Array.from({ length: candidateCount }, (_, index) => index).map((index) => (
+                <MiniCardImage
+                  key={index}
+                  card={cards[(index + slotCount) % Math.max(cards.length, 1)]}
+                  colorClass={SEVEN_COLOR_BG[(index + 3) % SEVEN_COLOR_BG.length]}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** HEROに浮かせる実カード2枚（docs/design見本の.fcardに、本物のカード画像を入れたもの。2026-12-07）。画像が読み込めるまでは何も出さない */
+function FloatingFeatureCard({
+  card,
+  wrapClassName,
+  rotateClassName,
+  delayStyle,
+}: {
+  card?: Card
+  wrapClassName: string
+  rotateClassName: string
+  delayStyle?: { animationDelay: string }
+}) {
+  const [imageUrl, setImageUrl] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!card) {
+      setImageUrl(null)
+      return
+    }
+    let cancelled = false
+    void getImageUrl(card.printings[0].image, 'large').then((url) => {
+      if (!cancelled) setImageUrl(url)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [card])
+
+  if (!card || !imageUrl) return null
+
+  return (
+    <div className={`absolute ${wrapClassName} ${rotateClassName}`}>
+      <div className="animate-float" style={delayStyle}>
+        <div
+          className="overflow-hidden rounded-xl border-[3px] border-white bg-white shadow-[0_22px_44px_rgba(11,43,76,0.4)]"
+          style={{ aspectRatio: cardAspectRatio(card.type) }}
+        >
+          <img src={imageUrl} alt={card.name} className="h-full w-full object-cover" />
+        </div>
       </div>
     </div>
   )
