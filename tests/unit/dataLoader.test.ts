@@ -93,6 +93,7 @@ beforeEach(async () => {
   await db.productMeta.clear()
   await db.cards.clear()
   await db.images.clear()
+  await db.ownedCounts.clear()
 })
 
 afterEach(() => {
@@ -147,5 +148,24 @@ describe('syncCardData', () => {
     const cardCount = await syncCardData(key!, manifest)
     expect(cardCount).toBe(1)
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('manifestから無くなった弾（ダミーカードなど）は、カード・画像・所持枚数・弾の取得状況を端末から消す', async () => {
+    const { manifest, files } = await buildManifestAndFiles()
+    stubFetch(files)
+
+    const key = await deriveAndStoreKey(PASSWORD, manifest)
+    await syncCardData(key!, manifest)
+    await db.ownedCounts.put({ printingId: 'NJ-T01-001-N', count: 2 })
+    expect(await db.cards.get('NJ-T01-001')).not.toBeUndefined()
+
+    const manifestWithoutProduct: Manifest = { ...manifest, products: [] }
+    const cardCount = await syncCardData(key!, manifestWithoutProduct)
+
+    expect(cardCount).toBe(0)
+    expect(await db.cards.get('NJ-T01-001')).toBeUndefined()
+    expect(await db.images.get('NJ-T01-001-N')).toBeUndefined()
+    expect(await db.ownedCounts.get('NJ-T01-001-N')).toBeUndefined()
+    expect(await db.productMeta.get('T01')).toBeUndefined()
   })
 })

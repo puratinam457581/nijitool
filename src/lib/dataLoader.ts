@@ -97,14 +97,41 @@ async function syncProduct(
 }
 
 /**
+ * manifestに無くなった弾（商品）のデータを端末から消す。
+ * 商品が1つでも残っているカードは消さず、products欄からその弾のIDだけ外す
+ */
+async function removeStaleProducts(currentProductIds: Set<string>): Promise<void> {
+  const storedMeta = await db.productMeta.toArray()
+  const staleIds = storedMeta.map((meta) => meta.id).filter((id) => !currentProductIds.has(id))
+
+  for (const staleId of staleIds) {
+    const affectedCards = await db.cards.where('products').equals(staleId).toArray()
+    for (const card of affectedCards) {
+      const remainingProducts = card.products.filter((id) => currentProductIds.has(id))
+      if (remainingProducts.length === 0) {
+        const printingIds = card.printings.map((p) => p.printingId)
+        await db.images.bulkDelete(printingIds)
+        await db.ownedCounts.bulkDelete(printingIds)
+        await db.cards.delete(card.id)
+      } else {
+        await db.cards.update(card.id, { products: remainingProducts })
+      }
+    }
+    await db.productMeta.delete(staleId)
+  }
+}
+
+/**
  * manifestの内容に合わせて、変わった弾だけ再取得・復号し、端末に保存する。
- * 保存後のカード総数を返す。
+ * manifestから無くなった弾（ダミーカードなど）は端末からも消す。保存後のカード総数を返す。
  */
 export async function syncCardData(
   key: CryptoKey,
   manifest: Manifest,
   onProgress?: (progress: LoadProgress) => void,
 ): Promise<number> {
+  await removeStaleProducts(new Set(manifest.products.map((product) => product.id)))
+
   const total = manifest.products.length
   let done = 0
   let cardCount = 0
