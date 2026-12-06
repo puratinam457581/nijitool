@@ -1,7 +1,6 @@
 // CONTENTS.md 4. トップページ。docs/design/の見本（HERO・FEATURES・DATA・CTA）を元にReact+Tailwindで作り直した本格デザイン
 import { useEffect, useMemo, useState } from 'react'
 import { Lock } from 'lucide-react'
-import { cardAspectRatio } from '../lib/cardLabels'
 import { db, type ManifestMetaRow, type OwnedCountRow, type ProductMetaRow } from '../lib/db'
 import { getImageUrl } from '../lib/images'
 import { createDeck, sortDecks } from '../lib/decks'
@@ -93,16 +92,6 @@ export function HomeScreen({
 
   const channels = useMemo(() => cards.filter((card) => card.type === 'channel'), [cards])
   const recentDecks = useMemo(() => sortDecks(decks, 'updatedAt').slice(0, 3), [decks])
-  // FEATURESの見本演出（装飾）用に、本物のカード画像を少数だけ借りる。読み込み中は色ブロックのままにする
-  const mockCards = useMemo(() => cards.filter((card) => card.type !== 'channel').slice(0, 10), [cards])
-  // HEROの浮かせるカード2枚（docs/design見本の.fcardに実カードを入れたもの。2026-12-07）。指定の印刷違いまで合わせる。実データに無いとき（ダミーデータ等）は表示しない
-  const heroFeatureCards = useMemo<[FeatureCardRef | undefined, FeatureCardRef | undefined]>(
-    () => [
-      toFeatureCardRef(cardsById.get('NJ-BP01-008'), 'NJ-BP01-008-S2'),
-      toFeatureCardRef(cardsById.get('NJ-BP01-085'), 'NJ-BP01-085'),
-    ],
-    [cardsById],
-  )
   const selectedChannelCard = selectedChannelCardId ? (cardsById.get(selectedChannelCardId) ?? null) : null
 
   const productNameById = useMemo(() => {
@@ -141,8 +130,8 @@ export function HomeScreen({
 
   return (
     <div className="home-anim flex h-full flex-col overflow-y-auto bg-background">
-      <HomeHero onCreateDeck={openChannelDialog} onBrowseCards={browseCards} featureCards={heroFeatureCards} />
-      <HomeFeatures onNavigate={onNavigate} mockCards={mockCards} />
+      <HomeHero onCreateDeck={openChannelDialog} onBrowseCards={browseCards} />
+      <HomeFeatures onNavigate={onNavigate} />
       <HomeQuickAccess
         recentDecks={recentDecks}
         cardsById={cardsById}
@@ -197,24 +186,12 @@ export function HomeScreen({
 /* ------------------------------------------------------------------ */
 /* HERO（CONTENTS.md 4-1・docs/design見本の.hero） */
 
-/** HEROに浮かせる実カード1枚分の指定（カード＋どの印刷違いを使うか） */
-interface FeatureCardRef {
-  card: Card
-  printingId: string
-}
-
-function toFeatureCardRef(card: Card | undefined, printingId: string): FeatureCardRef | undefined {
-  return card ? { card, printingId } : undefined
-}
-
 function HomeHero({
   onCreateDeck,
   onBrowseCards,
-  featureCards,
 }: {
   onCreateDeck: () => void
   onBrowseCards: () => void
-  featureCards: [FeatureCardRef | undefined, FeatureCardRef | undefined]
 }) {
   return (
     <section
@@ -265,17 +242,6 @@ function HomeHero({
 
         <div className="relative z-10 hidden w-full max-w-[640px] shrink-0 sm:block">
           <HeroMock />
-          <FloatingFeatureCard
-            feature={featureCards[0]}
-            wrapClassName="-right-[5%] -top-[16%] z-20 w-[21%]"
-            rotateClassName="rotate-[11deg]"
-          />
-          <FloatingFeatureCard
-            feature={featureCards[1]}
-            wrapClassName="-bottom-[13%] left-[4%] z-20 w-[30%]"
-            rotateClassName="-rotate-[9deg]"
-            delayStyle={{ animationDelay: '0.4s' }}
-          />
         </div>
         <div className="relative z-10 w-full max-w-[360px] self-center sm:hidden">
           <HeroMock compact />
@@ -321,37 +287,17 @@ function SevenBadge() {
 }
 
 /** ミニチュア演出用に、本物のカード画像を1枚だけ読み込んで表示する。読み込めない間は色ブロックのまま */
-function MiniCardImage({ card, colorClass }: { card?: Card; colorClass: string }) {
-  const [imageUrl, setImageUrl] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (!card) {
-      setImageUrl(null)
-      return
-    }
-    let cancelled = false
-    void getImageUrl(card.printings[0].image, 'small').then((url) => {
-      if (!cancelled) setImageUrl(url)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [card])
-
-  return (
-    <span
-      className={`block overflow-hidden rounded-[2px] ${imageUrl ? '' : `${colorClass} opacity-80`}`}
-      style={{ aspectRatio: card ? cardAspectRatio(card.type) : '63 / 88' }}
-    >
-      {imageUrl && <img src={imageUrl} alt={card?.name ?? ''} className="h-full w-full object-cover" />}
-    </span>
-  )
+/**
+ * FEATURESの見本演出用の色ブロック（装飾。2026-12-07: 本物のカード画像は使わない方針のため、色ブロックのみに戻した）
+ */
+function MiniCardImage({ colorClass }: { colorClass: string }) {
+  return <span className={`block rounded-[2px] opacity-80 ${colorClass}`} style={{ aspectRatio: '63 / 88' }} />
 }
 
 /**
  * ツール画面のミニチュア（装飾。docs/design見本の.mock＝デッキ編成画面寄りの見た目）。
  * 2026-12-07: デッキ欄・候補欄とも本物のカード画像は一切使わない（空のデッキ欄＋抽象的な色ブロックのみ）方針に戻した。
- * 浮かせる2枚（FloatingFeatureCard）だけが本物のカード画像を使う
+ * 浮かせる実カード2枚（当初はFloatingFeatureCardとして追加）も、著作権への配慮から同日中に削除し、HEROからは実カード画像を完全に無くした
  */
 function HeroMock({ compact = false }: { compact?: boolean }) {
   const gridColsClass = compact ? 'grid-cols-5' : 'grid-cols-10'
@@ -405,55 +351,10 @@ function HeroMock({ compact = false }: { compact?: boolean }) {
   )
 }
 
-/** HEROに浮かせる実カード2枚（docs/design見本の.fcardに、本物のカード画像を入れたもの。2026-12-07）。指定した印刷違い（parallel等）まで指定どおりに表示する。画像が読み込めるまでは何も出さない */
-function FloatingFeatureCard({
-  feature,
-  wrapClassName,
-  rotateClassName,
-  delayStyle,
-}: {
-  feature?: FeatureCardRef
-  wrapClassName: string
-  rotateClassName: string
-  delayStyle?: { animationDelay: string }
-}) {
-  const [imageUrl, setImageUrl] = useState<string | null>(null)
-  const printing = feature?.card.printings.find((p) => p.printingId === feature.printingId) ?? feature?.card.printings[0]
-
-  useEffect(() => {
-    if (!printing) {
-      setImageUrl(null)
-      return
-    }
-    let cancelled = false
-    void getImageUrl(printing.image, 'large').then((url) => {
-      if (!cancelled) setImageUrl(url)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [printing])
-
-  if (!feature || !imageUrl) return null
-
-  return (
-    <div className={`absolute ${wrapClassName} ${rotateClassName}`}>
-      <div className="animate-float" style={delayStyle}>
-        <div
-          className="overflow-hidden rounded-xl border-[3px] border-white bg-white shadow-[0_22px_44px_rgba(11,43,76,0.4)]"
-          style={{ aspectRatio: cardAspectRatio(feature.card.type) }}
-        >
-          <img src={imageUrl} alt={feature.card.name} className="h-full w-full object-cover" />
-        </div>
-      </div>
-    </div>
-  )
-}
-
 /* ------------------------------------------------------------------ */
 /* FEATURES（CONTENTS.md 4-2・docs/design見本の.features） */
 
-function HomeFeatures({ onNavigate, mockCards }: { onNavigate: (tab: NavTab) => void; mockCards: Card[] }) {
+function HomeFeatures({ onNavigate }: { onNavigate: (tab: NavTab) => void }) {
   return (
     <section className="relative shrink-0 px-6 py-16 sm:px-12 sm:py-24 lg:px-16">
       <div className="mx-auto max-w-[1280px]">
@@ -506,7 +407,7 @@ function HomeFeatures({ onNavigate, mockCards }: { onNavigate: (tab: NavTab) => 
               </div>
 
               <div className="panel w-full shrink-0 p-4 sm:w-[44%] sm:max-w-[480px]">
-                <FeatureShot kind={feature.shot} mockCards={mockCards} />
+                <FeatureShot kind={feature.shot} />
               </div>
             </div>
           ))}
@@ -516,16 +417,12 @@ function HomeFeatures({ onNavigate, mockCards }: { onNavigate: (tab: NavTab) => 
   )
 }
 
-function FeatureShot({ kind, mockCards }: { kind: FeatureItem['shot']; mockCards: Card[] }) {
+function FeatureShot({ kind }: { kind: FeatureItem['shot'] }) {
   if (kind === 'list') {
     return (
       <div className="grid grid-cols-5 gap-1.5">
         {Array.from({ length: 10 }, (_, index) => index).map((index) => (
-          <MiniCardImage
-            key={index}
-            card={mockCards[index % Math.max(mockCards.length, 1)]}
-            colorClass={SEVEN_COLOR_BG[index % SEVEN_COLOR_BG.length]}
-          />
+          <MiniCardImage key={index} colorClass={SEVEN_COLOR_BG[index % SEVEN_COLOR_BG.length]} />
         ))}
       </div>
     )
@@ -540,11 +437,7 @@ function FeatureShot({ kind, mockCards }: { kind: FeatureItem['shot']; mockCards
         </div>
         <div className="grid grid-cols-10 gap-1">
           {Array.from({ length: 10 }, (_, index) => index).map((index) => (
-            <MiniCardImage
-              key={index}
-              card={mockCards[index % Math.max(mockCards.length, 1)]}
-              colorClass={SEVEN_COLOR_BG[index % SEVEN_COLOR_BG.length]}
-            />
+            <MiniCardImage key={index} colorClass={SEVEN_COLOR_BG[index % SEVEN_COLOR_BG.length]} />
           ))}
         </div>
       </div>
