@@ -1,5 +1,6 @@
 // 端末内の保存（IndexedDB、Dexie.js）。CLAUDE.md 6-5・6-6・docs/仕様_暗号化.md が正。
 import Dexie, { type EntityTable } from 'dexie'
+import type { SecondarySortCriterion } from './sort'
 import type { Card } from '../types/card'
 import type { Deck } from '../types/deck'
 
@@ -79,6 +80,8 @@ export interface SettingsRow {
   showBackupReminder?: boolean
   dirtySinceBackup?: boolean
   persistFilterState?: boolean
+  /** 並べ替えの第2基準（5-11 追加項目） */
+  secondarySortCriterion?: SecondarySortCriterion
 }
 
 class NijitoolDB extends Dexie {

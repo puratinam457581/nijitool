@@ -10,8 +10,10 @@ import { syncCardData } from '../lib/dataLoader'
 import { listMistakeNotes } from '../lib/mistakeNotes'
 import { useSettings } from '../lib/settingsContext'
 import { type DeckOrientation, type Settings } from '../lib/settings'
+import { SORT_CRITERION_LABEL, type SecondarySortCriterion, type SortCriterion } from '../lib/sort'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Footer } from '../components/Footer'
+import { OptionButton } from '../components/OptionButton'
 import { Segmented } from '../components/Segmented'
 import { Switch } from '../components/Switch'
 
@@ -38,6 +40,8 @@ const ORIENTATION_OPTIONS: { value: DeckOrientation; label: string }[] = [
   { value: '10x5', label: '10×5' },
   { value: '5x10', label: '5×10' },
 ]
+
+const SECONDARY_SORT_CRITERIA: SortCriterion[] = ['cardNumber', 'level', 'power', 'name', 'color', 'class', 'rarity', 'ownedCount']
 
 interface SettingsRowProps {
   title: string
@@ -86,6 +90,10 @@ export function SettingsScreen({ onBackupExported, onOpenMistakeNotes, onOpenCha
 
   async function handleOrientationChange(next: DeckOrientation) {
     await setSettings({ deckOrientation: next })
+  }
+
+  async function handleSecondarySortChange(next: SecondarySortCriterion) {
+    await setSettings({ secondarySortCriterion: next })
   }
 
   async function handleCheckUpdate() {
@@ -166,6 +174,29 @@ export function SettingsScreen({ onBackupExported, onOpenMistakeNotes, onOpenCha
                 options={ORIENTATION_OPTIONS}
                 onChange={(value) => void handleOrientationChange(value)}
               />
+            </div>
+          </SettingsRow>
+
+          <SettingsRow title="並べ替えの第2基準">
+            <div className="flex flex-col gap-2">
+              <p className="text-xs text-text-muted">
+                並べ替えの第1基準が同点のカードを、さらにどの基準で並べるか選べます。並べ替えダイアログの第1基準とは別に、ここで決めます。
+              </p>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <OptionButton
+                  label="なし"
+                  selected={settings.secondarySortCriterion === 'none'}
+                  onClick={() => void handleSecondarySortChange('none')}
+                />
+                {SECONDARY_SORT_CRITERIA.map((criterion) => (
+                  <OptionButton
+                    key={criterion}
+                    label={SORT_CRITERION_LABEL[criterion]}
+                    selected={settings.secondarySortCriterion === criterion}
+                    onClick={() => void handleSecondarySortChange(criterion)}
+                  />
+                ))}
+              </div>
             </div>
           </SettingsRow>
 

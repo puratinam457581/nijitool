@@ -214,11 +214,6 @@ export function CardDetailDialog({
             <DetailRow label="色">
               <ColorDots colors={card.colors} size="lg" />
             </DetailRow>
-            {card.triggerColors.length > 0 && (
-              <DetailRow label="トリガー色">
-                <ColorDots colors={card.triggerColors} size="lg" />
-              </DetailRow>
-            )}
             {card.tags.length > 0 && (
               <DetailRow label="タグ">
                 <div className="flex flex-wrap gap-1.5">

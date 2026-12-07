@@ -4,7 +4,7 @@
 // 右パネルと同じ項目を、デッキ編成に移っても引き続き見られるようにした）
 import { useEffect, useState } from 'react'
 import { cardAspectRatio, COLOR_LABEL, TYPE_LABEL } from '../lib/cardLabels'
-import { colorDistribution, levelDistribution, typeDistribution, unreachableTriggerColors } from '../lib/deckAnalysis'
+import { colorDistribution, levelDistribution, typeDistribution } from '../lib/deckAnalysis'
 import { getImageUrl } from '../lib/images'
 import type { Card, Color } from '../types/card'
 import type { DeckCardEntry } from '../types/deck'
@@ -68,7 +68,6 @@ export function AnalysisPanel({
   const levels = levelDistribution(cards, cardsById)
   const types = typeDistribution(cards, cardsById)
   const colors = colorDistribution(cards, cardsById)
-  const warningColors = unreachableTriggerColors(channel, colors)
   const maxLevelCount = Math.max(1, ...levels.map((l) => l.count))
   const maxColorCount = Math.max(1, ...colors.map((c) => c.count))
 
@@ -134,37 +133,22 @@ export function AnalysisPanel({
         <div>
           <h4 className="mb-2 text-xs font-bold text-text-muted">色分布</h4>
           <div className="flex items-end gap-2">
-            {colors.map(({ color, count }) => {
-              const isTriggerColor = channel?.triggerColors.includes(color) ?? false
-              const isUnreachable = warningColors.includes(color)
-              return (
-                <div key={color} className="flex flex-1 flex-col items-center gap-1">
-                  <div className="flex h-16 w-full items-end sm:h-40">
-                    <div
-                      className={`w-full rounded-sm ${COLOR_CLASS[color]}`}
-                      style={{ height: count === 0 ? '2px' : `${(count / maxColorCount) * 100}%` }}
-                    />
-                  </div>
-                  <span
-                    title={COLOR_LABEL[color]}
-                    className={`size-4 rounded-full ${COLOR_CLASS[color]} ${
-                      isTriggerColor ? 'ring-2 ring-offset-1 ring-primary' : ''
-                    } ${color === 'Y' ? 'border border-nj-y-border' : ''}`}
+            {colors.map(({ color, count }) => (
+              <div key={color} className="flex flex-1 flex-col items-center gap-1">
+                <div className="flex h-16 w-full items-end sm:h-40">
+                  <div
+                    className={`w-full rounded-sm ${COLOR_CLASS[color]}`}
+                    style={{ height: count === 0 ? '2px' : `${(count / maxColorCount) * 100}%` }}
                   />
-                  <span
-                    className={`font-display text-xs font-bold tabular-nums ${isUnreachable ? 'text-error' : 'text-text-main'}`}
-                  >
-                    {count}
-                  </span>
                 </div>
-              )
-            })}
+                <span
+                  title={COLOR_LABEL[color]}
+                  className={`size-4 rounded-full ${COLOR_CLASS[color]} ${color === 'Y' ? 'border border-nj-y-border' : ''}`}
+                />
+                <span className="font-display text-xs font-bold tabular-nums text-text-main">{count}</span>
+              </div>
+            ))}
           </div>
-          {warningColors.length > 0 && (
-            <p className="mt-2 text-xs font-bold text-error">
-              ! 当てられない色があります：{warningColors.map((color) => COLOR_LABEL[color]).join('・')}
-            </p>
-          )}
         </div>
       </div>
 

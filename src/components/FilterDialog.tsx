@@ -1,12 +1,23 @@
-// CONTENTS.md 5-04 ダイアログ：絞り込み
+// CONTENTS.md 5-04 ダイアログ：絞り込み。
+// 項目を選ぶと（下までスクロールしてボタンを押さなくても）その場ですぐ一覧に反映される（2026-12-07）
 import { useMemo, useState } from 'react'
 import { CLASS_LABEL, TYPE_LABEL } from '../lib/cardLabels'
-import { DEFAULT_FILTER_STATE, filterCards, type FilterState, type OwnedStatus, type TriState } from '../lib/filter'
+import {
+  DEFAULT_FILTER_STATE,
+  filterCards,
+  keywordOptions,
+  productOptions,
+  tagOptions,
+  type FilterState,
+  type OwnedStatus,
+  type TriState,
+} from '../lib/filter'
 import type { ProductMetaRow } from '../lib/db'
 import { useSettings } from '../lib/settingsContext'
 import type { Card, CardClass, CardType, Color } from '../types/card'
 import { ColorDots } from './ColorDots'
 import { Dialog } from './Dialog'
+import { MultiSelectPicker } from './MultiSelectPicker'
 import { OptionButton } from './OptionButton'
 import { Segmented } from './Segmented'
 
@@ -38,8 +49,16 @@ export function FilterDialog({
   const { settings } = useSettings()
   const [draft, setDraft] = useState<FilterState>(value)
 
-  const allTags = useMemo(() => Array.from(new Set(allCards.flatMap((card) => card.tags))).sort(), [allCards])
-  const allKeywords = useMemo(() => Array.from(new Set(allCards.flatMap((card) => card.keywords))).sort(), [allCards])
+  /** 項目を選んだその場で一覧に反映する（下までスクロールしてボタンを押す必要が無いように。2026-12-07） */
+  function update(updater: (prev: FilterState) => FilterState) {
+    const next = updater(draft)
+    setDraft(next)
+    onApply(next)
+  }
+
+  const tagItems = useMemo(() => tagOptions(allCards), [allCards])
+  const keywordItems = useMemo(() => keywordOptions(allCards), [allCards])
+  const productItems = useMemo(() => productOptions(allCards, productNameById), [allCards, productNameById])
   const allRarities = useMemo(
     () =>
       Array.from(
@@ -49,10 +68,6 @@ export function FilterDialog({
             .filter((rarity): rarity is string => rarity !== undefined),
         ),
       ).sort(),
-    [allCards],
-  )
-  const allProducts = useMemo(
-    () => Array.from(new Set(allCards.flatMap((card) => card.products))),
     [allCards],
   )
 
@@ -68,7 +83,7 @@ export function FilterDialog({
           <h2 className="text-lg font-bold text-text-main">絞り込み</h2>
           <button
             type="button"
-            onClick={() => setDraft(DEFAULT_FILTER_STATE)}
+            onClick={() => update(() => DEFAULT_FILTER_STATE)}
             className="text-sm font-bold text-secondary hover:underline"
           >
             すべて解除
@@ -82,7 +97,7 @@ export function FilterDialog({
                 key={type}
                 label={TYPE_LABEL[type]}
                 selected={draft.types.includes(type)}
-                onClick={() => setDraft((prev) => ({ ...prev, types: toggleItem(prev.types, type) }))}
+                onClick={() => update((prev) => ({ ...prev, types: toggleItem(prev.types, type) }))}
               />
             ))}
           </OptionGrid>
@@ -95,7 +110,7 @@ export function FilterDialog({
                 key={cardClass}
                 label={CLASS_LABEL[cardClass]}
                 selected={draft.classes.includes(cardClass)}
-                onClick={() => setDraft((prev) => ({ ...prev, classes: toggleItem(prev.classes, cardClass) }))}
+                onClick={() => update((prev) => ({ ...prev, classes: toggleItem(prev.classes, cardClass) }))}
               />
             ))}
           </OptionGrid>
@@ -107,7 +122,7 @@ export function FilterDialog({
               <button
                 key={color}
                 type="button"
-                onClick={() => setDraft((prev) => ({ ...prev, colors: toggleItem(prev.colors, color) }))}
+                onClick={() => update((prev) => ({ ...prev, colors: toggleItem(prev.colors, color) }))}
                 className={`rounded-full border-2 p-1 ${
                   draft.colors.includes(color) ? 'border-primary' : 'border-transparent'
                 }`}
@@ -121,25 +136,8 @@ export function FilterDialog({
                 { value: 'any', label: 'いずれかを含む' },
                 { value: 'all', label: 'すべて含む' },
               ]}
-              onChange={(colorMode) => setDraft((prev) => ({ ...prev, colorMode }))}
+              onChange={(colorMode) => update((prev) => ({ ...prev, colorMode }))}
             />
-          </div>
-        </Section>
-
-        <Section title="トリガー色">
-          <div className="flex flex-wrap items-center gap-2">
-            {COLORS.map((color) => (
-              <button
-                key={color}
-                type="button"
-                onClick={() => setDraft((prev) => ({ ...prev, triggerColors: toggleItem(prev.triggerColors, color) }))}
-                className={`rounded-full border-2 p-1 ${
-                  draft.triggerColors.includes(color) ? 'border-primary' : 'border-transparent'
-                }`}
-              >
-                <ColorDots colors={[color]} size="lg" />
-              </button>
-            ))}
           </div>
         </Section>
 
@@ -147,7 +145,7 @@ export function FilterDialog({
           <RangeInputs
             min={draft.levelMin}
             max={draft.levelMax}
-            onChange={(levelMin, levelMax) => setDraft((prev) => ({ ...prev, levelMin, levelMax }))}
+            onChange={(levelMin, levelMax) => update((prev) => ({ ...prev, levelMin, levelMax }))}
           />
         </Section>
 
@@ -155,22 +153,19 @@ export function FilterDialog({
           <RangeInputs
             min={draft.powerMin}
             max={draft.powerMax}
-            onChange={(powerMin, powerMax) => setDraft((prev) => ({ ...prev, powerMin, powerMax }))}
+            onChange={(powerMin, powerMax) => update((prev) => ({ ...prev, powerMin, powerMax }))}
           />
         </Section>
 
-        {allTags.length > 0 && (
+        {tagItems.length > 0 && (
           <Section title="#タグ">
-            <OptionGrid>
-              {allTags.map((tag) => (
-                <OptionButton
-                  key={tag}
-                  label={`#${tag}`}
-                  selected={draft.tags.includes(tag)}
-                  onClick={() => setDraft((prev) => ({ ...prev, tags: toggleItem(prev.tags, tag) }))}
-                />
-              ))}
-            </OptionGrid>
+            <MultiSelectPicker
+              title="タグを選択"
+              searchPlaceholder="タグで検索…"
+              options={tagItems}
+              selected={draft.tags}
+              onChange={(tags) => update((prev) => ({ ...prev, tags }))}
+            />
           </Section>
         )}
 
@@ -181,51 +176,39 @@ export function FilterDialog({
                 key={rarity}
                 label={rarity}
                 selected={draft.rarities.includes(rarity)}
-                onClick={() => setDraft((prev) => ({ ...prev, rarities: toggleItem(prev.rarities, rarity) }))}
+                onClick={() => update((prev) => ({ ...prev, rarities: toggleItem(prev.rarities, rarity) }))}
               />
             ))}
           </OptionGrid>
         </Section>
 
         <Section title="収録商品">
-          <OptionGrid>
-            {allProducts.map((productId) => (
-              <OptionButton
-                key={productId}
-                label={productNameById.get(productId)?.name ?? productId}
-                selected={draft.products.includes(productId)}
-                onClick={() => setDraft((prev) => ({ ...prev, products: toggleItem(prev.products, productId) }))}
-              />
-            ))}
-          </OptionGrid>
+          <MultiSelectPicker
+            title="収録商品を選択"
+            searchPlaceholder="商品名で検索…"
+            options={productItems}
+            selected={draft.products}
+            onChange={(products) => update((prev) => ({ ...prev, products }))}
+          />
         </Section>
 
         <Section title="限定">
-          <TriStateSegmented
-            value={draft.limited}
-            onChange={(limited) => setDraft((prev) => ({ ...prev, limited }))}
-          />
+          <TriStateSegmented value={draft.limited} onChange={(limited) => update((prev) => ({ ...prev, limited }))} />
         </Section>
 
         <Section title="IRIS ONE">
-          <TriStateSegmented
-            value={draft.irisOne}
-            onChange={(irisOne) => setDraft((prev) => ({ ...prev, irisOne }))}
-          />
+          <TriStateSegmented value={draft.irisOne} onChange={(irisOne) => update((prev) => ({ ...prev, irisOne }))} />
         </Section>
 
-        {allKeywords.length > 0 && (
+        {keywordItems.length > 0 && (
           <Section title="キーワード能力">
-            <OptionGrid>
-              {allKeywords.map((keyword) => (
-                <OptionButton
-                  key={keyword}
-                  label={keyword}
-                  selected={draft.keywords.includes(keyword)}
-                  onClick={() => setDraft((prev) => ({ ...prev, keywords: toggleItem(prev.keywords, keyword) }))}
-                />
-              ))}
-            </OptionGrid>
+            <MultiSelectPicker
+              title="キーワード能力を選択"
+              searchPlaceholder="キーワード能力で検索…"
+              options={keywordItems}
+              selected={draft.keywords}
+              onChange={(keywords) => update((prev) => ({ ...prev, keywords }))}
+            />
           </Section>
         )}
 
@@ -239,14 +222,14 @@ export function FilterDialog({
                 { value: 'notOwned', label: '持っていない' },
                 { value: 'lessThanFour', label: '4枚未満' },
               ]}
-              onChange={(ownedStatus) => setDraft((prev) => ({ ...prev, ownedStatus }))}
+              onChange={(ownedStatus) => update((prev) => ({ ...prev, ownedStatus }))}
             />
           </Section>
         )}
 
         <button
           type="button"
-          onClick={() => onApply(draft)}
+          onClick={onClose}
           className="h-11 w-full rounded-full bg-primary font-bold text-white transition hover:-translate-y-px hover:brightness-110"
         >
           {previewCount}件を表示

@@ -214,8 +214,11 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
           cards: group.cards,
         }))
     // 並べ替えはグループ分け（商品ごと・クラスごと）自体は保ったまま、各グループの中の順番だけ変える
-    return rawGroups.map((group) => ({ ...group, cards: sortCards(group.cards, sortOption, ownedCountByPrintingId) }))
-  }, [selectedProductId, sortedCards, productNameById, sortOption, ownedCountByPrintingId])
+    return rawGroups.map((group) => ({
+      ...group,
+      cards: sortCards(group.cards, sortOption, settings.secondarySortCriterion, ownedCountByPrintingId),
+    }))
+  }, [selectedProductId, sortedCards, productNameById, sortOption, settings.secondarySortCriterion, ownedCountByPrintingId])
   const selectedCard = selectedCardId ? (cardsById.get(selectedCardId) ?? null) : null
   const filterChips = useMemo(() => buildFilterChips(filterState, productNameById), [filterState, productNameById])
   const activeConditionCount = countActiveConditions(filterState)
@@ -433,10 +436,7 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
           allCards={cards}
           productNameById={productNameById}
           ownedCountByPrintingId={ownedCountByPrintingId}
-          onApply={(filter) => {
-            setFilterState(filter)
-            setIsFilterDialogOpen(false)
-          }}
+          onApply={setFilterState}
           onClose={() => setIsFilterDialogOpen(false)}
         />
       )}

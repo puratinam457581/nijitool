@@ -22,6 +22,7 @@ import { getImageUrl } from '../lib/images'
 import { checkDeck, isCandidate, canAddCard } from '../lib/ruleCheck'
 import { searchCards } from '../lib/search'
 import { getSettings, type DeckOrientation } from '../lib/settings'
+import { useSettings } from '../lib/settingsContext'
 import { DEFAULT_SORT_OPTION, sortCards, type SortOption } from '../lib/sort'
 import type { Card, CardType } from '../types/card'
 import type { Deck, DeckCardEntry } from '../types/deck'
@@ -101,6 +102,7 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
   const [channelImageUrl, setChannelImageUrl] = useState<string | null>(null)
   const [autoSave, setAutoSave] = useState(true)
   const [orientation, setOrientation] = useState<DeckOrientation>('10x5')
+  const { settings } = useSettings()
   const [isDirty, setIsDirty] = useState(false)
   const [isLeaveConfirmOpen, setIsLeaveConfirmOpen] = useState(false)
   const { message: toastMessage, showToast } = useToast()
@@ -214,8 +216,8 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
     const base = cards.filter((card) => isCandidate(channel, card))
     const searched = searchCards(base, searchKeyword)
     const filtered = filterCards(searched, filterState, ownedCountByPrintingId)
-    return sortCards(filtered, sortOption, ownedCountByPrintingId)
-  }, [cards, channel, ownedCountByPrintingId, searchKeyword, filterState, sortOption])
+    return sortCards(filtered, sortOption, settings.secondarySortCriterion, ownedCountByPrintingId)
+  }, [cards, channel, ownedCountByPrintingId, searchKeyword, filterState, sortOption, settings.secondarySortCriterion])
 
   const activeConditionCount = countActiveConditions(filterState)
 
@@ -640,10 +642,7 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
           allCards={cards}
           productNameById={productNameById}
           ownedCountByPrintingId={ownedCountByPrintingId}
-          onApply={(filter) => {
-            setFilterState(filter)
-            setIsFilterDialogOpen(false)
-          }}
+          onApply={setFilterState}
           onClose={() => setIsFilterDialogOpen(false)}
         />
       )}

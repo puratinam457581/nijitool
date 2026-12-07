@@ -108,7 +108,8 @@ function ChannelCard({
 
   useEffect(() => {
     let cancelled = false
-    getImageUrl(channel.printings[0].image, 'small').then((url) => {
+    // チャンネルは2〜3列グリッドでも表示幅が広いため、「小」だとぼやける。「大」を使う
+    getImageUrl(channel.printings[0].image, 'large').then((url) => {
       if (!cancelled) setImageUrl(url)
     })
     return () => {

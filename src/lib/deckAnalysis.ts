@@ -1,5 +1,4 @@
-// デッキの分析（CONTENTS.md 5-07 要素10、7-1 デッキ画像）。Lv分布・種類別枚数・色分布と、
-// チャンネルのトリガー色のうちデッキに1枚も無い（当てられない）色を求める
+// デッキの分析（CONTENTS.md 5-07 要素10、7-1 デッキ画像）。Lv分布・種類別枚数・色分布を求める
 import type { Card, CardType, Color } from '../types/card'
 import type { DeckCardEntry } from '../types/deck'
 
@@ -56,13 +55,6 @@ export function colorDistribution(cards: DeckCardEntry[], cardsById: Map<string,
     for (const color of card.colors) counts[color] += entry.count
   }
   return COLOR_ORDER.map((color) => ({ color, count: counts[color] }))
-}
-
-/** チャンネルのトリガー色のうち、デッキにその色のカードが1枚も無いもの（当てられない色） */
-export function unreachableTriggerColors(channel: Card | null, colorCounts: ColorCount[]): Color[] {
-  if (!channel) return []
-  const countByColor = new Map(colorCounts.map((c) => [c.color, c.count]))
-  return channel.triggerColors.filter((color) => (countByColor.get(color) ?? 0) === 0)
 }
 
 export interface MissingCardRow {

@@ -61,7 +61,7 @@ export interface Card {
   power?: number
   /** カード自身の色 */
   colors: Color[]
-  /** トリガーとして使える色。無ければ空配列 */
+  /** トリガーとして使える色。無ければ空配列。v1では絞り込み・強調表示に使わず、データとして持つだけ（v2の対戦機能向け。2026-12-07） */
   triggerColors: Color[]
   /** #を付けずに保存する */
   tags: string[]

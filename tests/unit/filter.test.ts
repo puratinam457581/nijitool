@@ -3,9 +3,13 @@ import {
   countActiveConditions,
   DEFAULT_FILTER_STATE,
   filterCards,
+  keywordOptions,
   matchesFilter,
+  productOptions,
+  tagOptions,
   type FilterState,
 } from '../../src/lib/filter'
+import type { ProductMetaRow } from '../../src/lib/db'
 import type { Card } from '../../src/types/card'
 
 function makeCard(overrides: Partial<Card> & { id: string }): Card {
@@ -130,5 +134,46 @@ describe('countActiveConditions', () => {
   it('設定した条件の数を数える', () => {
     const filter: FilterState = { ...DEFAULT_FILTER_STATE, types: ['liver'], limited: 'yes', tags: ['a'] }
     expect(countActiveConditions(filter)).toBe(3)
+  })
+})
+
+describe('tagOptions', () => {
+  it('タグごとの枚数を数え、ABC順・あいうえお順で並べる', () => {
+    const cards = [
+      makeCard({ id: 'A', tags: ['ゲーマー'] }),
+      makeCard({ id: 'B', tags: ['ゲーマー', 'いつメン'] }),
+      makeCard({ id: 'C', tags: ['Brown'] }),
+    ]
+    expect(tagOptions(cards)).toEqual([
+      { value: 'Brown', label: '#Brown', count: 1 },
+      { value: 'いつメン', label: '#いつメン', count: 1 },
+      { value: 'ゲーマー', label: '#ゲーマー', count: 2 },
+    ])
+  })
+})
+
+describe('keywordOptions', () => {
+  it('キーワード能力ごとの枚数を数える', () => {
+    const cards = [
+      makeCard({ id: 'A', keywords: ['ブロッカー'] }),
+      makeCard({ id: 'B', keywords: ['ブロッカー'] }),
+    ]
+    expect(keywordOptions(cards)).toEqual([{ value: 'ブロッカー', label: 'ブロッカー', count: 2 }])
+  })
+})
+
+describe('productOptions', () => {
+  it('商品ごとの枚数を数え、商品名が無ければ商品コードをそのまま出す', () => {
+    const cards = [
+      makeCard({ id: 'A', products: ['BP01'] }),
+      makeCard({ id: 'B', products: ['BP01', 'SD01'] }),
+    ]
+    const productNameById = new Map<string, ProductMetaRow>([
+      ['BP01', { id: 'BP01', name: 'ブースターパック 虹の幕開け', releaseDate: '', cardsHash: '', imagesHash: '' }],
+    ])
+    expect(productOptions(cards, productNameById)).toEqual([
+      { value: 'SD01', label: 'SD01', count: 1 },
+      { value: 'BP01', label: 'ブースターパック 虹の幕開け', count: 2 },
+    ])
   })
 })

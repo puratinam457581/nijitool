@@ -7,10 +7,12 @@ export type SortDirection = 'asc' | 'desc'
 export interface SortOption {
   primary: SortCriterion
   direction: SortDirection
-  secondary: SortCriterion | 'none'
 }
 
-export const DEFAULT_SORT_OPTION: SortOption = { primary: 'cardNumber', direction: 'asc', secondary: 'none' }
+export const DEFAULT_SORT_OPTION: SortOption = { primary: 'cardNumber', direction: 'asc' }
+
+/** 並べ替えの第2基準（第1基準が同点のときに使う）。設定画面で選べる（2026-12-07） */
+export type SecondarySortCriterion = SortCriterion | 'none'
 
 export const SORT_CRITERION_LABEL: Record<SortCriterion, string> = {
   cardNumber: 'カード番号',
@@ -68,13 +70,18 @@ function compareBy(
   }
 }
 
-export function sortCards(cards: Card[], option: SortOption, ownedCountByPrintingId: Map<string, number>): Card[] {
+export function sortCards(
+  cards: Card[],
+  option: SortOption,
+  secondary: SecondarySortCriterion,
+  ownedCountByPrintingId: Map<string, number>,
+): Card[] {
   const sign = option.direction === 'asc' ? 1 : -1
   return [...cards].sort((a, b) => {
     const primaryDiff = compareBy(option.primary, a, b, ownedCountByPrintingId) * sign
     if (primaryDiff !== 0) return primaryDiff
-    if (option.secondary === 'none') return 0
-    return compareBy(option.secondary, a, b, ownedCountByPrintingId) * sign
+    if (secondary === 'none') return 0
+    return compareBy(secondary, a, b, ownedCountByPrintingId) * sign
   })
 }
 

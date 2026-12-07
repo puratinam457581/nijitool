@@ -1,5 +1,6 @@
 // 設定の読み書き（CONTENTS.md 5-11）。SettingsScreen から呼ぶ
 import { db } from './db'
+import type { SecondarySortCriterion } from './sort'
 
 export type DeckOrientation = '10x5' | '5x10'
 
@@ -22,6 +23,8 @@ export interface Settings {
   dirtySinceBackup: boolean
   /** カード一覧の絞り込み条件を、次回開いたときも覚えておくか（v2→v1に繰り上げ。初期値オフ） */
   persistFilterState: boolean
+  /** 並べ替えの第2基準（第1基準が同点のときに使う。並べ替えダイアログからは選べず、ここだけで選ぶ。2026-12-07） */
+  secondarySortCriterion: SecondarySortCriterion
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -34,6 +37,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showBackupReminder: true,
   dirtySinceBackup: false,
   persistFilterState: false,
+  secondarySortCriterion: 'level',
 }
 
 export async function getSettings(): Promise<Settings> {
@@ -50,6 +54,7 @@ export async function getSettings(): Promise<Settings> {
     showBackupReminder: row.showBackupReminder ?? DEFAULT_SETTINGS.showBackupReminder,
     dirtySinceBackup: row.dirtySinceBackup ?? DEFAULT_SETTINGS.dirtySinceBackup,
     persistFilterState: row.persistFilterState ?? DEFAULT_SETTINGS.persistFilterState,
+    secondarySortCriterion: row.secondarySortCriterion ?? DEFAULT_SETTINGS.secondarySortCriterion,
   }
 }
 

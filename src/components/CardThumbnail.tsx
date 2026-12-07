@@ -27,13 +27,14 @@ export function CardThumbnail({ card, printing, ownedCount, onClick }: CardThumb
   useEffect(() => {
     let cancelled = false
     setImageUrl(null)
-    getImageUrl(printing.image, 'small').then((url) => {
+    // チャンネルはグリッドの2マス分の幅で表示する（下のstyle）ため、「小」のままだと引き伸ばされてぼやける。「大」を使う
+    getImageUrl(printing.image, card.type === 'channel' ? 'large' : 'small').then((url) => {
       if (!cancelled) setImageUrl(url)
     })
     return () => {
       cancelled = true
     }
-  }, [printing.image])
+  }, [printing.image, card.type])
 
   return (
     <button

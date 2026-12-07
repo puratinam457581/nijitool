@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { colorDistribution, levelDistribution, missingCards, typeDistribution, unreachableTriggerColors } from '../../src/lib/deckAnalysis'
+import { colorDistribution, levelDistribution, missingCards, typeDistribution } from '../../src/lib/deckAnalysis'
 import type { Card } from '../../src/types/card'
 import type { DeckCardEntry } from '../../src/types/deck'
 
@@ -104,32 +104,6 @@ describe('typeDistribution', () => {
     const cardsById = new Map<string, Card>()
     const result = typeDistribution([entry('GHOST', 5)], cardsById)
     expect(result.every((t) => t.count === 0)).toBe(true)
-  })
-})
-
-describe('unreachableTriggerColors', () => {
-  it('チャンネルのトリガー色のうち、デッキに1枚も無い色を返す', () => {
-    const channel = makeCard({ id: 'CH', type: 'channel', triggerColors: ['R', 'B'] })
-    const colorCounts = [
-      { color: 'R' as const, count: 0 },
-      { color: 'O' as const, count: 0 },
-      { color: 'Y' as const, count: 0 },
-      { color: 'G' as const, count: 0 },
-      { color: 'B' as const, count: 3 },
-      { color: 'I' as const, count: 0 },
-      { color: 'V' as const, count: 0 },
-    ]
-
-    expect(unreachableTriggerColors(channel, colorCounts)).toEqual(['R'])
-  })
-
-  it('チャンネルが無ければ空配列', () => {
-    expect(unreachableTriggerColors(null, [])).toEqual([])
-  })
-
-  it('チャンネルのトリガー色が無ければ空配列', () => {
-    const channel = makeCard({ id: 'CH', type: 'channel', triggerColors: [] })
-    expect(unreachableTriggerColors(channel, [])).toEqual([])
   })
 })
 

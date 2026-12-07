@@ -1,9 +1,11 @@
 // CARDSタブの入口（商品選択画面）。参考ツールの「商品を選ぶ」画面に配置を合わせた、
 // 商品（弾）の大きな画像タイル一覧。カバー画像は商品ごとに暗号化配信され（本物が無いうちは仮画像）、
-// カード画像と同じ仕組み（getImageUrl）で復号して表示する
+// カード画像と同じ仕組み（getImageUrl）で復号して表示する。
+// 商品はシリーズ（ブースターパック／スターターデッキなど）ごとに分けて並べる（2026-12-07。src/lib/productSeries.ts）
 import { useEffect, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { coverImageKey, getImageUrl } from '../lib/images'
+import { groupProductsBySeries } from '../lib/productSeries'
 import type { ProductMetaRow } from '../lib/db'
 
 interface ProductSelectorProps {
@@ -15,6 +17,8 @@ interface ProductSelectorProps {
 }
 
 export function ProductSelector({ products, cardCountByProductId, totalCardCount, onSelectProduct, onViewAll }: ProductSelectorProps) {
+  const seriesGroups = groupProductsBySeries(products)
+
   return (
     <div className="mx-auto flex max-w-[1100px] flex-col gap-8 p-4 sm:p-8">
       <button
@@ -29,19 +33,21 @@ export function ProductSelector({ products, cardCountByProductId, totalCardCount
         <ChevronRight className="size-6 shrink-0" />
       </button>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-bold text-text-muted">商品を選ぶ</h2>
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          {products.map((product) => (
-            <ProductTile
-              key={product.id}
-              product={product}
-              cardCount={cardCountByProductId.get(product.id) ?? 0}
-              onClick={() => onSelectProduct(product.id)}
-            />
-          ))}
-        </div>
-      </section>
+      {seriesGroups.map((group) => (
+        <section key={group.seriesKey} className="flex flex-col gap-3">
+          <h2 className="text-sm font-bold text-text-muted">{group.label}</h2>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            {group.products.map((product) => (
+              <ProductTile
+                key={product.id}
+                product={product}
+                cardCount={cardCountByProductId.get(product.id) ?? 0}
+                onClick={() => onSelectProduct(product.id)}
+              />
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
   )
 }

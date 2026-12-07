@@ -12,7 +12,6 @@ export interface FilterState {
   classes: CardClass[]
   colors: Color[]
   colorMode: ColorMode
-  triggerColors: Color[]
   levelMin: number | null
   levelMax: number | null
   powerMin: number | null
@@ -31,7 +30,6 @@ export const DEFAULT_FILTER_STATE: FilterState = {
   classes: [],
   colors: [],
   colorMode: 'any',
-  triggerColors: [],
   levelMin: null,
   levelMax: null,
   powerMin: null,
@@ -59,10 +57,6 @@ export function matchesFilter(card: Card, filter: FilterState, ownedCountByPrint
         ? filter.colors.every((color) => card.colors.includes(color))
         : filter.colors.some((color) => card.colors.includes(color))
     if (!matches) return false
-  }
-
-  if (filter.triggerColors.length > 0 && !filter.triggerColors.some((color) => card.triggerColors.includes(color))) {
-    return false
   }
 
   if (filter.levelMin !== null && (card.level ?? -Infinity) < filter.levelMin) return false
@@ -106,7 +100,6 @@ export function countActiveConditions(filter: FilterState): number {
   if (filter.types.length > 0) count += 1
   if (filter.classes.length > 0) count += 1
   if (filter.colors.length > 0) count += 1
-  if (filter.triggerColors.length > 0) count += 1
   if (filter.levelMin !== null || filter.levelMax !== null) count += 1
   if (filter.powerMin !== null || filter.powerMax !== null) count += 1
   if (filter.tags.length > 0) count += 1
@@ -121,6 +114,51 @@ export function countActiveConditions(filter: FilterState): number {
 
 export function hasActiveConditions(filter: FilterState): boolean {
   return countActiveConditions(filter) > 0
+}
+
+/** 絞り込みの検索付きピッカー（#タグ・収録商品・キーワード能力）の選択肢1件 */
+export interface FilterOption {
+  value: string
+  label: string
+  /** 何枚のカードが当てはまるか（ピッカーの一覧に数字で出す） */
+  count: number
+}
+
+function sortOptionsByLabel(options: FilterOption[]): FilterOption[] {
+  return [...options].sort((a, b) => a.label.localeCompare(b.label, 'ja'))
+}
+
+/** #タグの選択肢。並び順はABC順・あいうえお順（カードの多い順ではない。2026-12-07） */
+export function tagOptions(cards: Card[]): FilterOption[] {
+  const counts = new Map<string, number>()
+  for (const card of cards) {
+    for (const tag of card.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1)
+  }
+  return sortOptionsByLabel(Array.from(counts, ([tag, count]) => ({ value: tag, label: `#${tag}`, count })))
+}
+
+/** キーワード能力の選択肢 */
+export function keywordOptions(cards: Card[]): FilterOption[] {
+  const counts = new Map<string, number>()
+  for (const card of cards) {
+    for (const keyword of card.keywords) counts.set(keyword, (counts.get(keyword) ?? 0) + 1)
+  }
+  return sortOptionsByLabel(Array.from(counts, ([keyword, count]) => ({ value: keyword, label: keyword, count })))
+}
+
+/** 収録商品の選択肢 */
+export function productOptions(cards: Card[], productNameById: Map<string, ProductMetaRow>): FilterOption[] {
+  const counts = new Map<string, number>()
+  for (const card of cards) {
+    for (const productId of card.products) counts.set(productId, (counts.get(productId) ?? 0) + 1)
+  }
+  return sortOptionsByLabel(
+    Array.from(counts, ([productId, count]) => ({
+      value: productId,
+      label: productNameById.get(productId)?.name ?? productId,
+      count,
+    })),
+  )
 }
 
 const OWNED_STATUS_LABEL: Record<OwnedStatus, string> = {
@@ -157,12 +195,6 @@ export function buildFilterChips(filter: FilterState, productNameById: Map<strin
     chips.push({
       text: `色: ${filter.colors.map((c) => COLOR_LABEL[c]).join('・')}（${modeLabel}）`,
       clear: (f) => ({ ...f, colors: DEFAULT_FILTER_STATE.colors, colorMode: DEFAULT_FILTER_STATE.colorMode }),
-    })
-  }
-  if (filter.triggerColors.length > 0) {
-    chips.push({
-      text: `トリガー色: ${filter.triggerColors.map((c) => COLOR_LABEL[c]).join('・')}`,
-      clear: (f) => ({ ...f, triggerColors: DEFAULT_FILTER_STATE.triggerColors }),
     })
   }
   if (filter.levelMin !== null || filter.levelMax !== null) {

@@ -1,16 +1,19 @@
 // 部品: デッキのカード（CONTENTS.md 5-06 要素03・04、DESIGN.md「デッキのカード」）
 import { MoreVertical } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { cardAspectRatio } from '../lib/cardLabels'
+import { colorDistribution } from '../lib/deckAnalysis'
 import { deckCardCount } from '../lib/decks'
 import { getImageUrl } from '../lib/images'
 import type { Card } from '../types/card'
 import type { Deck } from '../types/deck'
 import { ClassBadge } from './ClassBadge'
-import { ColorDots } from './ColorDots'
+import { ColorCountDots } from './ColorCountDots'
 
 interface DeckCardProps {
   deck: Deck
   channel: Card | null
+  cardsById: Map<string, Card>
   /** ルール違反の件数。0なら印を出さない */
   violationCount: number
   isRenaming: boolean
@@ -25,6 +28,7 @@ interface DeckCardProps {
 export function DeckCard({
   deck,
   channel,
+  cardsById,
   violationCount,
   isRenaming,
   onOpen,
@@ -53,7 +57,8 @@ export function DeckCard({
       return
     }
     let cancelled = false
-    void getImageUrl(channel.printings[0].image, 'small').then((url) => {
+    // 画像を大きく表示するため「大」を使う（小だとぼやける。2026-12-07）
+    void getImageUrl(channel.printings[0].image, 'large').then((url) => {
       if (!cancelled) setImageUrl(url)
     })
     return () => {
@@ -63,6 +68,7 @@ export function DeckCard({
 
   const count = deckCardCount(deck)
   const countClass = count === 50 ? 'text-success' : count > 50 ? 'text-warning' : 'text-primary'
+  const colorCounts = useMemo(() => colorDistribution(deck.cards, cardsById), [deck.cards, cardsById])
 
   return (
     <div
@@ -85,14 +91,7 @@ export function DeckCard({
             className="w-full rounded border border-secondary px-1 text-base font-bold text-text-main outline-none"
           />
         ) : (
-          <div className="flex min-w-0 flex-col gap-1">
-            <h3 className="line-clamp-2 text-base font-bold text-text-main">{deck.name}</h3>
-            {violationCount > 0 && (
-              <span className="inline-flex w-fit items-center gap-1 rounded-full bg-warning px-2 py-0.5 text-xs font-bold text-white">
-                ! 違反 {violationCount}件
-              </span>
-            )}
-          </div>
+          <h3 className="min-w-0 line-clamp-2 text-base font-bold text-text-main">{deck.name}</h3>
         )}
 
         <div ref={menuRef} className="relative shrink-0" onClick={(event) => event.stopPropagation()}>
@@ -141,18 +140,24 @@ export function DeckCard({
         </div>
       </div>
 
-      <div className="mt-3 flex items-center gap-3">
-        <div className="size-16 shrink-0 overflow-hidden rounded-md bg-sky-light">
+      <div className="mt-3 flex items-start gap-3">
+        <div
+          className="w-32 shrink-0 overflow-hidden rounded-md bg-sky-light"
+          style={{ aspectRatio: cardAspectRatio('channel') }}
+        >
           {imageUrl ? (
-            <img src={imageUrl} alt={channel?.name ?? ''} className="h-full w-full object-cover" />
+            <img src={imageUrl} alt={channel?.name ?? ''} className="h-full w-full object-contain" />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-xs text-text-muted">無</div>
           )}
         </div>
 
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex min-w-0 flex-1 flex-col">
           {channel ? <ClassBadge cardClass={channel.class} /> : <span className="text-xs text-text-muted">チャンネル未選択</span>}
-          {channel && <ColorDots colors={channel.colors} />}
+          <div className="mt-2.5 flex flex-col gap-2.5">
+            {channel && <p className="truncate text-sm font-bold text-text-main">{channel.name}</p>}
+            <ColorCountDots counts={colorCounts} />
+          </div>
         </div>
 
         <p className={`font-display text-xl font-bold ${countClass}`}>
@@ -161,9 +166,18 @@ export function DeckCard({
         </p>
       </div>
 
-      <p className="mt-3 text-right text-xs text-text-muted">
-        更新: {new Date(deck.updatedAt).toLocaleDateString('ja-JP')}
-      </p>
+      {deck.memo && <p className="mt-2 line-clamp-2 text-xs text-text-muted">{deck.memo}</p>}
+
+      <div className="mt-3 flex items-center justify-between gap-2">
+        {violationCount > 0 ? (
+          <span className="inline-flex w-fit items-center gap-1 rounded-full bg-warning px-2 py-0.5 text-xs font-bold text-white">
+            ! 違反 {violationCount}件
+          </span>
+        ) : (
+          <span />
+        )}
+        <p className="text-xs text-text-muted">更新: {new Date(deck.updatedAt).toLocaleDateString('ja-JP')}</p>
+      </div>
     </div>
   )
 }

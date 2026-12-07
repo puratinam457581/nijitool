@@ -132,6 +132,7 @@ export function DeckListScreen({ onOpenDeck, onStartCreateDeck, onImportDeck }: 
                 key={deck.id}
                 deck={deck}
                 channel={deck.channelId ? (cardsById.get(deck.channelId) ?? null) : null}
+                cardsById={cardsById}
                 violationCount={checkDeck(deck, cards).length}
                 isRenaming={renamingDeckId === deck.id}
                 onOpen={() => onOpenDeck(deck.id)}

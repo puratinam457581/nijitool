@@ -47,24 +47,9 @@ export function SortDialog({ value, onApply, onClose }: SortDialogProps) {
           />
         </section>
 
-        <section>
-          <h3 className="mb-2 text-sm font-bold text-text-muted">第2基準</h3>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            <OptionButton
-              label="なし"
-              selected={draft.secondary === 'none'}
-              onClick={() => setDraft((prev) => ({ ...prev, secondary: 'none' }))}
-            />
-            {CRITERIA.map((criterion) => (
-              <OptionButton
-                key={criterion}
-                label={SORT_CRITERION_LABEL[criterion]}
-                selected={draft.secondary === criterion}
-                onClick={() => setDraft((prev) => ({ ...prev, secondary: criterion }))}
-              />
-            ))}
-          </div>
-        </section>
+        <p className="text-xs text-text-muted">
+          第1基準が同点のときの並び順（第2基準）は、設定の「並べ替えの第2基準」で選べます。
+        </p>
 
         <button
           type="button"
