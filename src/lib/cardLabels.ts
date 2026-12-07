@@ -15,6 +15,19 @@ export const CLASS_LABEL: Record<CardClass, string> = {
   stella: 'ステラ',
 }
 
+/** クラスのアイコン画像のファイル名（public/class-icons/、自作で公式画像ではないため暗号化不要） */
+export const CLASS_ICON_FILE: Record<CardClass, string> = {
+  sol: 'sol.png',
+  luna: 'luna.png',
+  comet: 'comet.png',
+  stella: 'stella.png',
+}
+
+/** クラスのアイコン画像のURL（`${import.meta.env.BASE_URL}`を付けて参照） */
+export function classIconUrl(cardClass: CardClass): string {
+  return `${import.meta.env.BASE_URL}class-icons/${CLASS_ICON_FILE[cardClass]}`
+}
+
 export const COLOR_LABEL: Record<Color, string> = {
   R: '赤',
   O: '橙',

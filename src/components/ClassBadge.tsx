@@ -1,13 +1,6 @@
-// 部品07 クラスの印。クラス色の小さな平行四辺形＋日本語名
+// 部品07 クラスの印。クラスのアイコン画像＋日本語名（public/class-icons/、公式画像ではなく自作のため暗号化不要）
 import type { CardClass } from '../types/card'
-import { CLASS_LABEL } from '../lib/cardLabels'
-
-const CLASS_BG: Record<CardClass, string> = {
-  sol: 'bg-class-sol',
-  luna: 'bg-class-luna',
-  comet: 'bg-class-comet',
-  stella: 'bg-class-stella',
-}
+import { CLASS_LABEL, classIconUrl } from '../lib/cardLabels'
 
 const CLASS_TEXT: Record<CardClass, string> = {
   sol: 'text-class-sol-text',
@@ -23,7 +16,7 @@ interface ClassBadgeProps {
 export function ClassBadge({ cardClass }: ClassBadgeProps) {
   return (
     <span className="inline-flex items-center gap-1">
-      <span className={`inline-block h-3 w-2 -skew-x-12 ${CLASS_BG[cardClass]}`} aria-hidden="true" />
+      <img src={classIconUrl(cardClass)} alt="" aria-hidden="true" className="h-4 w-4" />
       <span className={`text-sm font-bold ${CLASS_TEXT[cardClass]}`}>{CLASS_LABEL[cardClass]}</span>
     </span>
   )

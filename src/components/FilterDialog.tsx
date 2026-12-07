@@ -1,7 +1,7 @@
 // CONTENTS.md 5-04 ダイアログ：絞り込み。
 // 項目を選ぶと（下までスクロールしてボタンを押さなくても）その場ですぐ一覧に反映される（2026-12-07）
 import { useMemo, useState } from 'react'
-import { CLASS_LABEL, TYPE_LABEL } from '../lib/cardLabels'
+import { CLASS_LABEL, TYPE_LABEL, classIconUrl } from '../lib/cardLabels'
 import {
   DEFAULT_FILTER_STATE,
   filterCards,
@@ -104,16 +104,16 @@ export function FilterDialog({
         </Section>
 
         <Section title="クラス">
-          <OptionGrid>
+          <div className="flex flex-wrap gap-2">
             {CLASSES.map((cardClass) => (
-              <OptionButton
+              <ClassOptionButton
                 key={cardClass}
-                label={CLASS_LABEL[cardClass]}
+                cardClass={cardClass}
                 selected={draft.classes.includes(cardClass)}
                 onClick={() => update((prev) => ({ ...prev, classes: toggleItem(prev.classes, cardClass) }))}
               />
             ))}
-          </OptionGrid>
+          </div>
         </Section>
 
         <Section title="色">
@@ -250,6 +250,30 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function OptionGrid({ children }: { children: React.ReactNode }) {
   return <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{children}</div>
+}
+
+/** クラスの選択肢。公式のデッキメーカーの絞り込み表示を参考に、アイコン＋カタカナ名を縦に並べる（漢字表記は無し） */
+function ClassOptionButton({
+  cardClass,
+  selected,
+  onClick,
+}: {
+  cardClass: CardClass
+  selected: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-md border transition-colors ${
+        selected ? 'border-primary bg-primary text-white' : 'border-border bg-surface text-text-main'
+      }`}
+    >
+      <img src={classIconUrl(cardClass)} alt="" aria-hidden="true" className="h-8 w-8" />
+      <span className="text-xs font-bold">{CLASS_LABEL[cardClass]}</span>
+    </button>
+  )
 }
 
 function TriStateSegmented({ value, onChange }: { value: TriState; onChange: (value: TriState) => void }) {
