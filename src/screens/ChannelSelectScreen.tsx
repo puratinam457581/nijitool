@@ -110,10 +110,19 @@ export function ChannelSelectScreen({ onCreated, onCancel }: ChannelSelectScreen
             onSelect={(channelId) => void handleSelect(channelId)}
             onViewDetail={(cardId) => setSelectedChannelCardId(cardId)}
           />
+          {/* [スマホ用] 右のデッキ名・Lv分布等のパネルは選ぶまで無意味な0表示が長く続きスクロールの邪魔になるため、
+              スマホ幅では丸ごと非表示にする（sm:hiddenの下のパネル）。「指定せずに作る」だけはここに複製して残す */}
+          <button
+            type="button"
+            onClick={() => void handleSelect(null)}
+            className="mt-4 block text-xs font-bold text-secondary hover:underline sm:hidden"
+          >
+            チャンネルを指定せずに作る
+          </button>
         </div>
       </div>
 
-      <div className="flex w-full shrink-0 flex-col gap-5 p-4 sm:w-[280px]">
+      <div className="hidden w-full shrink-0 flex-col gap-5 p-4 sm:flex sm:w-[280px]">
         <div>
           <label className="mb-1 block text-xs font-bold text-text-muted">デッキ名</label>
           <input

@@ -139,7 +139,7 @@ function AppContent() {
       )
 
       return (
-        <div className="flex h-screen flex-col">
+        <div className="flex h-dvh flex-col">
           <BackupReminderBanner />
           <GlobalNavHeader active={tab} onNavigate={handleNavigate} />
           <div className="min-h-0 flex-1">{mainContent}</div>
