@@ -17,6 +17,7 @@ import { useSettings } from '../lib/settingsContext'
 import type { Card, CardClass, CardType, Color } from '../types/card'
 import { ColorDots } from './ColorDots'
 import { Dialog } from './Dialog'
+import { DualRangeSlider } from './DualRangeSlider'
 import { MultiSelectPicker } from './MultiSelectPicker'
 import { OptionButton } from './OptionButton'
 import { Segmented } from './Segmented'
@@ -142,18 +143,25 @@ export function FilterDialog({
         </Section>
 
         <Section title="Lv">
-          <RangeInputs
-            min={draft.levelMin}
-            max={draft.levelMax}
+          <DualRangeSlider
+            min={0}
+            max={10}
+            step={1}
+            valueMin={draft.levelMin}
+            valueMax={draft.levelMax}
             onChange={(levelMin, levelMax) => update((prev) => ({ ...prev, levelMin, levelMax }))}
           />
         </Section>
 
         <Section title="パワー">
-          <RangeInputs
-            min={draft.powerMin}
-            max={draft.powerMax}
+          <DualRangeSlider
+            min={0}
+            max={20000}
+            step={1000}
+            valueMin={draft.powerMin}
+            valueMax={draft.powerMax}
             onChange={(powerMin, powerMax) => update((prev) => ({ ...prev, powerMin, powerMax }))}
+            formatValue={(value) => value.toLocaleString('ja-JP')}
           />
         </Section>
 
@@ -287,35 +295,5 @@ function TriStateSegmented({ value, onChange }: { value: TriState; onChange: (va
       ]}
       onChange={onChange}
     />
-  )
-}
-
-function RangeInputs({
-  min,
-  max,
-  onChange,
-}: {
-  min: number | null
-  max: number | null
-  onChange: (min: number | null, max: number | null) => void
-}) {
-  return (
-    <div className="flex items-center gap-2">
-      <input
-        type="number"
-        value={min ?? ''}
-        onChange={(event) => onChange(event.target.value === '' ? null : Number(event.target.value), max)}
-        placeholder="最小"
-        className="h-10 w-24 rounded-md border border-border px-2 text-sm outline-none focus:border-secondary"
-      />
-      <span className="text-text-muted">〜</span>
-      <input
-        type="number"
-        value={max ?? ''}
-        onChange={(event) => onChange(min, event.target.value === '' ? null : Number(event.target.value))}
-        placeholder="最大"
-        className="h-10 w-24 rounded-md border border-border px-2 text-sm outline-none focus:border-secondary"
-      />
-    </div>
   )
 }

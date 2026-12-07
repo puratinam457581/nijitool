@@ -189,6 +189,55 @@
   }
 }
 
+/*
+ * 絞り込みの範囲スライダー（Lv・パワー、部品 DualRangeSlider）
+ * ひし形の取っ手が2つ重なった仕組み。トラックは透明にし、つまみ（thumb）だけ操作できるようにする
+ */
+.dual-range-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  pointer-events: none;
+}
+.dual-range-input::-webkit-slider-runnable-track {
+  background: transparent;
+}
+.dual-range-input::-moz-range-track {
+  background: transparent;
+}
+.dual-range-input::-webkit-slider-thumb {
+  appearance: none;
+  pointer-events: auto;
+  width: 12px;
+  height: 12px;
+  background: var(--color-surface);
+  border: 2px solid var(--color-border);
+  border-radius: 2px;
+  transform: rotate(45deg);
+  cursor: pointer;
+}
+.dual-range-input::-moz-range-thumb {
+  pointer-events: auto;
+  width: 12px;
+  height: 12px;
+  background: var(--color-surface);
+  border: 2px solid var(--color-border);
+  border-radius: 2px;
+  transform: rotate(45deg);
+  cursor: pointer;
+}
+.dual-range-input--active::-webkit-slider-thumb {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+.dual-range-input--active::-moz-range-thumb {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
 /* 2-4. 7色のグラデーション線（小窓の上端など、線だけに使う） */
 @utility rainbow-gradient {
   background: linear-gradient(
