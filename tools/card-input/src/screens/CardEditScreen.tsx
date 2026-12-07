@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { CLASS_LABEL, PRINTING_KIND_LABEL, TYPE_LABEL } from '../../../../src/lib/cardLabels.ts'
 import {
   addBracketTemplate as addBracketTemplateApi,
+  addCardImage,
   addLiverCandidate as addLiverCandidateApi,
   addTagCandidate,
   fetchTagsForName,
@@ -20,6 +21,18 @@ import type { Candidates, Card, CardClass, CardType, InputStatus } from '../type
 const KEYWORD_CANDIDATES = ['ブロッカー']
 const ALL_TYPES: CardType[] = ['liver', 'event', 'stage', 'channel']
 const ALL_CLASSES: CardClass[] = ['sol', 'luna', 'comet', 'stella']
+
+function readFileAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const result = reader.result as string
+      resolve(result.slice(result.indexOf(',') + 1))
+    }
+    reader.onerror = () => reject(reader.error ?? new Error('画像の読み込みに失敗しました'))
+    reader.readAsDataURL(file)
+  })
+}
 
 export function CardEditScreen({
   code,
@@ -51,6 +64,10 @@ export function CardEditScreen({
   const [saveError, setSaveError] = useState<string | null>(null)
   const [statusSaving, setStatusSaving] = useState(false)
   const [statusSaved, setStatusSaved] = useState(false)
+  /** 画像を差し替えても同じURLになるため、キャッシュを避ける印として印刷違いごとにversionを持つ */
+  const [imageVersions, setImageVersions] = useState<Record<string, number>>({})
+  const [uploadingPrintingId, setUploadingPrintingId] = useState<string | null>(null)
+  const [imageUploadError, setImageUploadError] = useState<string | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const previousName = useRef(initialCard.name)
 
@@ -95,6 +112,30 @@ export function CardEditScreen({
     const tags = await fetchTagsForName(name)
     if (tags && tags.length > 0) {
       setCard((prev) => (prev.name === name && prev.tags.length === 0 ? { ...prev, tags } : prev))
+    }
+  }
+
+  /**
+   * 画像だけを差し替える。カード番号・印刷の種類は今のカードと同じまま送るので、
+   * `addCardImage`はこの印刷違いの画像ファイルだけを上書きし、名前・効果テキストなど他の項目は変えない
+   */
+  async function handleReplaceImage(printing: Card['printings'][number], file: File) {
+    setUploadingPrintingId(printing.printingId)
+    setImageUploadError(null)
+    try {
+      const imageBase64 = await readFileAsBase64(file)
+      await addCardImage(code, {
+        cardId: card.id,
+        type: card.type,
+        class: card.class,
+        printingKind: printing.kind ?? 'normal',
+        imageBase64,
+      })
+      setImageVersions((prev) => ({ ...prev, [printing.printingId]: (prev[printing.printingId] ?? 0) + 1 }))
+    } catch (error) {
+      setImageUploadError(error instanceof Error ? error.message : String(error))
+    } finally {
+      setUploadingPrintingId(null)
     }
   }
 
@@ -148,17 +189,35 @@ export function CardEditScreen({
 
       <div className="flex items-start gap-6">
         <div className="sticky top-4 flex w-80 shrink-0 flex-col gap-3">
-          {card.printings.map((printing) => (
-            <div key={printing.printingId} className="text-center">
-              <img
-                src={rawImageUrl(code, printing.printingId)}
-                alt={printing.printingId}
-                className="w-full rounded border border-gray-200"
-              />
-              <div className="mt-1 text-xs text-gray-500">{PRINTING_KIND_LABEL[printing.kind ?? 'normal']}</div>
-              <div className="font-mono text-[10px] text-gray-400">{printing.printingId}</div>
-            </div>
-          ))}
+          {imageUploadError && <div className="rounded bg-red-50 p-2 text-xs text-red-700">{imageUploadError}</div>}
+          {card.printings.map((printing) => {
+            const version = imageVersions[printing.printingId]
+            const imageUrl = version
+              ? `${rawImageUrl(code, printing.printingId)}?v=${version}`
+              : rawImageUrl(code, printing.printingId)
+            const uploading = uploadingPrintingId === printing.printingId
+            return (
+              <div key={printing.printingId} className="text-center">
+                <img src={imageUrl} alt={printing.printingId} className="w-full rounded border border-gray-200" />
+                <div className="mt-1 text-xs text-gray-500">{PRINTING_KIND_LABEL[printing.kind ?? 'normal']}</div>
+                <div className="font-mono text-[10px] text-gray-400">{printing.printingId}</div>
+                <label className="mt-1 inline-block cursor-pointer text-xs text-indigo-600 underline">
+                  {uploading ? '差し替え中…' : '画像を差し替え'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    disabled={uploading}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      e.target.value = ''
+                      if (file) void handleReplaceImage(printing, file)
+                    }}
+                  />
+                </label>
+              </div>
+            )
+          })}
         </div>
 
         <div className="min-w-0 flex-1">
