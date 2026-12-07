@@ -1,6 +1,6 @@
 // CONTENTS.md 5-03 ダイアログ：カード詳細
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { getAdjacentCard } from '../lib/cardNavigation'
 import { cardAspectRatio, printingDisplayLabel, TYPE_LABEL } from '../lib/cardLabels'
@@ -41,6 +41,9 @@ interface CardDetailDialogProps {
   onTagClick: (tag: string) => void
   /** 効果テキスト中の「#タグ名」をボタンにするための、実在するタグ名の一覧。省略時はボタン化しない */
   knownTags?: Set<string>
+  /** 効果テキスト中のライバー名をボタンにするための、実在するライバー名の一覧。省略時はボタン化しない */
+  knownLiverNames?: Set<string>
+  onLiverNameClick?: (name: string) => void
   onClose: () => void
   deckContext?: DeckContext
   /** 誤りメモを保存したときに呼ぶ（トースト表示用）。省略可 */
@@ -59,6 +62,8 @@ export function CardDetailDialog({
   onSelectCard,
   onTagClick,
   knownTags,
+  knownLiverNames,
+  onLiverNameClick,
   onClose,
   deckContext,
   onMistakeNoteSaved,
@@ -128,7 +133,27 @@ export function CardDetailDialog({
   }
 
   const totalOwned = sumOwned(card)
-  const relatedCards = card.relatedLivers.map((id) => cardsById.get(id)).filter((c): c is Card => c !== undefined)
+  // relatedLivers はカード番号ではなくライバーの「名前」を持つため（docs/仕様_カードデータ.md）、
+  // カード番号で引く cardsById ではなく、ライバー名で引けるこちらのMapを使う。
+  // 同じ名前のライバーカードは複数枚（パラレル等）あり得るため、名前ごとに配列で持つ
+  const cardsByLiverName = useMemo(() => {
+    const map = new Map<string, Card[]>()
+    for (const candidate of cardsById.values()) {
+      if (candidate.type !== 'liver') continue
+      const list = map.get(candidate.name)
+      if (list) list.push(candidate)
+      else map.set(candidate.name, [candidate])
+    }
+    return map
+  }, [cardsById])
+  const relatedCardIds = new Set<string>()
+  const relatedCards = card.relatedLivers
+    .flatMap((name) => cardsByLiverName.get(name) ?? [])
+    .filter((c) => {
+      if (c.id === card.id || relatedCardIds.has(c.id)) return false
+      relatedCardIds.add(c.id)
+      return true
+    })
   const productNames = card.products.map((id) => productNameById.get(id)?.name ?? id).join('、')
 
   return (
@@ -242,7 +267,13 @@ export function CardDetailDialog({
           </dl>
 
           <div className="mt-4">
-            <EffectText text={card.text} knownTags={knownTags} onTagClick={onTagClick} />
+            <EffectText
+              text={card.text}
+              knownTags={knownTags}
+              onTagClick={onTagClick}
+              knownLiverNames={knownLiverNames}
+              onLiverNameClick={onLiverNameClick}
+            />
           </div>
 
           <dl className="mt-4 flex flex-col gap-3 text-sm">

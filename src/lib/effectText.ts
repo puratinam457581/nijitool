@@ -81,3 +81,37 @@ export function splitHashtags(text: string, knownTags: Set<string>): HashtagSegm
   if (buffer) segments.push({ kind: 'text', value: buffer })
   return segments
 }
+
+export type LiverNameSegment = { kind: 'text'; value: string } | { kind: 'liverName'; name: string }
+
+/**
+ * 本文中に実在するライバー名（knownLiverNames）がそのまま出てきたら切り出す（#タグと違い目印の文字が無いため、
+ * 文章の先頭から1文字ずつ、その位置から始まる一番長いライバー名を探す）。
+ */
+export function splitLiverNames(text: string, knownLiverNames: Set<string>): LiverNameSegment[] {
+  if (knownLiverNames.size === 0) return [{ kind: 'text', value: text }]
+
+  const sortedNames = [...knownLiverNames].sort((a, b) => b.length - a.length)
+  const segments: LiverNameSegment[] = []
+  let buffer = ''
+  let i = 0
+
+  while (i < text.length) {
+    const rest = text.slice(i)
+    const matchedName = sortedNames.find((name) => rest.startsWith(name))
+    if (matchedName) {
+      if (buffer) {
+        segments.push({ kind: 'text', value: buffer })
+        buffer = ''
+      }
+      segments.push({ kind: 'liverName', name: matchedName })
+      i += matchedName.length
+      continue
+    }
+    buffer += text[i]
+    i += 1
+  }
+
+  if (buffer) segments.push({ kind: 'text', value: buffer })
+  return segments
+}

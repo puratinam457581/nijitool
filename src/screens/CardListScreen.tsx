@@ -169,6 +169,10 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
 
   const channels = useMemo(() => (cards ?? []).filter((card) => card.type === 'channel'), [cards])
   const knownTags = useMemo(() => new Set((cards ?? []).flatMap((card) => card.tags)), [cards])
+  const knownLiverNames = useMemo(
+    () => new Set((cards ?? []).filter((card) => card.type === 'liver').map((card) => card.name)),
+    [cards],
+  )
   const selectedChannel = selectedChannelId ? (cardsById.get(selectedChannelId) ?? null) : null
 
   const searchedCards = useMemo(() => (cards ? searchCards(cards, keyword) : []), [cards, keyword])
@@ -478,6 +482,11 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
             setSelectedCardId(null)
           }}
           knownTags={knownTags}
+          onLiverNameClick={(name) => {
+            setKeyword(name)
+            setSelectedCardId(null)
+          }}
+          knownLiverNames={knownLiverNames}
           onClose={() => setSelectedCardId(null)}
           onMistakeNoteSaved={onShowToast}
           onChangeNoteSaved={onShowToast}

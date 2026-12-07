@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseEffectText, splitHashtags } from '../../src/lib/effectText'
+import { parseEffectText, splitHashtags, splitLiverNames } from '../../src/lib/effectText'
 
 describe('parseEffectText', () => {
   it('タイミングの【】を分解する', () => {
@@ -81,6 +81,37 @@ describe('splitHashtags', () => {
     expect(splitHashtags('#お嬢様育ちの子', tags)).toEqual([
       { kind: 'hashtag', tag: 'お嬢様育ち' },
       { kind: 'text', value: 'の子' },
+    ])
+  })
+})
+
+describe('splitLiverNames', () => {
+  const knownLiverNames = new Set(['でびでび・でびる', '剣持刀也'])
+
+  it('ライバー名を見つけて分解する（#のような目印が無くても良い）', () => {
+    const segments = splitLiverNames('自分のヨコの「でびでび・でびる」のライバー1枚をログに置いてもよい。', knownLiverNames)
+    expect(segments).toEqual([
+      { kind: 'text', value: '自分のヨコの「' },
+      { kind: 'liverName', name: 'でびでび・でびる' },
+      { kind: 'text', value: '」のライバー1枚をログに置いてもよい。' },
+    ])
+  })
+
+  it('一致するライバー名が無ければそのまま文章として扱う', () => {
+    expect(splitLiverNames('山札の上から1枚を見る。', knownLiverNames)).toEqual([
+      { kind: 'text', value: '山札の上から1枚を見る。' },
+    ])
+  })
+
+  it('ライバー名の一覧が空なら分解しない', () => {
+    expect(splitLiverNames('剣持刀也', new Set())).toEqual([{ kind: 'text', value: '剣持刀也' }])
+  })
+
+  it('より長く一致するライバー名を優先する', () => {
+    const names = new Set(['社築', '社築くん'])
+    expect(splitLiverNames('社築くんのファン', names)).toEqual([
+      { kind: 'liverName', name: '社築くん' },
+      { kind: 'text', value: 'のファン' },
     ])
   })
 })
