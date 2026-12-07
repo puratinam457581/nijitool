@@ -1,6 +1,6 @@
 // CONTENTS.md 5-02 カード一覧（一覧画面本体・カード詳細・絞り込み・並べ替え・チャンネル選択）
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, Search, X } from 'lucide-react'
+import { ChevronDown, ChevronLeft, Search, X } from 'lucide-react'
 import { CLASS_LABEL } from '../lib/cardLabels'
 import { db, type OwnedCountRow, type ProductMetaRow } from '../lib/db'
 import { searchCards } from '../lib/search'
@@ -105,6 +105,8 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
   const [isSortDialogOpen, setIsSortDialogOpen] = useState(false)
   const [selectedChannelId, setSelectedChannelId] = useState<string | null>(null)
   const [isChannelDialogOpen, setIsChannelDialogOpen] = useState(false)
+  // [スマホ用] 絞り込み・並べ替え等の項目は、画面上部を占領しないよう既定で折りたたむ（「詳細検索」をタップで開閉）。PCでは常に表示するため使わない
+  const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false)
   const hasLoadedPersistedFilterRef = useRef(false)
 
   useEffect(() => {
@@ -297,47 +299,61 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
 
         <button
           type="button"
-          onClick={() => setIsFilterDialogOpen(true)}
-          className="shrink-0 whitespace-nowrap rounded-full border border-border px-4 py-2 text-sm font-bold text-text-main hover:border-secondary"
+          onClick={() => setIsMobileFiltersOpen((open) => !open)}
+          aria-expanded={isMobileFiltersOpen}
+          className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-border px-4 py-2 text-sm font-bold text-text-main hover:border-secondary sm:hidden"
         >
-          絞り込み{activeConditionCount > 0 ? `（${activeConditionCount}）` : ''}
+          詳細検索{activeConditionCount > 0 ? `（${activeConditionCount}）` : ''}
+          <ChevronDown className={`size-4 transition-transform ${isMobileFiltersOpen ? 'rotate-180' : ''}`} />
         </button>
 
-        <button
-          type="button"
-          onClick={() => setIsSortDialogOpen(true)}
-          className="shrink-0 whitespace-nowrap rounded-full border border-border px-4 py-2 text-sm font-bold text-text-main hover:border-secondary"
+        <div
+          className={`${isMobileFiltersOpen ? 'flex' : 'hidden'} w-full flex-wrap items-center gap-1.5 sm:flex sm:w-auto sm:gap-2`}
         >
-          並べ替え：{sortOptionLabel(sortOption)}
-        </button>
+          <button
+            type="button"
+            onClick={() => setIsFilterDialogOpen(true)}
+            className="shrink-0 whitespace-nowrap rounded-full border border-border px-4 py-2 text-sm font-bold text-text-main hover:border-secondary"
+          >
+            絞り込み{activeConditionCount > 0 ? `（${activeConditionCount}）` : ''}
+          </button>
 
-        <Segmented
-          value={displayMode}
-          options={(['grid', 'table'] satisfies DisplayMode[]).map((mode) => ({
-            value: mode,
-            label: DISPLAY_MODE_LABEL[mode],
-          }))}
-          onChange={setDisplayMode}
-        />
+          <button
+            type="button"
+            onClick={() => setIsSortDialogOpen(true)}
+            className="shrink-0 whitespace-nowrap rounded-full border border-border px-4 py-2 text-sm font-bold text-text-main hover:border-secondary"
+          >
+            並べ替え：{sortOptionLabel(sortOption)}
+          </button>
 
-        {displayMode === 'grid' && (
           <Segmented
-            value={imageSize}
-            options={(['small', 'medium', 'large'] satisfies ImageSize[]).map((size) => ({
-              value: size,
-              label: IMAGE_SIZE_LABEL[size],
+            value={displayMode}
+            options={(['grid', 'table'] satisfies DisplayMode[]).map((mode) => ({
+              value: mode,
+              label: DISPLAY_MODE_LABEL[mode],
             }))}
-            onChange={setImageSize}
+            onChange={setDisplayMode}
           />
-        )}
 
-        <button
-          type="button"
-          onClick={() => setIsChannelDialogOpen(true)}
-          className="shrink-0 whitespace-nowrap rounded-full border border-border px-4 py-2 text-sm font-bold text-text-main hover:border-secondary"
-        >
-          チャンネル：{selectedChannel ? selectedChannel.name : '指定なし'}
-        </button>
+          {displayMode === 'grid' && (
+            <Segmented
+              value={imageSize}
+              options={(['small', 'medium', 'large'] satisfies ImageSize[]).map((size) => ({
+                value: size,
+                label: IMAGE_SIZE_LABEL[size],
+              }))}
+              onChange={setImageSize}
+            />
+          )}
+
+          <button
+            type="button"
+            onClick={() => setIsChannelDialogOpen(true)}
+            className="shrink-0 whitespace-nowrap rounded-full border border-border px-4 py-2 text-sm font-bold text-text-main hover:border-secondary"
+          >
+            チャンネル：{selectedChannel ? selectedChannel.name : '指定なし'}
+          </button>
+        </div>
       </div>
 
       <div className="border-b border-border bg-surface px-3 py-2 sm:px-4">
@@ -352,7 +368,9 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
       </div>
 
       {filterChips.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-border bg-surface px-3 py-2 sm:px-4">
+        <div
+          className={`${isMobileFiltersOpen ? 'flex' : 'hidden'} flex-wrap items-center gap-2 border-b border-border bg-surface px-3 py-2 sm:flex sm:px-4`}
+        >
           {filterChips.map((chip) => (
             <span
               key={chip.text}

@@ -44,7 +44,11 @@ export function GlobalNavHeader({ active, onNavigate }: GlobalNavProps) {
 /** [スマホ] 画面下部のタブ。アイコン＋短いラベル */
 export function GlobalNavTabBar({ active, onNavigate }: GlobalNavProps) {
   return (
-    <nav className="flex shrink-0 border-t border-border bg-surface sm:hidden">
+    // ホーム画面に追加して開いたとき（Safariの帯が無く、画面の物理的な下端まで使われる）でも
+    // タブが端末の下端（ホームインジケーターのジェスチャー領域）に詰まって見えないよう、下に少し余白を足す。
+    // env(safe-area-inset-bottom)は対応端末では実際の安全領域ぶんに、無い場合は0になるので、
+    // max()でその場合も最低限の余白（0.5rem）を確保する
+    <nav className="flex shrink-0 border-t border-border bg-surface pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:hidden">
       {NAV_ITEMS.map(({ value, label, icon: Icon }) => (
         <button
           key={value}
