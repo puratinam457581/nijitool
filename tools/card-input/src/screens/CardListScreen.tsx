@@ -17,11 +17,15 @@ export function CardListScreen({
   products,
   onOpenCard,
   onNewCard,
+  onNewProduct,
+  onEditProduct,
   onDeploy,
 }: {
   products: ProductDetail[]
   onOpenCard: (code: string, cardId: string) => void
   onNewCard: () => void
+  onNewProduct: () => void
+  onEditProduct: (code: string) => void
   onDeploy: () => void
 }) {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
@@ -59,6 +63,9 @@ export function CardListScreen({
           <button type="button" onClick={onNewCard} className="rounded bg-indigo-600 px-3 py-1.5 text-sm text-white">
             ＋ 新規カード追加
           </button>
+          <button type="button" onClick={onNewProduct} className="rounded bg-indigo-600 px-3 py-1.5 text-sm text-white">
+            ＋ 新しい商品を追加
+          </button>
         </div>
       </div>
 
@@ -90,6 +97,13 @@ export function CardListScreen({
           <div className="mb-2 flex items-baseline justify-between border-b border-gray-200 pb-1">
             <h2 className="font-bold">
               {product.name}（{product.code}）
+              <button
+                type="button"
+                onClick={() => onEditProduct(product.code)}
+                className="ml-2 text-xs font-normal text-indigo-600"
+              >
+                編集
+              </button>
             </h2>
             <span className="text-sm text-gray-600">
               入力済み {enteredCount}/{total}枚{needsReviewCount > 0 && `・要確認 ${needsReviewCount}件`}

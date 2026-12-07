@@ -104,3 +104,32 @@ export function deploy(password: string): Promise<DeployResult> {
 export function rawImageUrl(code: string, printingId: string): string {
   return `/raw-image/${encodeURIComponent(code)}/${encodeURIComponent(printingId)}`
 }
+
+export function createProduct(payload: { code: string; name: string; releaseDate: string }): Promise<ProductSummary> {
+  return request('/api/products', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function updateProductMeta(code: string, payload: { name: string; releaseDate: string }): Promise<ProductSummary> {
+  return request(`/api/products/${encodeURIComponent(code)}/meta`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function uploadCoverImage(code: string, imageBase64: string): Promise<{ ok: true }> {
+  return request(`/api/products/${encodeURIComponent(code)}/cover`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ imageBase64 }),
+  })
+}
+
+/** 画像を差し替えても同じURLになるため、キャッシュを避ける印としてversionを付ける */
+export function coverImageUrl(code: string, version: number): string {
+  return `/raw-cover/${encodeURIComponent(code)}?v=${version}`
+}

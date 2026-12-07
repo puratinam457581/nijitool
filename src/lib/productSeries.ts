@@ -4,7 +4,8 @@
 // （知らないシリーズはアルファベットの符号そのままを見出しにする）
 import type { ProductMetaRow } from './db'
 
-const SERIES_LABEL: Record<string, string> = {
+/** 知っているシリーズの符号→日本語の見出し。カード入力ツールの「分類」選択でも使う */
+export const SERIES_LABEL: Record<string, string> = {
   BP: 'ブースターパック',
   SD: 'スターターデッキ',
 }
@@ -15,7 +16,8 @@ export interface ProductSeriesGroup {
   products: ProductMetaRow[]
 }
 
-function seriesKeyOf(productId: string): string {
+/** 商品番号の先頭のアルファベット部分（シリーズの符号）を取り出す */
+export function seriesKeyOf(productId: string): string {
   return productId.match(/^[A-Za-z]+/)?.[0] ?? productId
 }
 

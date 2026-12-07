@@ -8,6 +8,8 @@ import {
   addCardImage,
   addLiverCandidate,
   addTagCandidate,
+  coverImageFile,
+  createProduct,
   findTagsForName,
   listProductCodes,
   rawImageFile,
@@ -15,7 +17,9 @@ import {
   readProductDetail,
   readProductSummary,
   removeBracketTemplate,
+  updateProductMeta,
   writeCard,
+  writeCoverImage,
   writeStatus,
 } from './store.ts'
 import type { Card, CardClass, CardType, PrintingKind } from '../src/types'
@@ -63,6 +67,50 @@ const routes: Route[] = [
     pattern: /^\/api\/products\/([^/]+)$/,
     handler: async (_req, res, [code]) => {
       sendJson(res, 200, await readProductDetail(code))
+    },
+  },
+  {
+    method: 'POST',
+    pattern: /^\/api\/products$/,
+    handler: async (req, res) => {
+      const body = (await readJsonBody(req)) as { code?: string; name?: string; releaseDate?: string }
+      if (!body.code?.trim() || !body.name?.trim() || !body.releaseDate?.trim()) {
+        sendError(res, 400, '商品コード・商品名・発売日を入力してください')
+        return
+      }
+      await createProduct(body.code.trim(), body.name.trim(), body.releaseDate.trim())
+      sendJson(res, 200, await readProductSummary(body.code.trim()))
+    },
+  },
+  {
+    method: 'PUT',
+    pattern: /^\/api\/products\/([^/]+)\/meta$/,
+    handler: async (req, res, [code]) => {
+      const body = (await readJsonBody(req)) as { name?: string; releaseDate?: string }
+      if (!body.name?.trim() || !body.releaseDate?.trim()) {
+        sendError(res, 400, '商品名・発売日を入力してください')
+        return
+      }
+      await updateProductMeta(code, body.name.trim(), body.releaseDate.trim())
+      sendJson(res, 200, await readProductSummary(code))
+    },
+  },
+  {
+    method: 'POST',
+    pattern: /^\/api\/products\/([^/]+)\/cover$/,
+    handler: async (req, res, [code]) => {
+      const body = (await readJsonBody(req)) as { imageBase64?: string }
+      if (!body.imageBase64) {
+        sendError(res, 400, '画像データがありません')
+        return
+      }
+      const imageBuffer = Buffer.from(body.imageBase64, 'base64')
+      if (imageBuffer.length === 0) {
+        sendError(res, 400, '画像データが空です')
+        return
+      }
+      await writeCoverImage(code, imageBuffer)
+      sendJson(res, 200, { ok: true })
     },
   },
   {
@@ -180,6 +228,21 @@ const routes: Route[] = [
     pattern: /^\/raw-image\/([^/]+)\/([^/]+)$/,
     handler: async (_req, res, [code, printingId]) => {
       const file = await rawImageFile(code, printingId)
+      if (!file) {
+        sendError(res, 404, '画像が見つかりません')
+        return
+      }
+      const { createReadStream } = await import('node:fs')
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'image/webp')
+      createReadStream(file).pipe(res)
+    },
+  },
+  {
+    method: 'GET',
+    pattern: /^\/raw-cover\/([^/]+)$/,
+    handler: async (_req, res, [code]) => {
+      const file = await coverImageFile(code)
       if (!file) {
         sendError(res, 404, '画像が見つかりません')
         return

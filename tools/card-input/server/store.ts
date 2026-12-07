@@ -135,6 +135,56 @@ export async function readProductDetail(code: string): Promise<ProductDetail> {
   return { code, name: productJson.name, releaseDate: productJson.releaseDate, cards, status }
 }
 
+/** 新しい商品（弾）をprivate-data/products/配下に作る（カード0枚の状態）。既にあるコードなら拒否する */
+export async function createProduct(code: string, name: string, releaseDate: string): Promise<void> {
+  assertSafeSegment(code)
+  if (existsSync(productJsonFile(code))) {
+    throw new Error(`既にある商品コードです: ${code}`)
+  }
+  await writeJson(productJsonFile(code), { name, releaseDate })
+  await writeJson(cardsFile(code), [])
+}
+
+/** 既にある商品の名前・発売日を書き換える */
+export async function updateProductMeta(code: string, name: string, releaseDate: string): Promise<void> {
+  assertSafeSegment(code)
+  if (!existsSync(productJsonFile(code))) {
+    throw new Error(`商品が見つかりません: ${code}`)
+  }
+  await writeJson(productJsonFile(code), { name, releaseDate })
+}
+
+/**
+ * 商品のパッケージ画像（商品選択タイルのカバー画像）を、小・大のWebPに変換して保存する。
+ * 本番反映時はscripts/lib/encrypt-all.tsの`loadCover`がこの2ファイルをそのまま読む
+ */
+export async function writeCoverImage(code: string, imageBuffer: Buffer): Promise<void> {
+  assertSafeSegment(code)
+  if (!existsSync(productJsonFile(code))) {
+    throw new Error(`商品が見つかりません: ${code}`)
+  }
+  const dir = path.join(PRODUCTS_ROOT, code)
+  await mkdir(dir, { recursive: true })
+  const [small, large] = await Promise.all([
+    sharp(imageBuffer).resize({ width: IMAGE_SMALL_WIDTH }).webp({ quality: 85 }).toBuffer(),
+    sharp(imageBuffer).resize({ width: IMAGE_LARGE_WIDTH }).webp({ quality: 85 }).toBuffer(),
+  ])
+  await writeFile(path.join(dir, 'cover-small.webp'), small)
+  await writeFile(path.join(dir, 'cover-large.webp'), large)
+}
+
+/** 画面のプレビュー用に、今設定されているパッケージ画像（大）のファイルパスを返す。無ければnull */
+export async function coverImageFile(code: string): Promise<string | null> {
+  assertSafeSegment(code)
+  const file = path.join(PRODUCTS_ROOT, code, 'cover-large.webp')
+  try {
+    await stat(file)
+    return file
+  } catch {
+    return null
+  }
+}
+
 export async function writeCard(code: string, card: Card): Promise<void> {
   assertSafeSegment(code)
   const file = cardsFile(code)

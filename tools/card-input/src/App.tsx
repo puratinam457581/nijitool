@@ -4,10 +4,18 @@ import { CardListScreen } from './screens/CardListScreen.tsx'
 import { CardEditScreen } from './screens/CardEditScreen.tsx'
 import { DeployScreen } from './screens/DeployScreen.tsx'
 import { NewCardScreen } from './screens/NewCardScreen.tsx'
+import { NewProductScreen } from './screens/NewProductScreen.tsx'
+import { ProductEditScreen } from './screens/ProductEditScreen.tsx'
 import { cardStatus } from './lib/cardStatus.ts'
 import type { Candidates, Card, InputStatus, ProductDetail } from './types'
 
-type Screen = { view: 'list' } | { view: 'edit'; code: string; cardId: string } | { view: 'new' } | { view: 'deploy' }
+type Screen =
+  | { view: 'list' }
+  | { view: 'edit'; code: string; cardId: string }
+  | { view: 'new' }
+  | { view: 'newProduct' }
+  | { view: 'editProduct'; code: string }
+  | { view: 'deploy' }
 
 export default function App() {
   const [products, setProducts] = useState<ProductDetail[] | null>(null)
@@ -39,6 +47,11 @@ export default function App() {
     if (!activeProduct || screen.view !== 'edit') return null
     return activeProduct.cards.find((c) => c.id === screen.cardId) ?? null
   }, [activeProduct, screen])
+
+  const activeEditProduct = useMemo(() => {
+    if (screen.view !== 'editProduct' || !products) return null
+    return products.find((p) => p.code === screen.code) ?? null
+  }, [screen, products])
 
   const nextUnenteredCardId = useMemo(() => {
     if (!activeProduct || screen.view !== 'edit') return null
@@ -94,6 +107,32 @@ export default function App() {
     )
   }
 
+  if (screen.view === 'newProduct') {
+    return (
+      <NewProductScreen
+        productCodes={products.map((p) => p.code)}
+        onBack={() => setScreen({ view: 'list' })}
+        onCreated={() => {
+          void loadAll().then(() => setScreen({ view: 'list' }))
+        }}
+      />
+    )
+  }
+
+  if (screen.view === 'editProduct' && activeEditProduct) {
+    return (
+      <ProductEditScreen
+        code={activeEditProduct.code}
+        initialName={activeEditProduct.name}
+        initialReleaseDate={activeEditProduct.releaseDate}
+        onBack={() => setScreen({ view: 'list' })}
+        onSaved={() => {
+          void loadAll().then(() => setScreen({ view: 'list' }))
+        }}
+      />
+    )
+  }
+
   if (screen.view === 'deploy') {
     return <DeployScreen onBack={() => setScreen({ view: 'list' })} />
   }
@@ -121,6 +160,8 @@ export default function App() {
       products={products}
       onOpenCard={(code, cardId) => setScreen({ view: 'edit', code, cardId })}
       onNewCard={() => setScreen({ view: 'new' })}
+      onNewProduct={() => setScreen({ view: 'newProduct' })}
+      onEditProduct={(code) => setScreen({ view: 'editProduct', code })}
       onDeploy={() => setScreen({ view: 'deploy' })}
     />
   )
