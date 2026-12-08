@@ -1,7 +1,7 @@
 // private-data/ の読み書き（カード入力ページのAPIが使う）。
 // private-data/ 自体は .gitignore で除外されており、公開リポジトリには入らない。
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
@@ -203,6 +203,40 @@ export async function writeStatus(code: string, cardId: string, value: InputStat
   const status = await readJson<Record<string, InputStatus>>(file, {})
   status[cardId] = value
   await writeJson(file, status)
+}
+
+/**
+ * 間違えて登録したカードを取り消す。cards.jsonからカードを消し、入力済みの画像(印刷違いごとの小・大)と
+ * 要確認・メモ(input-status.json)も合わせて消す。カードが見つからなければ何もしない
+ */
+export async function deleteCard(code: string, cardId: string): Promise<void> {
+  assertSafeSegment(code)
+  assertSafeSegment(cardId)
+
+  const file = cardsFile(code)
+  const cards = await readJson<Card[]>(file, [])
+  const card = cards.find((c) => c.id === cardId)
+  if (!card) {
+    throw new Error(`カードが見つかりません: ${cardId}`)
+  }
+  await writeJson(file, cards.filter((c) => c.id !== cardId))
+
+  const statusFileName = statusFile(code)
+  const status = await readJson<Record<string, InputStatus>>(statusFileName, {})
+  if (cardId in status) {
+    delete status[cardId]
+    await writeJson(statusFileName, status)
+  }
+
+  const dir = imagesDir(code)
+  for (const printing of card.printings) {
+    for (const suffix of ['small', 'large']) {
+      const imageFile = path.join(dir, `${printing.printingId}-${suffix}.webp`)
+      if (existsSync(imageFile)) {
+        await rm(imageFile)
+      }
+    }
+  }
 }
 
 /**

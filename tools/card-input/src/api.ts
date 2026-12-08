@@ -37,6 +37,12 @@ export function saveCard(code: string, card: Card): Promise<void> {
   })
 }
 
+export function deleteCard(code: string, cardId: string): Promise<void> {
+  return request(`/api/products/${encodeURIComponent(code)}/cards/${encodeURIComponent(cardId)}`, {
+    method: 'DELETE',
+  })
+}
+
 export function saveStatus(code: string, cardId: string, status: InputStatus): Promise<void> {
   return request(`/api/products/${encodeURIComponent(code)}/status/${encodeURIComponent(cardId)}`, {
     method: 'PUT',

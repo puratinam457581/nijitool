@@ -43,6 +43,7 @@ export function CardEditScreen({
   onRefreshCandidates,
   onSave,
   onSaveStatusOnly,
+  onDelete,
   onBack,
   onNavigate,
 }: {
@@ -54,6 +55,7 @@ export function CardEditScreen({
   onRefreshCandidates: () => Promise<void>
   onSave: (card: Card, status: InputStatus) => Promise<void>
   onSaveStatusOnly: (cardId: string, status: InputStatus) => Promise<void>
+  onDelete: (cardId: string) => Promise<void>
   onBack: () => void
   onNavigate: (cardId: string) => void
 }) {
@@ -62,6 +64,8 @@ export function CardEditScreen({
   const [editingKind, setEditingKind] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const [statusSaving, setStatusSaving] = useState(false)
   const [statusSaved, setStatusSaved] = useState(false)
   /** 画像を差し替えても同じURLになるため、キャッシュを避ける印として印刷違いごとにversionを持つ */
@@ -174,6 +178,21 @@ export function CardEditScreen({
     }
   }
 
+  async function handleDelete() {
+    const sure = window.confirm(
+      `このカード「${card.name || card.id}」(${card.id})を取り消します。入力した内容と画像は消えます。元には戻せません。よろしいですか？`,
+    )
+    if (!sure) return
+    setDeleting(true)
+    setDeleteError(null)
+    try {
+      await onDelete(card.id)
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : String(error))
+      setDeleting(false)
+    }
+  }
+
   const canSave = result.errors.length === 0 && !saving
 
   return (
@@ -185,7 +204,16 @@ export function CardEditScreen({
         <div className="font-mono text-sm text-gray-500">
           {card.id}（{code}）
         </div>
+        <button
+          type="button"
+          onClick={() => void handleDelete()}
+          disabled={deleting}
+          className="text-xs text-red-600 underline disabled:opacity-40"
+        >
+          {deleting ? '取り消し中…' : 'このカードを取り消す（間違えて登録した場合）'}
+        </button>
       </div>
+      {deleteError && <div className="mb-4 text-sm text-red-600">取り消しに失敗しました: {deleteError}</div>}
 
       <div className="flex items-start gap-6">
         <div className="sticky top-4 flex w-80 shrink-0 flex-col gap-3">

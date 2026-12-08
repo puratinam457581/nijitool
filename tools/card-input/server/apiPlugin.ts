@@ -10,6 +10,7 @@ import {
   addTagCandidate,
   coverImageFile,
   createProduct,
+  deleteCard,
   findTagsForName,
   listProductCodes,
   rawImageFile,
@@ -123,6 +124,14 @@ const routes: Route[] = [
         return
       }
       await writeCard(code, body)
+      sendJson(res, 200, { ok: true })
+    },
+  },
+  {
+    method: 'DELETE',
+    pattern: /^\/api\/products\/([^/]+)\/cards\/([^/]+)$/,
+    handler: async (_req, res, [code, cardId]) => {
+      await deleteCard(code, cardId)
       sendJson(res, 200, { ok: true })
     },
   },

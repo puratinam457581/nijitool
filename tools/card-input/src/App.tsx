@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { fetchCandidates, fetchProductDetail, fetchProducts, saveCard, saveStatus as saveStatusApi } from './api.ts'
+import {
+  deleteCard as deleteCardApi,
+  fetchCandidates,
+  fetchProductDetail,
+  fetchProducts,
+  saveCard,
+  saveStatus as saveStatusApi,
+} from './api.ts'
 import { CardListScreen } from './screens/CardListScreen.tsx'
 import { CardEditScreen } from './screens/CardEditScreen.tsx'
 import { DeployScreen } from './screens/DeployScreen.tsx'
@@ -80,6 +87,12 @@ export default function App() {
     )
   }
 
+  async function handleDelete(code: string, cardId: string) {
+    await deleteCardApi(code, cardId)
+    setProducts((prev) => prev?.map((p) => (p.code !== code ? p : { ...p, cards: p.cards.filter((c) => c.id !== cardId) })) ?? null)
+    setScreen({ view: 'list' })
+  }
+
   async function handleSaveStatusOnly(code: string, cardId: string, status: InputStatus) {
     await saveStatusApi(code, cardId, status)
     setProducts((prev) =>
@@ -149,6 +162,7 @@ export default function App() {
         onRefreshCandidates={refreshCandidates}
         onSave={(card, status) => handleSave(activeProduct.code, card, status)}
         onSaveStatusOnly={(cardId, status) => handleSaveStatusOnly(activeProduct.code, cardId, status)}
+        onDelete={(cardId) => handleDelete(activeProduct.code, cardId)}
         onBack={() => setScreen({ view: 'list' })}
         onNavigate={(cardId) => setScreen({ view: 'edit', code: activeProduct.code, cardId })}
       />
