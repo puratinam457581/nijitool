@@ -56,15 +56,16 @@ export function DeckCard({
       setImageUrl(null)
       return
     }
+    const printing = channel.printings.find((p) => p.printingId === deck.channelPrintingId) ?? channel.printings[0]
     let cancelled = false
     // 画像を大きく表示するため「大」を使う（小だとぼやける。2026-12-07）
-    void getImageUrl(channel.printings[0].image, 'large').then((url) => {
+    void getImageUrl(printing.image, 'large').then((url) => {
       if (!cancelled) setImageUrl(url)
     })
     return () => {
       cancelled = true
     }
-  }, [channel])
+  }, [channel, deck.channelPrintingId])
 
   const count = deckCardCount(deck)
   const countClass = count === 50 ? 'text-success' : count > 50 ? 'text-warning' : 'text-primary'

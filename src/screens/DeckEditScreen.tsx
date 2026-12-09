@@ -151,20 +151,23 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
 
   const channels = useMemo(() => cards.filter((card) => card.type === 'channel'), [cards])
   const channel = deck?.channelId ? (cardsById.get(deck.channelId) ?? null) : null
+  const channelPrinting = channel
+    ? channel.printings.find((p) => p.printingId === deck?.channelPrintingId) ?? channel.printings[0]
+    : null
 
   useEffect(() => {
-    if (!channel) {
+    if (!channelPrinting) {
       setChannelImageUrl(null)
       return
     }
     let cancelled = false
-    void getImageUrl(channel.printings[0].image, 'small').then((url) => {
+    void getImageUrl(channelPrinting.image, 'small').then((url) => {
       if (!cancelled) setChannelImageUrl(url)
     })
     return () => {
       cancelled = true
     }
-  }, [channel])
+  }, [channelPrinting])
 
   // チャンネルが決まったら、絞り込みのクラスをそのクラスだけ選択した見た目にする（候補の絞り込みはisCandidateで既に同じクラスに限られているため、実際の表示内容は変わらない）
   useEffect(() => {
@@ -281,6 +284,11 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
     await applyDeckChange({ ...deck, cards: nextCards })
   }
 
+  async function updateChannelPrinting(printingId: string) {
+    if (!deck) return
+    await applyDeckChange({ ...deck, channelPrintingId: printingId })
+  }
+
   function handleOwnedCountChange(printingId: string, count: number) {
     setOwnedCounts((previous) => {
       const next = previous.filter((row) => row.printingId !== printingId)
@@ -320,7 +328,8 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
   async function handleChannelSelect(channelId: string | null) {
     if (!deck) return
     setIsChannelDialogOpen(false)
-    await applyDeckChange({ ...deck, channelId })
+    const newChannel = channelId ? cardsById.get(channelId) : null
+    await applyDeckChange({ ...deck, channelId, channelPrintingId: newChannel?.printings[0]?.printingId ?? null })
   }
 
   async function commitName(name: string) {
@@ -337,16 +346,26 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
   }
 
   function deckContextFor(card: Card): DeckContext | undefined {
-    if (!deck || card.type === 'channel') return undefined
+    if (!deck) return undefined
+    // チャンネルカードは「デッキに入れる枚数」の概念が無く、選んだチャンネルそのものなので、
+    // 枚数欄（countControl）は無しで、印刷違い（イラスト）の選択だけ持たせる
+    if (card.type === 'channel') {
+      return {
+        printingId: deck.channelPrintingId ?? card.printings[0].printingId,
+        onPrintingChange: (printingId) => void updateChannelPrinting(printingId),
+      }
+    }
     const currentEntry = deck.cards.find((entry) => entry.cardId === card.id)
     const currentCount = currentEntry?.count ?? 0
     const otherTotal = totalCount - currentCount
     const remainingCapacity = Math.max(0, MAIN_DECK_SIZE - otherTotal)
     const maxCount = isCandidate(channel, card) ? Math.min(copyLimitFor(card), remainingCapacity) : currentCount
     return {
-      count: currentCount,
-      limit: Math.max(maxCount, currentCount),
-      onChange: (value, printingId) => void setCardCount(card, value, printingId),
+      countControl: {
+        count: currentCount,
+        limit: Math.max(maxCount, currentCount),
+        onChange: (value, printingId) => void setCardCount(card, value, printingId),
+      },
       printingId: currentEntry?.printingId ?? null,
       onPrintingChange: (printingId) => void updateEntryPrinting(card.id, printingId),
     }
@@ -532,6 +551,7 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
             cards={deck.cards}
             cardsById={cardsById}
             channel={channel}
+            channelPrintingId={deck.channelPrintingId ?? null}
             onViewChannel={() => channel && setQuickAddCardId(channel.id)}
             onChangeChannel={() => setIsChannelDialogOpen(true)}
             sortOrder={deckSortOrder}

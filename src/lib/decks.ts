@@ -60,6 +60,8 @@ export async function importDeck(decoded: Pick<Deck, 'channelId' | 'cards'> & { 
     name: uniqueDeckName(decoded.name || DEFAULT_DECK_NAME, existingNames),
     memo: '',
     channelId: decoded.channelId,
+    // デッキコードにはチャンネルの印刷違いを含めない（docs/仕様_デッキコード.md）ため、読み込み後は通常版扱いにする
+    channelPrintingId: null,
     cards: decoded.cards,
     createdAt: now,
     updatedAt: now,
@@ -69,7 +71,11 @@ export async function importDeck(decoded: Pick<Deck, 'channelId' | 'cards'> & { 
   return deck
 }
 
-export async function createDeck(channelId: string | null, name?: string): Promise<Deck> {
+export async function createDeck(
+  channelId: string | null,
+  name?: string,
+  channelPrintingId?: string | null,
+): Promise<Deck> {
   const existingNames = (await listDecks()).map((deck) => deck.name)
   const now = new Date().toISOString()
   const deck: Deck = {
@@ -77,6 +83,7 @@ export async function createDeck(channelId: string | null, name?: string): Promi
     name: uniqueDeckName(name?.trim() || DEFAULT_DECK_NAME, existingNames),
     memo: '',
     channelId,
+    channelPrintingId: channelPrintingId ?? null,
     cards: [],
     createdAt: now,
     updatedAt: now,

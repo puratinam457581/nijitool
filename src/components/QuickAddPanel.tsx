@@ -49,8 +49,9 @@ export function QuickAddPanel({ card, deckContext, onMoreDetail, onClose }: Quic
     }
   }, [selectedPrinting.image])
 
-  const canRemove = (deckContext?.count ?? 0) > 0
-  const canAdd = deckContext !== undefined && deckContext.count < deckContext.limit
+  const countControl = deckContext?.countControl
+  const canRemove = (countControl?.count ?? 0) > 0
+  const canAdd = countControl !== undefined && countControl.count < countControl.limit
 
   return (
     <Dialog ariaLabel={`${card.name}をかんたん追加`} onClose={onClose} maxWidthPx={440} mobilePresentation="popup">
@@ -68,12 +69,12 @@ export function QuickAddPanel({ card, deckContext, onMoreDetail, onClose }: Quic
           )}
         </div>
 
-        {deckContext && (
+        {countControl && (
           <div className="flex items-center gap-4">
             <button
               type="button"
               disabled={!canRemove}
-              onClick={() => deckContext.onChange(deckContext.count - 1, selectedPrintingId)}
+              onClick={() => countControl.onChange(countControl.count - 1, selectedPrintingId)}
               aria-label="1枚減らす"
               className="flex size-10 items-center justify-center rounded-full border-2 border-primary text-primary disabled:cursor-not-allowed disabled:opacity-40"
             >
@@ -81,13 +82,13 @@ export function QuickAddPanel({ card, deckContext, onMoreDetail, onClose }: Quic
             </button>
 
             <p className="min-w-16 text-center font-display text-lg font-bold text-text-main">
-              {deckContext.count}/{deckContext.limit}枚
+              {countControl.count}/{countControl.limit}枚
             </p>
 
             <button
               type="button"
               disabled={!canAdd}
-              onClick={() => deckContext.onChange(deckContext.count + 1, selectedPrintingId)}
+              onClick={() => countControl.onChange(countControl.count + 1, selectedPrintingId)}
               aria-label="1枚増やす"
               className="flex size-10 items-center justify-center rounded-full bg-primary text-white disabled:cursor-not-allowed disabled:opacity-40"
             >

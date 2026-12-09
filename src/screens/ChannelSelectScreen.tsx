@@ -81,7 +81,8 @@ export function ChannelSelectScreen({ onCreated, onCancel }: ChannelSelectScreen
   async function handleSelect(channelId: string | null) {
     if (isCreating) return
     setIsCreating(true)
-    const deck = await createDeck(channelId, name)
+    const channelPrintingId = channelId ? (cardsById.get(channelId)?.printings[0]?.printingId ?? null) : null
+    const deck = await createDeck(channelId, name, channelPrintingId)
     onCreated(deck.id)
   }
 

@@ -21,10 +21,13 @@ import { Stepper } from './Stepper'
 
 /** デッキ編成から開いたときだけ渡す。デッキ内の枚数の増減・印刷違いの反映用 */
 export interface DeckContext {
-  count: number
-  limit: number
-  /** printingIdを渡すと、0枚→1枚以上にする新規追加時にその印刷違いで登録する */
-  onChange: (count: number, printingId?: string) => void
+  /** 省略時は「デッキ内」の枚数欄（＋／－）を表示しない（チャンネルカードなど、枚数の概念が無いカード用） */
+  countControl?: {
+    count: number
+    limit: number
+    /** printingIdを渡すと、0枚→1枚以上にする新規追加時にその印刷違いで登録する */
+    onChange: (count: number, printingId?: string) => void
+  }
   /** このデッキで使っている印刷違い。デッキに入っていなければ null */
   printingId: string | null
   onPrintingChange: (printingId: string) => void
@@ -308,15 +311,20 @@ export function CardDetailDialog({
             </div>
           )}
 
-          {deckContext && (
+          {deckContext?.countControl && (
             <div className="mt-6 border-t border-border pt-4">
               <h3 className="text-sm font-bold text-text-muted">デッキ内</h3>
               <div className="mt-2 flex items-center justify-between">
                 <span className="text-sm text-text-main">このデッキに入れる枚数</span>
-                <Stepper label="デッキ内" value={deckContext.count} max={deckContext.limit} onChange={deckContext.onChange} />
+                <Stepper
+                  label="デッキ内"
+                  value={deckContext.countControl.count}
+                  max={deckContext.countControl.limit}
+                  onChange={deckContext.countControl.onChange}
+                />
               </div>
               <p className="mt-2 text-right font-display font-bold text-primary">
-                {deckContext.count}/{deckContext.limit}
+                {deckContext.countControl.count}/{deckContext.countControl.limit}
               </p>
             </div>
           )}

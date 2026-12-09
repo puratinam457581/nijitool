@@ -32,6 +32,8 @@ interface AnalysisPanelProps {
   cards: DeckCardEntry[]
   cardsById: Map<string, Card>
   channel: Card | null
+  /** デッキで選んでいるチャンネルの印刷違い（イラスト）。未選択なら null（通常版を使う） */
+  channelPrintingId: string | null
   /** チャンネルカードの画像を押したとき。かんたん確認用の軽いポップアップ（QuickAddPanel）を開く（2026-12-07） */
   onViewChannel: () => void
   /** チャンネルカードの名前（画像以外の部分）を押したとき。チャンネル選択を開く */
@@ -44,6 +46,7 @@ export function AnalysisPanel({
   cards,
   cardsById,
   channel,
+  channelPrintingId,
   onViewChannel,
   onChangeChannel,
   sortOrder,
@@ -56,14 +59,15 @@ export function AnalysisPanel({
       setChannelImageUrl(null)
       return
     }
+    const printing = channel.printings.find((p) => p.printingId === channelPrintingId) ?? channel.printings[0]
     let cancelled = false
-    void getImageUrl(channel.printings[0].image, 'small').then((url) => {
+    void getImageUrl(printing.image, 'small').then((url) => {
       if (!cancelled) setChannelImageUrl(url)
     })
     return () => {
       cancelled = true
     }
-  }, [channel])
+  }, [channel, channelPrintingId])
 
   const levels = levelDistribution(cards, cardsById)
   const types = typeDistribution(cards, cardsById)

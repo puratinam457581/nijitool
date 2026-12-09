@@ -17,6 +17,8 @@ export interface Deck {
   memo: string
   /** 選んだチャンネルのカード番号。未選択なら null */
   channelId: string | null
+  /** チャンネルカードで選んでいる印刷違い（イラスト）。未選択・古いデッキ（この項目が無い）なら通常版扱い */
+  channelPrintingId?: string | null
   /** 入れた順（並べ替えボタンを押すまではこの順で表示する） */
   cards: DeckCardEntry[]
   createdAt: string

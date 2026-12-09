@@ -236,7 +236,12 @@ export async function renderDeckImage(
   const [cardImages, channelImage, qrImage] = await Promise.all([
     loadCardImages(slots, cardsById),
     // チャンネルは500px幅と大きく表示するため、グリッド用の「小」ではなく「大（600px前後）」を使う（2026-12-07）
-    channel ? getImageUrl(channel.printings[0].image, 'large').then((url) => (url ? loadImage(url) : null)) : Promise.resolve(null),
+    channel
+      ? getImageUrl(
+          (channel.printings.find((p) => p.printingId === deck.channelPrintingId) ?? channel.printings[0]).image,
+          'large',
+        ).then((url) => (url ? loadImage(url) : null))
+      : Promise.resolve(null),
     qrDataUrl ? loadImage(qrDataUrl) : Promise.resolve(null),
   ])
 

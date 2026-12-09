@@ -454,6 +454,7 @@ function HomeQuickAccess({
                   deckName={deck.name || '名前未設定のデッキ'}
                   count={count}
                   channel={channel ?? null}
+                  channelPrintingId={deck.channelPrintingId ?? null}
                   onOpen={() => onOpenDeck(deck.id)}
                 />
               )
@@ -469,11 +470,13 @@ function RecentDeckTile({
   deckName,
   count,
   channel,
+  channelPrintingId,
   onOpen,
 }: {
   deckName: string
   count: number
   channel: Card | null
+  channelPrintingId: string | null
   onOpen: () => void
 }) {
   const [imageUrl, setImageUrl] = useState<string | null>(null)
@@ -483,14 +486,15 @@ function RecentDeckTile({
       setImageUrl(null)
       return
     }
+    const printing = channel.printings.find((p) => p.printingId === channelPrintingId) ?? channel.printings[0]
     let cancelled = false
-    void getImageUrl(channel.printings[0].image, 'small').then((url) => {
+    void getImageUrl(printing.image, 'small').then((url) => {
       if (!cancelled) setImageUrl(url)
     })
     return () => {
       cancelled = true
     }
-  }, [channel])
+  }, [channel, channelPrintingId])
 
   return (
     <button type="button" onClick={onOpen} className="panel flex items-center gap-3 p-4 text-left hover:brightness-[0.98]">
