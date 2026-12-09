@@ -4,8 +4,8 @@
 import type { Card, CardType } from '../types/card'
 import type { DeckCardEntry } from '../types/deck'
 
-// 種類順（A）の並び。チャンネルはメインデッキに入らないが、念のため末尾に用意しておく
-const TYPE_ORDER: Record<CardType, number> = { liver: 0, event: 1, stage: 2, channel: 3 }
+// 種類順（A）の並び。チャンネル・カラーカードはメインデッキに入らないが、念のため末尾に用意しておく
+const TYPE_ORDER: Record<CardType, number> = { liver: 0, event: 1, stage: 2, channel: 3, color: 4 }
 
 function typeRank(card: Card | undefined): number {
   return card ? TYPE_ORDER[card.type] : Number.MAX_SAFE_INTEGER
