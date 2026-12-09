@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { CLASS_LABEL, PRINTING_KIND_LABEL, TYPE_LABEL } from '../../../../src/lib/cardLabels.ts'
 import {
@@ -16,11 +16,28 @@ import { ColorButtons } from '../components/ColorButtons.tsx'
 import { LimitedEditor } from '../components/LimitedEditor.tsx'
 import { normalizeCard, parseNumberInput } from '../lib/normalizeCard.ts'
 import { validateCard } from '../lib/validateCard.ts'
-import type { Candidates, Card, CardClass, CardType, InputStatus } from '../types'
+import type { Candidates, Card, CardClass, CardType, InputStatus, PrintingKind } from '../types'
 
 const KEYWORD_CANDIDATES = ['ブロッカー']
 const ALL_TYPES: CardType[] = ['liver', 'event', 'stage', 'channel']
 const ALL_CLASSES: CardClass[] = ['sol', 'luna', 'comet', 'stella']
+const ALL_PRINTING_KINDS: PrintingKind[] = ['normal', 'parallel', 'special', 'specialSigned']
+
+/** 印刷違いを追加した直後、サーバーの`server/store.ts`が作るのと同じprintingIdをこちらでも組み立てて
+ * ローカルのcard.printingsへ反映するためのもの。`PRINTING_KIND_SUFFIX`・`PRINTING_KIND_ORDER`は
+ * server/store.tsと同じ規則（変えるときは両方揃えて直すこと） */
+const PRINTING_KIND_SUFFIX: Record<PrintingKind, string | null> = {
+  normal: null,
+  parallel: 'P',
+  special: 'S1',
+  specialSigned: 'S2',
+}
+const PRINTING_KIND_ORDER: Record<PrintingKind, number> = {
+  normal: 0,
+  parallel: 1,
+  special: 2,
+  specialSigned: 3,
+}
 
 function readFileAsBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -72,6 +89,9 @@ export function CardEditScreen({
   const [imageVersions, setImageVersions] = useState<Record<string, number>>({})
   const [uploadingPrintingId, setUploadingPrintingId] = useState<string | null>(null)
   const [imageUploadError, setImageUploadError] = useState<string | null>(null)
+  const [addPrintingKind, setAddPrintingKind] = useState<PrintingKind>('parallel')
+  const [addingPrinting, setAddingPrinting] = useState(false)
+  const [addPrintingError, setAddPrintingError] = useState<string | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const previousName = useRef(initialCard.name)
 
@@ -86,6 +106,18 @@ export function CardEditScreen({
     () => validateCard(card, { knownLiverNames, knownTags, knownBracketLabels }),
     [card, knownLiverNames, knownTags, knownBracketLabels],
   )
+
+  /** まだこのカードに無い印刷違いの種類（＝追加できるもの）。例えば通常版しか無ければパラレル等3つ */
+  const availablePrintingKinds = useMemo(
+    () => ALL_PRINTING_KINDS.filter((k) => !card.printings.some((p) => (p.kind ?? 'normal') === k)),
+    [card.printings],
+  )
+
+  useEffect(() => {
+    if (availablePrintingKinds.length > 0 && !availablePrintingKinds.includes(addPrintingKind)) {
+      setAddPrintingKind(availablePrintingKinds[0])
+    }
+  }, [availablePrintingKinds, addPrintingKind])
 
   function update(patch: Partial<Card>) {
     setCard((prev) => ({ ...prev, ...patch }))
@@ -140,6 +172,41 @@ export function CardEditScreen({
       setImageUploadError(error instanceof Error ? error.message : String(error))
     } finally {
       setUploadingPrintingId(null)
+    }
+  }
+
+  /**
+   * イラスト違い（パラレル等）を新しい印刷違いとしてこのカードに追加する。
+   * カード番号・種類・クラスは今のカードのものをそのまま送るので、入力し直す必要が無い。
+   * `addCardImage`は既にサーバー側のcards.jsonへ追加済みなので、画面側は同じprintingIdを
+   * 組み立ててローカルのcard.printingsにも反映する（反映し忘れると、この後の「保存」で
+   * 古いprintings配列を書き戻して消してしまうため）
+   */
+  async function handleAddPrinting(printingKind: PrintingKind, file: File) {
+    setAddingPrinting(true)
+    setAddPrintingError(null)
+    try {
+      const imageBase64 = await readFileAsBase64(file)
+      await addCardImage(code, {
+        cardId: card.id,
+        type: card.type,
+        class: card.class,
+        printingKind,
+        imageBase64,
+      })
+      const suffix = PRINTING_KIND_SUFFIX[printingKind]
+      const printingId = suffix ? `${card.id}-${suffix}` : card.id
+      setCard((prev) => {
+        if (prev.printings.some((p) => p.printingId === printingId)) return prev
+        const printings = [...prev.printings, { printingId, kind: printingKind, image: printingId }].sort(
+          (a, b) => PRINTING_KIND_ORDER[a.kind ?? 'normal'] - PRINTING_KIND_ORDER[b.kind ?? 'normal'],
+        )
+        return { ...prev, printings }
+      })
+    } catch (error) {
+      setAddPrintingError(error instanceof Error ? error.message : String(error))
+    } finally {
+      setAddingPrinting(false)
     }
   }
 
@@ -246,6 +313,42 @@ export function CardEditScreen({
               </div>
             )
           })}
+
+          <div className="rounded border border-dashed border-gray-300 p-2 text-center">
+            {availablePrintingKinds.length === 0 ? (
+              <p className="text-xs text-gray-400">追加できる印刷違いの種類はもうありません</p>
+            ) : (
+              <>
+                <select
+                  value={addPrintingKind}
+                  onChange={(e) => setAddPrintingKind(e.target.value as PrintingKind)}
+                  disabled={addingPrinting}
+                  className="mb-1 w-full rounded border border-gray-300 px-1 py-0.5 text-xs"
+                >
+                  {availablePrintingKinds.map((k) => (
+                    <option key={k} value={k}>
+                      {PRINTING_KIND_LABEL[k]}
+                    </option>
+                  ))}
+                </select>
+                <label className="block cursor-pointer text-xs text-indigo-600 underline">
+                  {addingPrinting ? '追加中…' : '＋ イラスト違いを登録（画像を選ぶ）'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    disabled={addingPrinting}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      e.target.value = ''
+                      if (file) void handleAddPrinting(addPrintingKind, file)
+                    }}
+                  />
+                </label>
+              </>
+            )}
+            {addPrintingError && <p className="mt-1 text-xs text-red-600">{addPrintingError}</p>}
+          </div>
         </div>
 
         <div className="min-w-0 flex-1">
