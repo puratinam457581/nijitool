@@ -10,7 +10,7 @@ function makeCard(overrides: Partial<Card> & { id: string }): Card {
     name: `カード${id}`,
     nameKana: 'かーど',
     type: 'liver',
-    class: 'sol',
+    classes: ['sol'],
     level: 3,
     power: 5000,
     colors: ['R'],
@@ -44,8 +44,8 @@ function entry(cardId: string, count: number, printingId?: string): DeckCardEntr
   return { cardId, printingId: printingId ?? `${cardId}-C`, count }
 }
 
-const channel = makeCard({ id: 'CH-SOL', type: 'channel', class: 'sol', relatedLivers: ['LIVER-NAME'], tags: ['ゲーマー'] })
-const otherChannel = makeCard({ id: 'CH-LUNA', type: 'channel', class: 'luna' })
+const channel = makeCard({ id: 'CH-SOL', type: 'channel', classes: ['sol'], relatedLivers: ['LIVER-NAME'], tags: ['ゲーマー'] })
+const otherChannel = makeCard({ id: 'CH-LUNA', type: 'channel', classes: ['luna'] })
 
 function fillerEntries(count: number, startAt = 1): DeckCardEntry[] {
   const entries: DeckCardEntry[] = []
@@ -89,8 +89,8 @@ describe('checkDeck', () => {
   })
 
   it('クラスが違うカードを2種類でCLASS_MISMATCHが1件', () => {
-    const wrong1 = makeCard({ id: 'WRONG1', class: 'luna' })
-    const wrong2 = makeCard({ id: 'WRONG2', class: 'luna' })
+    const wrong1 = makeCard({ id: 'WRONG1', classes: ['luna'] })
+    const wrong2 = makeCard({ id: 'WRONG2', classes: ['luna'] })
     const cards = [channel, wrong1, wrong2, ...Array.from({ length: 48 }, (_, i) => makeCard({ id: `FILL-${i + 1}` }))]
     const deckCards = [entry('WRONG1', 1), entry('WRONG2', 1), ...fillerEntries(48)]
     const result = checkDeck(makeDeck({ id: 'D', channelId: channel.id, cards: deckCards }), cards)
@@ -149,7 +149,7 @@ describe('checkDeck', () => {
   })
 
   it('チャンネル未選択はNO_CHANNELだけ出し、クラス・限定の判定はしない', () => {
-    const wrongClass = makeCard({ id: 'WRONG', class: 'luna' })
+    const wrongClass = makeCard({ id: 'WRONG', classes: ['luna'] })
     const limited = makeCard({ id: 'LIM', limited: { kind: 'tag', value: 'なし' } })
     const cards = [wrongClass, limited, ...Array.from({ length: 48 }, (_, i) => makeCard({ id: `FILL-${i + 1}` }))]
     const deckCards = [entry('WRONG', 1), entry('LIM', 1), ...fillerEntries(48)]
@@ -157,6 +157,16 @@ describe('checkDeck', () => {
     expect(result.some((v) => v.code === 'NO_CHANNEL')).toBe(true)
     expect(result.some((v) => v.code === 'CLASS_MISMATCH')).toBe(false)
     expect(result.some((v) => v.code === 'LIMITED')).toBe(false)
+  })
+
+  it('2クラスを持つチャンネル（ルナ＋コメット）なら、両クラスを混ぜてもCLASS_MISMATCHにならない', () => {
+    const multiChannel = makeCard({ id: 'CH-MULTI', type: 'channel', classes: ['luna', 'comet'] })
+    const lunaCard = makeCard({ id: 'LUNA-CARD', classes: ['luna'] })
+    const cometCard = makeCard({ id: 'COMET-CARD', classes: ['comet'] })
+    const cards = [multiChannel, lunaCard, cometCard, ...Array.from({ length: 48 }, (_, i) => makeCard({ id: `FILL-${i + 1}`, classes: ['luna'] }))]
+    const deckCards = [entry('LUNA-CARD', 1), entry('COMET-CARD', 1), ...fillerEntries(48)]
+    const result = checkDeck(makeDeck({ id: 'D', channelId: multiChannel.id, cards: deckCards }), cards)
+    expect(result.some((v) => v.code === 'CLASS_MISMATCH')).toBe(false)
   })
 
   it('データにない番号を含むとUNKNOWN_CARD。50枚の数には含まれる', () => {
@@ -189,7 +199,7 @@ describe('canAddCard', () => {
   })
 
   it('クラスが違えば入れられない', () => {
-    const wrong = makeCard({ id: 'WRONG', class: 'luna' })
+    const wrong = makeCard({ id: 'WRONG', classes: ['luna'] })
     const deck = makeDeck({ id: 'D', channelId: channel.id })
     expect(canAddCard(deck, wrong, [channel, wrong])).toEqual({
       reason: 'CLASS_MISMATCH',
@@ -241,6 +251,15 @@ describe('canAddCard', () => {
     // チャンネルカード自体を入れようとすると、デッキが満杯でもCHANNEL_CARDが優先される
     expect(canAddCard(deck, otherChannel, [channel, otherChannel])?.reason).toBe('CHANNEL_CARD')
   })
+
+  it('カラーカードは入れられない', () => {
+    const colorCard = makeCard({ id: 'COLOR', type: 'color', classes: [], colors: ['R'] })
+    const deck = makeDeck({ id: 'D', channelId: channel.id })
+    expect(canAddCard(deck, colorCard, [channel, colorCard])).toEqual({
+      reason: 'COLOR_CARD',
+      message: 'カラーカードはデッキに入れられません',
+    })
+  })
 })
 
 describe('isCandidate', () => {
@@ -249,7 +268,7 @@ describe('isCandidate', () => {
   })
 
   it('別クラスのカードは候補から外す', () => {
-    const wrong = makeCard({ id: 'WRONG', class: 'luna' })
+    const wrong = makeCard({ id: 'WRONG', classes: ['luna'] })
     expect(isCandidate(channel, wrong)).toBe(false)
   })
 
@@ -266,5 +285,20 @@ describe('isCandidate', () => {
   it('チャンネル未選択なら候補に出さない', () => {
     const ok = makeCard({ id: 'OK' })
     expect(isCandidate(null, ok)).toBe(false)
+  })
+
+  it('2クラスを持つチャンネル（ルナ＋コメット）は、どちらのクラスのカードも候補に出す', () => {
+    const multiChannel = makeCard({ id: 'CH-MULTI', type: 'channel', classes: ['luna', 'comet'] })
+    const lunaCard = makeCard({ id: 'LUNA-CARD', classes: ['luna'] })
+    const cometCard = makeCard({ id: 'COMET-CARD', classes: ['comet'] })
+    const solCard = makeCard({ id: 'SOL-CARD', classes: ['sol'] })
+    expect(isCandidate(multiChannel, lunaCard)).toBe(true)
+    expect(isCandidate(multiChannel, cometCard)).toBe(true)
+    expect(isCandidate(multiChannel, solCard)).toBe(false)
+  })
+
+  it('カラーカードは候補から外す', () => {
+    const colorCard = makeCard({ id: 'COLOR', type: 'color', classes: [], colors: ['R'] })
+    expect(isCandidate(channel, colorCard)).toBe(false)
   })
 })

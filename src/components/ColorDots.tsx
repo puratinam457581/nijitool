@@ -1,25 +1,6 @@
 // 部品06 色の丸。カードの色（7色）を丸で表す
 import type { Color } from '../types/card'
-
-const COLOR_CLASS: Record<Color, string> = {
-  R: 'bg-nj-r',
-  O: 'bg-nj-o',
-  Y: 'bg-nj-y',
-  G: 'bg-nj-g',
-  B: 'bg-nj-b',
-  I: 'bg-nj-i',
-  V: 'bg-nj-v',
-}
-
-const COLOR_NAME: Record<Color, string> = {
-  R: '赤',
-  O: '橙',
-  Y: '黄',
-  G: '緑',
-  B: '青',
-  I: '藍',
-  V: '紫',
-}
+import { COLOR_BG, COLOR_LABEL } from '../lib/cardLabels'
 
 interface ColorDotsProps {
   colors: Color[]
@@ -34,8 +15,8 @@ export function ColorDots({ colors, size = 'sm' }: ColorDotsProps) {
       {colors.map((color) => (
         <span
           key={color}
-          title={COLOR_NAME[color]}
-          className={`inline-block rounded-full ${dimension} ${COLOR_CLASS[color]} ${
+          title={COLOR_LABEL[color]}
+          className={`inline-block rounded-full ${dimension} ${COLOR_BG[color]} ${
             color === 'Y' ? 'border border-nj-y-border' : ''
           }`}
         />

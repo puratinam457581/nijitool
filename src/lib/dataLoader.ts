@@ -53,6 +53,21 @@ function base64ToBlob(base64: string, mimeType: string): Blob {
   return new Blob([bytes], { type: mimeType })
 }
 
+/**
+ * 旧スキーマ（`class`を1つだけ持つ）のカードを新スキーマ（`classes`配列）に直す。
+ * 2026-12-09の複数クラス対応より前に`npm run encrypt`された暗号化データが端末に残っていても、
+ * 再暗号化前にアプリが落ちないようにするための互換シム。再暗号化後は常に`classes`が入っているので、
+ * この関数は素通りになる（削除してよい時期が来たら消す）
+ */
+function normalizeLegacyCard(raw: unknown): Card {
+  const card = raw as Card & { class?: Card['classes'][number] }
+  if (card.classes === undefined && card.class !== undefined) {
+    const { class: legacyClass, ...rest } = card
+    return { ...rest, classes: [legacyClass] } as Card
+  }
+  return card
+}
+
 async function syncProduct(
   key: CryptoKey,
   product: ManifestProduct,
@@ -66,7 +81,7 @@ async function syncProduct(
   if (needsCards) {
     const encrypted = await fetchBinary(`${import.meta.env.BASE_URL}data/${product.cardsFile}`)
     const json = await decryptText(key, encrypted)
-    cards = JSON.parse(json) as Card[]
+    cards = (JSON.parse(json) as unknown[]).map(normalizeLegacyCard)
     await db.cards.bulkPut(cards)
   }
 

@@ -10,7 +10,7 @@ function makeCard(overrides: Partial<Card> & { id: string }): Card {
     name: `カード${id}`,
     nameKana: 'かーど',
     type: 'liver',
-    class: 'sol',
+    classes: ['sol'],
     level: 3,
     power: 5000,
     colors: ['R'],

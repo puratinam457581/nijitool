@@ -30,7 +30,7 @@ export function CardRow({ card, ownedCount, onClick }: CardRowProps) {
     >
       <span className="truncate font-bold text-text-main">{card.name}</span>
       <span className="text-text-muted">{TYPE_LABEL[card.type]}</span>
-      <ClassBadge cardClass={card.class} />
+      <ClassBadge classes={card.classes} />
       <span className="font-display font-bold tabular-nums text-primary">
         {card.level !== undefined ? `Lv${card.level}` : ''}
       </span>

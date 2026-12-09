@@ -11,6 +11,7 @@ import type {
   Card,
   CardClass,
   CardType,
+  Color,
   InputStatus,
   LiverCandidate,
   Printing,
@@ -94,6 +95,18 @@ const PRINTING_KIND_ORDER: Record<PrintingKind, number> = {
   parallel: 1,
   special: 2,
   specialSigned: 3,
+}
+
+/** カラーカードの名前・読み仮名を自動で作るための表。src/lib/cardLabels.ts の COLOR_LABEL / COLOR_NAME_KANA と揃えて書き換えること */
+const COLOR_CARD_NAME: Record<Color, string> = { R: '赤', O: '橙', Y: '黄', G: '緑', B: '青', I: '藍', V: '紫' }
+const COLOR_CARD_NAME_KANA: Record<Color, string> = {
+  R: 'あか',
+  O: 'だいだい',
+  Y: 'き',
+  G: 'みどり',
+  B: 'あお',
+  I: 'あい',
+  V: 'むらさき',
 }
 
 export async function listProductCodes(): Promise<string[]> {
@@ -246,7 +259,7 @@ export async function deleteCard(code: string, cardId: string): Promise<void> {
  */
 export async function addCardImage(
   code: string,
-  params: { cardId: string; type: CardType; class: CardClass; printingKind: PrintingKind; imageBuffer: Buffer },
+  params: { cardId: string; type: CardType; classes: CardClass[]; printingKind: PrintingKind; imageBuffer: Buffer },
 ): Promise<{ cardId: string; created: boolean }> {
   assertSafeSegment(code)
   assertSafeSegment(params.cardId)
@@ -281,7 +294,7 @@ export async function addCardImage(
       name: '',
       nameKana: '',
       type: params.type,
-      class: params.class,
+      classes: params.classes,
       colors: [],
       triggerColors: [],
       tags: [],
@@ -304,7 +317,7 @@ export async function addCardImage(
     cards[index] = {
       ...existing,
       type: params.type,
-      class: params.class,
+      classes: params.classes,
       products: existing.products.includes(code) ? existing.products : [...existing.products, code],
       printings,
     }
@@ -318,6 +331,87 @@ export async function addCardImage(
   }
 
   return { cardId: params.cardId, created }
+}
+
+/**
+ * カラーカード専用のイラスト追加。`addCardImage`のカラーカード版で、クラス・種類の入力が要らない代わりに
+ * イラスト違いを「種類」ではなく連番（1,2,3…）で管理する（2026-12-09追加。カラーカードは今後イラスト違いが
+ * 多数出る想定のため、パラレル等の固定の種類分けでは足りないと判断した）。
+ * `printingId`を指定すればその番号の画像を差し替え、省略すれば次の連番で新規追加する
+ */
+export async function addColorCardImage(
+  code: string,
+  params: { cardId: string; color: Color; imageBuffer: Buffer; printingId?: string },
+): Promise<{ cardId: string; printingId: string; created: boolean }> {
+  assertSafeSegment(code)
+  assertSafeSegment(params.cardId)
+  if (!/^NJ-[A-Za-z0-9]+-\d{3}$/.test(params.cardId)) {
+    throw new Error(`カード番号の形式が正しくありません（例: NJ-BP01-045）: ${params.cardId}`)
+  }
+  if (!params.cardId.includes(code)) {
+    throw new Error(`商品コードとカード番号が食い違っています: ${code} / ${params.cardId}`)
+  }
+
+  const file = cardsFile(code)
+  const cards = await readJson<Card[]>(file, [])
+  const index = cards.findIndex((c) => c.id === params.cardId)
+  const created = index === -1
+  const existing = created ? null : cards[index]
+
+  const sequence = (existing?.printings.length ?? 0) + 1
+  const printingId = params.printingId ?? (sequence === 1 ? params.cardId : `${params.cardId}-${sequence}`)
+  assertSafeSegment(printingId)
+
+  const dir = imagesDir(code)
+  await mkdir(dir, { recursive: true })
+  const [small, large] = await Promise.all([
+    sharp(params.imageBuffer).resize({ width: IMAGE_SMALL_WIDTH }).webp({ quality: 85 }).toBuffer(),
+    sharp(params.imageBuffer).resize({ width: IMAGE_LARGE_WIDTH }).webp({ quality: 85 }).toBuffer(),
+  ])
+  await writeFile(path.join(dir, `${printingId}-small.webp`), small)
+  await writeFile(path.join(dir, `${printingId}-large.webp`), large)
+
+  if (created) {
+    const newPrinting: Printing = { printingId, sequence: 1, image: printingId }
+    cards.push({
+      id: params.cardId,
+      name: COLOR_CARD_NAME[params.color],
+      nameKana: COLOR_CARD_NAME_KANA[params.color],
+      type: 'color',
+      classes: [],
+      colors: [params.color],
+      triggerColors: [],
+      tags: [],
+      limited: null,
+      irisOne: false,
+      keywords: [],
+      text: '',
+      relatedLivers: [],
+      products: [code],
+      printings: [newPrinting],
+    })
+  } else {
+    const existingPrinting = existing!.printings.find((p) => p.printingId === printingId)
+    const printingSequence = existingPrinting?.sequence ?? sequence
+    const newPrinting: Printing = { printingId, sequence: printingSequence, image: printingId }
+    const printings = existingPrinting
+      ? existing!.printings.map((p) => (p.printingId === printingId ? { ...newPrinting, rarity: p.rarity } : p))
+      : [...existing!.printings, newPrinting]
+    cards[index] = {
+      ...existing!,
+      products: existing!.products.includes(code) ? existing!.products : [...existing!.products, code],
+      printings,
+    }
+  }
+
+  cards.sort((a, b) => a.id.localeCompare(b.id))
+  await writeJson(file, cards)
+
+  if (!existsSync(productJsonFile(code))) {
+    await writeJson(productJsonFile(code), { name: `（仮）${code}`, releaseDate: '2026-01-01' })
+  }
+
+  return { cardId: params.cardId, printingId, created }
 }
 
 export async function readCandidates(): Promise<Candidates> {

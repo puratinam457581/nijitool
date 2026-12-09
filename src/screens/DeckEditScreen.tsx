@@ -169,13 +169,13 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
     }
   }, [channelPrinting])
 
-  // チャンネルが決まったら、絞り込みのクラスをそのクラスだけ選択した見た目にする（候補の絞り込みはisCandidateで既に同じクラスに限られているため、実際の表示内容は変わらない）
+  // チャンネルが決まったら、絞り込みのクラスをそのクラス（2つ以上ならその全部）を選択した見た目にする（候補の絞り込みはisCandidateで既に同じクラスに限られているため、実際の表示内容は変わらない）
   useEffect(() => {
     if (!channel) return
     setFilterState((previous) =>
-      previous.classes.length === 1 && previous.classes[0] === channel.class
+      previous.classes.length === channel.classes.length && previous.classes.every((c) => channel.classes.includes(c))
         ? previous
-        : { ...previous, classes: [channel.class] },
+        : { ...previous, classes: channel.classes },
     )
   }, [channel])
 

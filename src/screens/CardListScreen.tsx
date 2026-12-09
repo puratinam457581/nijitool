@@ -20,8 +20,8 @@ import { SortDialog } from '../components/SortDialog'
 
 type DisplayMode = 'grid' | 'table'
 type ImageSize = 'small' | 'medium' | 'large'
-/** チャンネルカードは横長・それ以外は縦長で形が違うため、一覧をタブで分けて表示する */
-type CardKindTab = 'channel' | 'other'
+/** チャンネルカードは横長・それ以外は縦長で形が違うため、一覧をタブで分けて表示する。カラーカードはクラスを持たないため別タブにする（2026-12-09追加） */
+type CardKindTab = 'channel' | 'color' | 'other'
 
 const DISPLAY_MODE_STORAGE_KEY = 'nijitool.cardListDisplayMode'
 const FILTER_STATE_STORAGE_KEY = 'nijitool.cardListFilterState'
@@ -34,6 +34,7 @@ const DISPLAY_MODE_LABEL: Record<DisplayMode, string> = {
 
 const CARD_KIND_TAB_LABEL: Record<CardKindTab, string> = {
   channel: 'チャンネル',
+  color: 'カラー',
   other: 'その他',
 }
 
@@ -74,9 +75,12 @@ function groupByProduct(cards: Card[]): { productId: string; cards: Card[] }[] {
 
 const CLASS_ORDER: CardClass[] = ['sol', 'luna', 'comet', 'stella']
 
-/** 商品（弾）を1つ選んでいるとき、その中をクラスごとに区切って見やすくする */
+/**
+ * 商品（弾）を1つ選んでいるとき、その中をクラスごとに区切って見やすくする。
+ * 2クラス以上を持つチャンネルカードは、どちらのクラスの区分にも重複して出す
+ */
 function groupByClass(cards: Card[]): { cardClass: CardClass; cards: Card[] }[] {
-  return CLASS_ORDER.map((cardClass) => ({ cardClass, cards: cards.filter((card) => card.class === cardClass) })).filter(
+  return CLASS_ORDER.map((cardClass) => ({ cardClass, cards: cards.filter((card) => card.classes.includes(cardClass)) })).filter(
     (group) => group.cards.length > 0,
   )
 }
@@ -184,9 +188,11 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
   )
   const cardKindFilteredCards = useMemo(
     () =>
-      conditionFilteredCards.filter((card) =>
-        cardKindTab === 'channel' ? card.type === 'channel' : card.type !== 'channel',
-      ),
+      conditionFilteredCards.filter((card) => {
+        if (cardKindTab === 'channel') return card.type === 'channel'
+        if (cardKindTab === 'color') return card.type === 'color'
+        return card.type !== 'channel' && card.type !== 'color'
+      }),
     [conditionFilteredCards, cardKindTab],
   )
   const channelFilteredCards = useMemo(
@@ -212,7 +218,9 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
   }, [cards])
   const groups = useMemo(() => {
     const rawGroups = selectedProductId
-      ? groupByClass(sortedCards).map((group) => ({ key: group.cardClass, label: CLASS_LABEL[group.cardClass], sublabel: undefined, cards: group.cards }))
+      ? cardKindTab === 'color'
+        ? [{ key: 'color', label: 'カラーカード', sublabel: undefined, cards: sortedCards }]
+        : groupByClass(sortedCards).map((group) => ({ key: group.cardClass, label: CLASS_LABEL[group.cardClass], sublabel: undefined, cards: group.cards }))
       : groupByProduct(sortedCards).map((group) => ({
           key: group.productId || 'all',
           label: productNameById.get(group.productId)?.name ?? group.productId,
@@ -224,7 +232,7 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
       ...group,
       cards: sortCards(group.cards, sortOption, settings.secondarySortCriterion, ownedCountByPrintingId),
     }))
-  }, [selectedProductId, sortedCards, productNameById, sortOption, settings.secondarySortCriterion, ownedCountByPrintingId])
+  }, [selectedProductId, cardKindTab, sortedCards, productNameById, sortOption, settings.secondarySortCriterion, ownedCountByPrintingId])
   const selectedCard = selectedCardId ? (cardsById.get(selectedCardId) ?? null) : null
   const filterChips = useMemo(() => buildFilterChips(filterState, productNameById), [filterState, productNameById])
   const activeConditionCount = countActiveConditions(filterState)
@@ -359,7 +367,7 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
       <div className="border-b border-border bg-surface px-3 py-2 sm:px-4">
         <Segmented
           value={cardKindTab}
-          options={(['channel', 'other'] satisfies CardKindTab[]).map((tab) => ({
+          options={(['channel', 'color', 'other'] satisfies CardKindTab[]).map((tab) => ({
             value: tab,
             label: CARD_KIND_TAB_LABEL[tab],
           }))}

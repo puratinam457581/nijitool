@@ -4,7 +4,7 @@ import { Lock } from 'lucide-react'
 import { db, type ManifestMetaRow, type ProductMetaRow } from '../lib/db'
 import { getImageUrl } from '../lib/images'
 import { sortDecks } from '../lib/decks'
-import type { Card, CardClass } from '../types/card'
+import type { Card } from '../types/card'
 import type { Deck } from '../types/deck'
 import { ClassBadge } from '../components/ClassBadge'
 import { ColorDots } from '../components/ColorDots'
@@ -507,7 +507,7 @@ function RecentDeckTile({
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="truncate font-bold text-text-main">{deckName}</p>
-        {channel ? <ClassBadge cardClass={channel.class as CardClass} /> : <span className="text-xs text-text-muted">チャンネル未選択</span>}
+        {channel ? <ClassBadge classes={channel.classes} /> : <span className="text-xs text-text-muted">チャンネル未選択</span>}
         {channel && <ColorDots colors={channel.colors} />}
       </div>
       <p className="font-display text-lg font-bold text-primary">

@@ -43,7 +43,7 @@ export function validateCard(card: Card, context: ValidationContext): Validation
   if (!card.name.trim()) errors.push({ field: 'name', message: '名前を入力してください' })
   if (!card.nameKana.trim()) errors.push({ field: 'nameKana', message: '読み仮名を入力してください' })
 
-  if (card.type !== 'channel') {
+  if (card.type !== 'channel' && card.type !== 'color') {
     if (card.level === undefined) {
       errors.push({ field: 'level', message: 'Lvを入力してください' })
     } else if (!Number.isInteger(card.level) || card.level < 0 || card.level > 7) {

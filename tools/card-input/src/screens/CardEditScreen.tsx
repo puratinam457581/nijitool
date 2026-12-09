@@ -1,9 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { CLASS_LABEL, PRINTING_KIND_LABEL, TYPE_LABEL } from '../../../../src/lib/cardLabels.ts'
+import {
+  CLASS_LABEL,
+  COLOR_LABEL,
+  PRINTING_KIND_LABEL,
+  TYPE_LABEL,
+  colorCardName,
+  colorCardNameKana,
+} from '../../../../src/lib/cardLabels.ts'
 import {
   addBracketTemplate as addBracketTemplateApi,
   addCardImage,
+  addColorCardImage,
   addLiverCandidate as addLiverCandidateApi,
   addTagCandidate,
   fetchTagsForName,
@@ -16,12 +24,22 @@ import { ColorButtons } from '../components/ColorButtons.tsx'
 import { LimitedEditor } from '../components/LimitedEditor.tsx'
 import { normalizeCard, parseNumberInput } from '../lib/normalizeCard.ts'
 import { validateCard } from '../lib/validateCard.ts'
-import type { Candidates, Card, CardClass, CardType, InputStatus, PrintingKind } from '../types'
+import type { Candidates, Card, CardClass, CardType, Color, InputStatus, Printing, PrintingKind } from '../types'
 
 const KEYWORD_CANDIDATES = ['ブロッカー']
-const ALL_TYPES: CardType[] = ['liver', 'event', 'stage', 'channel']
+const ALL_TYPES: CardType[] = ['liver', 'event', 'stage', 'channel', 'color']
 const ALL_CLASSES: CardClass[] = ['sol', 'luna', 'comet', 'stella']
 const ALL_PRINTING_KINDS: PrintingKind[] = ['normal', 'parallel', 'special', 'specialSigned']
+const ALL_COLORS: Color[] = ['R', 'O', 'Y', 'G', 'B', 'I', 'V']
+
+function toggleClass(selected: CardClass[], cardClass: CardClass): CardClass[] {
+  return selected.includes(cardClass) ? selected.filter((c) => c !== cardClass) : [...selected, cardClass]
+}
+
+/** 印刷違いサムネイル横の短い表示。カラーカード（連番管理）は「イラスト${連番}」、それ以外は版の種類 */
+function printingKindOrSequenceLabel(printing: Printing): string {
+  return printing.sequence !== undefined ? `イラスト${printing.sequence}` : PRINTING_KIND_LABEL[printing.kind ?? 'normal']
+}
 
 /** 印刷違いを追加した直後、サーバーの`server/store.ts`が作るのと同じprintingIdをこちらでも組み立てて
  * ローカルのcard.printingsへ反映するためのもの。`PRINTING_KIND_SUFFIX`・`PRINTING_KIND_ORDER`は
@@ -160,13 +178,22 @@ export function CardEditScreen({
     setImageUploadError(null)
     try {
       const imageBase64 = await readFileAsBase64(file)
-      await addCardImage(code, {
-        cardId: card.id,
-        type: card.type,
-        class: card.class,
-        printingKind: printing.kind ?? 'normal',
-        imageBase64,
-      })
+      if (card.type === 'color') {
+        await addColorCardImage(code, {
+          cardId: card.id,
+          color: card.colors[0],
+          printingId: printing.printingId,
+          imageBase64,
+        })
+      } else {
+        await addCardImage(code, {
+          cardId: card.id,
+          type: card.type,
+          classes: card.classes,
+          printingKind: printing.kind ?? 'normal',
+          imageBase64,
+        })
+      }
       setImageVersions((prev) => ({ ...prev, [printing.printingId]: (prev[printing.printingId] ?? 0) + 1 }))
     } catch (error) {
       setImageUploadError(error instanceof Error ? error.message : String(error))
@@ -190,7 +217,7 @@ export function CardEditScreen({
       await addCardImage(code, {
         cardId: card.id,
         type: card.type,
-        class: card.class,
+        classes: card.classes,
         printingKind,
         imageBase64,
       })
@@ -202,6 +229,31 @@ export function CardEditScreen({
           (a, b) => PRINTING_KIND_ORDER[a.kind ?? 'normal'] - PRINTING_KIND_ORDER[b.kind ?? 'normal'],
         )
         return { ...prev, printings }
+      })
+    } catch (error) {
+      setAddPrintingError(error instanceof Error ? error.message : String(error))
+    } finally {
+      setAddingPrinting(false)
+    }
+  }
+
+  /**
+   * カラーカード専用：イラスト違いを連番で追加する（種類の選択は無し）。
+   * `addColorCardImage`が組み立てたprintingIdをそのまま使ってローカルのcard.printingsにも反映する
+   */
+  async function handleAddColorPrinting(file: File) {
+    setAddingPrinting(true)
+    setAddPrintingError(null)
+    try {
+      const imageBase64 = await readFileAsBase64(file)
+      const result = await addColorCardImage(code, { cardId: card.id, color: card.colors[0], imageBase64 })
+      setCard((prev) => {
+        if (prev.printings.some((p) => p.printingId === result.printingId)) return prev
+        const sequence = prev.printings.length + 1
+        return {
+          ...prev,
+          printings: [...prev.printings, { printingId: result.printingId, sequence, image: result.printingId }],
+        }
       })
     } catch (error) {
       setAddPrintingError(error instanceof Error ? error.message : String(error))
@@ -294,7 +346,7 @@ export function CardEditScreen({
             return (
               <div key={printing.printingId} className="text-center">
                 <img src={imageUrl} alt={printing.printingId} className="w-full rounded border border-gray-200" />
-                <div className="mt-1 text-xs text-gray-500">{PRINTING_KIND_LABEL[printing.kind ?? 'normal']}</div>
+                <div className="mt-1 text-xs text-gray-500">{printingKindOrSequenceLabel(printing)}</div>
                 <div className="font-mono text-[10px] text-gray-400">{printing.printingId}</div>
                 <label className="mt-1 inline-block cursor-pointer text-xs text-indigo-600 underline">
                   {uploading ? '差し替え中…' : '画像を差し替え'}
@@ -315,7 +367,22 @@ export function CardEditScreen({
           })}
 
           <div className="rounded border border-dashed border-gray-300 p-2 text-center">
-            {availablePrintingKinds.length === 0 ? (
+            {card.type === 'color' ? (
+              <label className="block cursor-pointer text-xs text-indigo-600 underline">
+                {addingPrinting ? '追加中…' : '＋ イラスト違いを登録（画像を選ぶ）'}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  disabled={addingPrinting}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    e.target.value = ''
+                    if (file) void handleAddColorPrinting(file)
+                  }}
+                />
+              </label>
+            ) : availablePrintingKinds.length === 0 ? (
               <p className="text-xs text-gray-400">追加できる印刷違いの種類はもうありません</p>
             ) : (
               <>
@@ -356,9 +423,15 @@ export function CardEditScreen({
             <span>
               種類: <strong>{TYPE_LABEL[card.type]}</strong>
             </span>
-            <span>
-              クラス: <strong>{CLASS_LABEL[card.class]}</strong>
-            </span>
+            {card.type === 'color' ? (
+              <span>
+                色: <strong>{COLOR_LABEL[card.colors[0]]}</strong>
+              </span>
+            ) : (
+              <span>
+                クラス: <strong>{card.classes.map((c) => CLASS_LABEL[c]).join('＋') || 'なし'}</strong>
+              </span>
+            )}
             <span>商品: {card.products.join(', ')}</span>
             <button type="button" onClick={() => setEditingKind((v) => !v)} className="ml-auto text-xs text-indigo-600 underline">
               {editingKind ? '閉じる' : '変更'}
@@ -366,7 +439,7 @@ export function CardEditScreen({
           </div>
 
           {editingKind && (
-            <div className="mb-4 flex flex-wrap gap-4 rounded border border-gray-200 p-3 text-sm">
+            <div className="mb-4 flex flex-wrap items-start gap-4 rounded border border-gray-200 p-3 text-sm">
               <label className="flex items-center gap-2">
                 種類
                 <select
@@ -381,20 +454,41 @@ export function CardEditScreen({
                   ))}
                 </select>
               </label>
-              <label className="flex items-center gap-2">
-                クラス
-                <select
-                  value={card.class}
-                  onChange={(e) => update({ class: e.target.value as CardClass })}
-                  className="rounded border border-gray-300 px-2 py-1"
-                >
-                  {ALL_CLASSES.map((c) => (
-                    <option key={c} value={c}>
-                      {CLASS_LABEL[c]}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {card.type === 'color' ? (
+                <label className="flex items-center gap-2">
+                  色
+                  <select
+                    value={card.colors[0] ?? 'R'}
+                    onChange={(e) => {
+                      const color = e.target.value as Color
+                      update({ colors: [color], name: colorCardName(color), nameKana: colorCardNameKana(color) })
+                    }}
+                    className="rounded border border-gray-300 px-2 py-1"
+                  >
+                    {ALL_COLORS.map((c) => (
+                      <option key={c} value={c}>
+                        {COLOR_LABEL[c]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <div className="flex items-center gap-2">
+                  クラス
+                  <div className="flex flex-wrap gap-3">
+                    {ALL_CLASSES.map((c) => (
+                      <label key={c} className="flex items-center gap-1">
+                        <input
+                          type="checkbox"
+                          checked={card.classes.includes(c)}
+                          onChange={() => update({ classes: toggleClass(card.classes, c) })}
+                        />
+                        {CLASS_LABEL[c]}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -404,8 +498,12 @@ export function CardEditScreen({
             list={card.type === 'liver' ? 'liver-name-candidates' : undefined}
             value={card.name}
             onChange={(e) => handleNameChange(e.target.value)}
+            readOnly={card.type === 'color'}
             className="w-full rounded border border-gray-300 px-2 py-1"
           />
+          {card.type === 'color' && (
+            <p className="mt-1 text-xs text-gray-400">カラーカードは色から自動で決まります（「変更」から色を選び直せます）</p>
+          )}
           {card.type === 'liver' && (
             <datalist id="liver-name-candidates">
               {candidates.livers.map((l) => (
@@ -419,11 +517,12 @@ export function CardEditScreen({
           <input
             value={card.nameKana}
             onChange={(e) => update({ nameKana: e.target.value })}
+            readOnly={card.type === 'color'}
             className="w-full rounded border border-gray-300 px-2 py-1"
           />
         </Field>
 
-        {card.type !== 'channel' && (
+        {card.type !== 'channel' && card.type !== 'color' && (
           <Field label="Lv（0〜7）">
             <input
               value={card.level ?? ''}
@@ -454,6 +553,8 @@ export function CardEditScreen({
           </Field>
         )}
 
+        {card.type !== 'color' && (
+          <>
         <Field label="タグ">
           <ChipListField
             listId="tag-candidates"
@@ -523,6 +624,8 @@ export function CardEditScreen({
             readOnly={card.type === 'liver'}
           />
         </Field>
+          </>
+        )}
 
         <Field label="印刷違い・レアリティ">
           <div className="space-y-2">

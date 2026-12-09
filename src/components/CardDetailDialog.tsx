@@ -234,9 +234,11 @@ export function CardDetailDialog({
 
           <dl className="mt-4 flex flex-col gap-3 text-sm">
             <DetailRow label="種類">{TYPE_LABEL[card.type]}</DetailRow>
-            <DetailRow label="クラス">
-              <ClassBadge cardClass={card.class} />
-            </DetailRow>
+            {card.classes.length > 0 && (
+              <DetailRow label="クラス">
+                <ClassBadge classes={card.classes} />
+              </DetailRow>
+            )}
             {card.level !== undefined && <DetailRow label="Lv">{`Lv${card.level}`}</DetailRow>}
             {card.power !== undefined && <DetailRow label="パワー">{card.power.toLocaleString()}</DetailRow>}
             <DetailRow label="色">

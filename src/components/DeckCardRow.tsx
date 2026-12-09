@@ -21,7 +21,7 @@ export function DeckCardRow({ card, count, hasViolation, highlighted, onClick }:
     >
       <span className="w-9 shrink-0 font-display font-bold tabular-nums text-primary">×{count}</span>
       <span className="flex-1 truncate font-bold text-text-main">{card.name}</span>
-      <ClassBadge cardClass={card.class} />
+      <ClassBadge classes={card.classes} />
       <span className="w-10 shrink-0 text-right font-display font-bold tabular-nums text-primary">
         {card.level !== undefined ? `Lv${card.level}` : ''}
       </span>

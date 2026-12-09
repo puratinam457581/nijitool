@@ -15,7 +15,7 @@ function makeCard(id: string, name: string): Card {
     name,
     nameKana: '',
     type: 'liver',
-    class: 'sol',
+    classes: ['sol'],
     colors: ['R'],
     triggerColors: [],
     tags: [],

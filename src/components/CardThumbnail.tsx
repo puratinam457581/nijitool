@@ -1,12 +1,12 @@
 // 部品01 カードの小さい表示（グリッド用）＋ 部品03 画像なしカードの代替表示
 import { useEffect, useState } from 'react'
-import { cardAspectRatio } from '../lib/cardLabels'
+import { COLOR_BG, cardAspectRatio } from '../lib/cardLabels'
 import { getImageUrl } from '../lib/images'
 import { useSettings } from '../lib/settingsContext'
-import type { Card, Printing } from '../types/card'
+import type { Card, CardClass, Printing } from '../types/card'
 import { ColorDots } from './ColorDots'
 
-const CLASS_BG: Record<Card['class'], string> = {
+const CLASS_BG: Record<CardClass, string> = {
   sol: 'bg-class-sol',
   luna: 'bg-class-luna',
   comet: 'bg-class-comet',
@@ -70,9 +70,11 @@ export function CardThumbnail({ card, printing, ownedCount, onClick }: CardThumb
 }
 
 function CardFallback({ card }: { card: Card }) {
+  // クラスが無いカード（カラーカードなど）は、自分の色（colors[0]）で帯の色を決める
+  const stripeClass = card.classes[0] ? CLASS_BG[card.classes[0]] : card.colors[0] ? COLOR_BG[card.colors[0]] : 'bg-border'
   return (
     <div className="flex h-full w-full flex-col bg-surface">
-      <div className={`h-1/3 w-full ${CLASS_BG[card.class]}`} />
+      <div className={`h-1/3 w-full ${stripeClass}`} />
       <div className="flex flex-1 flex-col justify-between p-1.5">
         {card.level !== undefined && (
           <span className="font-display text-xs font-bold text-primary">Lv{card.level}</span>

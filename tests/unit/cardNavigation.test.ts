@@ -8,7 +8,7 @@ function makeCard(id: string): Card {
     name: id,
     nameKana: id,
     type: 'liver',
-    class: 'sol',
+    classes: ['sol'],
     colors: ['R'],
     triggerColors: [],
     tags: [],

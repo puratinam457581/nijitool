@@ -9,7 +9,7 @@ function makeCard(overrides: Partial<Card> & { id: string }): Card {
     name: 'カード',
     nameKana: 'かーど',
     type: 'liver',
-    class: 'sol',
+    classes: ['sol'],
     colors: ['R'],
     triggerColors: [],
     tags: [],
@@ -50,8 +50,8 @@ describe('sortCards', () => {
 
   it('第1基準が同点のとき第2基準で並べる', () => {
     const cards = [
-      makeCard({ id: 'NJ-T01-002', class: 'sol', level: 3 }),
-      makeCard({ id: 'NJ-T01-001', class: 'sol', level: 1 }),
+      makeCard({ id: 'NJ-T01-002', classes: ['sol'], level: 3 }),
+      makeCard({ id: 'NJ-T01-001', classes: ['sol'], level: 1 }),
     ]
     const option: SortOption = { primary: 'class', direction: 'asc' }
     expect(sortCards(cards, option, 'level', noOwned).map((c) => c.id)).toEqual(['NJ-T01-001', 'NJ-T01-002'])

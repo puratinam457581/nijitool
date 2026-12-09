@@ -9,7 +9,7 @@ function makeCard(overrides: Partial<Card> & { id: string }): Card {
     name: 'テスト',
     nameKana: 'てすと',
     type: 'liver',
-    class: 'sol',
+    classes: ['sol'],
     level: 1,
     power: 1000,
     colors: ['R'],
@@ -137,6 +137,12 @@ describe('validateCard', () => {
     const stage = makeCard({ id: 'A', type: 'stage', level: undefined, power: undefined, colors: [] })
     expect(validateCard(event, context).errors.some((e) => e.field === 'level')).toBe(true)
     expect(validateCard(stage, context).errors.some((e) => e.field === 'level')).toBe(true)
+  })
+
+  it('カラーカードはLv・パワーが無くてもエラーにならない', () => {
+    const card = makeCard({ id: 'A', type: 'color', classes: [], level: undefined, power: undefined, colors: ['R'] })
+    const result = validateCard(card, context)
+    expect(result.errors).toEqual([])
   })
 
   it('レアリティ未入力は注意（保存できる）', () => {

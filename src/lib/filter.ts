@@ -49,7 +49,7 @@ function ownedCountOf(card: Card, ownedCountByPrintingId: Map<string, number>): 
 
 export function matchesFilter(card: Card, filter: FilterState, ownedCountByPrintingId: Map<string, number>): boolean {
   if (filter.types.length > 0 && !filter.types.includes(card.type)) return false
-  if (filter.classes.length > 0 && !filter.classes.includes(card.class)) return false
+  if (filter.classes.length > 0 && !card.classes.some((c) => filter.classes.includes(c))) return false
 
   if (filter.colors.length > 0) {
     const matches =

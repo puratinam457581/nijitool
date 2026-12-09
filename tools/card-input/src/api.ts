@@ -4,6 +4,7 @@ import type {
   Card,
   CardClass,
   CardType,
+  Color,
   DeployResult,
   InputStatus,
   LiverCandidate,
@@ -53,9 +54,21 @@ export function saveStatus(code: string, cardId: string, status: InputStatus): P
 
 export function addCardImage(
   code: string,
-  payload: { cardId: string; type: CardType; class: CardClass; printingKind: PrintingKind; imageBase64: string },
+  payload: { cardId: string; type: CardType; classes: CardClass[]; printingKind: PrintingKind; imageBase64: string },
 ): Promise<{ ok: true; cardId: string; created: boolean }> {
   return request(`/api/products/${encodeURIComponent(code)}/card-images`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+/** カラーカード専用のイラスト追加。`printingId`を指定すればその番号の画像を差し替える */
+export function addColorCardImage(
+  code: string,
+  payload: { cardId: string; color: Color; imageBase64: string; printingId?: string },
+): Promise<{ ok: true; cardId: string; printingId: string; created: boolean }> {
+  return request(`/api/products/${encodeURIComponent(code)}/color-card-images`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),

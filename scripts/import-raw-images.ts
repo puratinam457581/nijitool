@@ -1,8 +1,10 @@
 // private-data/raw-images/NIJINANA/ の本物画像から、private-data/products/<商品コード>/ の正式な形
 // （docs/仕様_暗号化.md 7章）を組み立てる。npm run encrypt の前段として使う。
 //
-// フォルダ名（<種類>-<クラス>）とファイル名（<商品コード>-<カード番号>[-印刷違いの印].jpg）から、
+// フォルダ名（<種類>-<クラス>、チャンネルが複数クラスを持つ場合は<種類>-<クラス1>-<クラス2>...）と
+// ファイル名（<商品コード>-<カード番号>[-印刷違いの印].jpg）から、
 // 種類・クラス・カード番号・印刷違いの印刷違いID（printingId）・版の種類（kind）を読み取る。
+// カラーカードはクラスを持たないため、このスクリプトでは扱わない（カード入力ツールで登録する）。
 // 何度でも実行し直せる:
 // - 画像は毎回変換し直す
 // - cards.json は、画像から分かる printings（kind・printingId・image）だけを作り直し、
@@ -53,7 +55,7 @@ const FILENAME_PATTERN = /^([A-Za-z0-9]+)-(NJ-[A-Za-z0-9]+-\d+)(?:-(S1|S2|P))?$/
 interface DetectedPrinting {
   cardId: string
   type: CardType
-  class: CardClass
+  classes: CardClass[]
   printing: Printing
   sourceFile: string
 }
@@ -72,16 +74,22 @@ async function listJpgFiles(dir: string): Promise<string[]> {
   return files
 }
 
-function parseTypeClass(folderName: string): { type: CardType; cardClass: CardClass } {
-  const [typePart, classPart] = folderName.split('-')
+function parseTypeClass(folderName: string): { type: CardType; classes: CardClass[] } {
+  const [typePart, ...classParts] = folderName.split('-')
   if (!TYPE_FOLDERS.includes(typePart as CardType)) {
     throw new Error(`知らない種類のフォルダです: ${folderName}`)
   }
-  const cardClass = CLASS_FOLDER_MAP[classPart]
-  if (!cardClass) {
-    throw new Error(`知らないクラスのフォルダです: ${folderName}`)
+  if (classParts.length === 0) {
+    throw new Error(`クラスの無いフォルダです: ${folderName}`)
   }
-  return { type: typePart as CardType, cardClass }
+  const classes = classParts.map((part) => {
+    const cardClass = CLASS_FOLDER_MAP[part]
+    if (!cardClass) {
+      throw new Error(`知らないクラスのフォルダです: ${folderName}`)
+    }
+    return cardClass
+  })
+  return { type: typePart as CardType, classes }
 }
 
 function parseFileName(fileName: string): { productCode: string; cardId: string; suffix?: string } {
@@ -109,7 +117,7 @@ async function detectPrintings(): Promise<Map<string, DetectedPrinting[]>> {
   const byProduct = new Map<string, DetectedPrinting[]>()
   for (const file of files) {
     const folderName = path.basename(path.dirname(file))
-    const { type, cardClass } = parseTypeClass(folderName)
+    const { type, classes } = parseTypeClass(folderName)
     const { productCode, cardId, suffix } = parseFileName(path.basename(file))
 
     const kind: PrintingKind = suffix ? SUFFIX_KIND[suffix] : 'normal'
@@ -119,7 +127,7 @@ async function detectPrintings(): Promise<Map<string, DetectedPrinting[]>> {
     list.push({
       cardId,
       type,
-      class: cardClass,
+      classes,
       printing: { printingId, kind, image: printingId },
       sourceFile: file,
     })
@@ -135,13 +143,13 @@ async function loadExistingCards(productCode: string): Promise<Map<string, Card>
   return new Map(cards.map((card) => [card.id, card]))
 }
 
-function buildSkeletonCard(cardId: string, type: CardType, cardClass: CardClass, productCode: string): Card {
+function buildSkeletonCard(cardId: string, type: CardType, classes: CardClass[], productCode: string): Card {
   return {
     id: cardId,
     name: '',
     nameKana: '',
     type,
-    class: cardClass,
+    classes,
     colors: [],
     triggerColors: [],
     tags: [],
@@ -181,9 +189,9 @@ async function processProduct(productCode: string, detected: DetectedPrinting[])
 
   const cardsById = await loadExistingCards(productCode)
 
-  const byCardId = new Map<string, { type: CardType; class: CardClass; printings: DetectedPrinting[] }>()
+  const byCardId = new Map<string, { type: CardType; classes: CardClass[]; printings: DetectedPrinting[] }>()
   for (const item of detected) {
-    const entry = byCardId.get(item.cardId) ?? { type: item.type, class: item.class, printings: [] }
+    const entry = byCardId.get(item.cardId) ?? { type: item.type, classes: item.classes, printings: [] }
     entry.printings.push(item)
     byCardId.set(item.cardId, entry)
   }
@@ -194,7 +202,7 @@ async function processProduct(productCode: string, detected: DetectedPrinting[])
 
   for (const [cardId, info] of byCardId) {
     const existing = cardsById.get(cardId)
-    const base = existing ?? buildSkeletonCard(cardId, info.type, info.class, productCode)
+    const base = existing ?? buildSkeletonCard(cardId, info.type, info.classes, productCode)
     const detectedPrintings = info.printings
       .map((item) => item.printing)
       .sort((a, b) => KIND_ORDER[a.kind ?? 'normal'] - KIND_ORDER[b.kind ?? 'normal'])
@@ -202,7 +210,7 @@ async function processProduct(productCode: string, detected: DetectedPrinting[])
     const card: Card = {
       ...base,
       type: info.type,
-      class: info.class,
+      classes: info.classes,
       products: base.products.includes(productCode) ? base.products : [...base.products, productCode],
       printings: mergePrintings(base.printings, detectedPrintings),
     }

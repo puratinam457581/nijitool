@@ -154,7 +154,7 @@ export function DeckCard({
         </div>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          {channel ? <ClassBadge cardClass={channel.class} /> : <span className="text-xs text-text-muted">チャンネル未選択</span>}
+          {channel ? <ClassBadge classes={channel.classes} /> : <span className="text-xs text-text-muted">チャンネル未選択</span>}
           <div className="mt-2.5 flex flex-col gap-2.5">
             {channel && <p className="truncate text-sm font-bold text-text-main">{channel.name}</p>}
             <ColorCountDots counts={colorCounts} />

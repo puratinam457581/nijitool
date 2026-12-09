@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { TYPE_LABEL, CLASS_LABEL } from '../../../../src/lib/cardLabels.ts'
+import { TYPE_LABEL, CLASS_LABEL, COLOR_LABEL } from '../../../../src/lib/cardLabels.ts'
 import { cardStatus, type CardStatus } from '../lib/cardStatus.ts'
 import { StatusBadge } from '../components/StatusBadge.tsx'
 import type { ProductDetail } from '../types'
@@ -120,7 +120,9 @@ export function CardListScreen({
                   <td className="w-40 py-1 font-mono text-xs text-gray-500">{card.id}</td>
                   <td className="py-1">{card.name || <span className="text-gray-400">（未入力）</span>}</td>
                   <td className="w-20 py-1 text-xs text-gray-500">{TYPE_LABEL[card.type]}</td>
-                  <td className="w-20 py-1 text-xs text-gray-500">{CLASS_LABEL[card.class]}</td>
+                  <td className="w-20 py-1 text-xs text-gray-500">
+                    {card.type === 'color' ? COLOR_LABEL[card.colors[0]] : card.classes.map((c) => CLASS_LABEL[c]).join('＋')}
+                  </td>
                   <td className="w-24 py-1 text-right">
                     <StatusBadge status={cardStatus(card, product.status[card.id])} />
                   </td>

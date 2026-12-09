@@ -26,6 +26,7 @@ export interface Violation {
 export type CannotAddReason =
   | 'NO_CHANNEL'
   | 'CHANNEL_CARD'
+  | 'COLOR_CARD'
   | 'CLASS_MISMATCH'
   | 'LIMITED'
   | 'DECK_FULL'
@@ -40,6 +41,7 @@ export interface CannotAddResult {
 const CANNOT_ADD_MESSAGE: Record<CannotAddReason, string> = {
   NO_CHANNEL: '先にチャンネルを選んでください',
   CHANNEL_CARD: 'チャンネルカードはメインデッキに入れられません',
+  COLOR_CARD: 'カラーカードはデッキに入れられません',
   CLASS_MISMATCH: 'クラスが違います',
   LIMITED: '【限定】の条件を満たしていません',
   DECK_FULL: 'デッキが50枚になっています',
@@ -127,7 +129,7 @@ export function checkDeck(deck: Deck, cards: Card[]): Violation[] {
     for (const { cardId } of counts) {
       const card = cardsById.get(cardId)
       if (!card || card.type === 'channel') continue
-      if (channel && card.class !== channel.class) classMismatchIds.push(cardId)
+      if (channel && !card.classes.some((c) => channel.classes.includes(c))) classMismatchIds.push(cardId)
     }
     if (classMismatchIds.length > 0) {
       violations.push({
@@ -194,7 +196,10 @@ export function canAddCard(deck: Deck, card: Card, cards: Card[]): CannotAddResu
   if (card.type === 'channel') {
     return { reason: 'CHANNEL_CARD', message: CANNOT_ADD_MESSAGE.CHANNEL_CARD }
   }
-  if (channel && card.class !== channel.class) {
+  if (card.type === 'color') {
+    return { reason: 'COLOR_CARD', message: CANNOT_ADD_MESSAGE.COLOR_CARD }
+  }
+  if (channel && !card.classes.some((c) => channel.classes.includes(c))) {
     return { reason: 'CLASS_MISMATCH', message: CANNOT_ADD_MESSAGE.CLASS_MISMATCH }
   }
   if (!isLimitedSatisfied(card, channel)) {
@@ -225,8 +230,8 @@ export function canAddCard(deck: Deck, card: Card, cards: Card[]): CannotAddResu
 
 /** チャンネルに対して、このカードを候補に出してよいか */
 export function isCandidate(channel: Card | null, card: Card): boolean {
-  if (card.type === 'channel') return false
+  if (card.type === 'channel' || card.type === 'color') return false
   if (!channel) return false
-  if (card.class !== channel.class) return false
+  if (!card.classes.some((c) => channel.classes.includes(c))) return false
   return isLimitedSatisfied(card, channel)
 }

@@ -9,7 +9,7 @@ const sampleCard: Card = {
   name: 'テストカード',
   nameKana: 'てすとかーど',
   type: 'liver',
-  class: 'sol',
+  classes: ['sol'],
   level: 1,
   power: 1000,
   colors: ['R'],

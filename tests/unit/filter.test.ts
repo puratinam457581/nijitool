@@ -19,7 +19,7 @@ function makeCard(overrides: Partial<Card> & { id: string }): Card {
     name: 'カード',
     nameKana: 'かーど',
     type: 'liver',
-    class: 'sol',
+    classes: ['sol'],
     level: 3,
     power: 5000,
     colors: ['R'],
@@ -112,14 +112,21 @@ describe('matchesFilter', () => {
     expect(matchesFilter(makeCard({ id: 'A', tags: ['ゲーマー'] }), filter, noOwned)).toBe(true)
     expect(matchesFilter(makeCard({ id: 'A', tags: ['歌'] }), filter, noOwned)).toBe(false)
   })
+
+  it('クラスで絞る：2クラスを持つチャンネルは、どちらのクラスで絞ってもひっかかる', () => {
+    const multiChannel = makeCard({ id: 'CH', type: 'channel', classes: ['luna', 'comet'] })
+    expect(matchesFilter(multiChannel, { ...DEFAULT_FILTER_STATE, classes: ['luna'] }, noOwned)).toBe(true)
+    expect(matchesFilter(multiChannel, { ...DEFAULT_FILTER_STATE, classes: ['comet'] }, noOwned)).toBe(true)
+    expect(matchesFilter(multiChannel, { ...DEFAULT_FILTER_STATE, classes: ['sol'] }, noOwned)).toBe(false)
+  })
 })
 
 describe('filterCards', () => {
   it('複数条件はすべて満たすカードだけ残す', () => {
     const cards = [
-      makeCard({ id: 'A', type: 'liver', class: 'sol' }),
-      makeCard({ id: 'B', type: 'liver', class: 'luna' }),
-      makeCard({ id: 'C', type: 'event', class: 'sol' }),
+      makeCard({ id: 'A', type: 'liver', classes: ['sol'] }),
+      makeCard({ id: 'B', type: 'liver', classes: ['luna'] }),
+      makeCard({ id: 'C', type: 'event', classes: ['sol'] }),
     ]
     const filter: FilterState = { ...DEFAULT_FILTER_STATE, types: ['liver'], classes: ['sol'] }
     expect(filterCards(cards, filter, noOwned).map((c) => c.id)).toEqual(['A'])

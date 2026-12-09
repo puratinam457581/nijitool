@@ -2,7 +2,7 @@
 // SVGを組み立ててから sharp で WebP に変換する（node-canvasのネイティブビルドを避けるため）。
 import sharp from 'sharp'
 import { cardAspectRatio } from '../../src/lib/cardLabels.ts'
-import type { Card, CardClass } from '../../src/types/card.ts'
+import type { Card, CardClass, Color } from '../../src/types/card.ts'
 
 const CLASS_COLOR: Record<CardClass, string> = {
   sol: '#E8457A',
@@ -11,11 +11,23 @@ const CLASS_COLOR: Record<CardClass, string> = {
   stella: '#F2B705',
 }
 
+/** src/theme.css の --color-nj-* と合わせた色。カラーカードの枠の色に使う */
+const COLOR_HEX: Record<Color, string> = {
+  R: '#e5333a',
+  O: '#f08a24',
+  Y: '#f5c518',
+  G: '#1ea86b',
+  B: '#1e88e5',
+  I: '#2f3c9e',
+  V: '#8e44ad',
+}
+
 const TYPE_LABEL: Record<Card['type'], string> = {
   liver: 'LIVER',
   event: 'EVENT',
   stage: 'STAGE',
   channel: 'CHANNEL',
+  color: 'COLOR',
 }
 
 /** 名前を最大2行・指定文字数で折り返す（収まらなければ末尾を…にする） */
@@ -38,7 +50,7 @@ function buildSvg(card: Card, rarity: string, width: number): string {
   // 画面側（object-cover）で大きく切り取られてガビガビに見えてしまう
   const [ratioW, ratioH] = cardAspectRatio(card.type).split('/').map(Number)
   const height = Math.round((width * ratioH) / ratioW)
-  const classColor = CLASS_COLOR[card.class]
+  const classColor = card.classes[0] ? CLASS_COLOR[card.classes[0]] : COLOR_HEX[card.colors[0]]
   const borderWidth = Math.max(2, Math.round(width * 0.03))
   const radius = Math.round(width * 0.04)
   const maxCharsPerLine = width >= 400 ? 10 : 7

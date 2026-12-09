@@ -1,12 +1,18 @@
 import { useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent, ReactNode } from 'react'
-import { CLASS_LABEL, PRINTING_KIND_LABEL, TYPE_LABEL } from '../../../../src/lib/cardLabels.ts'
-import { addCardImage } from '../api.ts'
-import type { CardClass, CardType, PrintingKind } from '../types'
+import { CLASS_LABEL, COLOR_LABEL, PRINTING_KIND_LABEL, TYPE_LABEL } from '../../../../src/lib/cardLabels.ts'
+import { addCardImage, addColorCardImage } from '../api.ts'
+import type { CardClass, CardType, Color, PrintingKind } from '../types'
 
-const ALL_TYPES: CardType[] = ['liver', 'event', 'stage', 'channel']
+const ALL_TYPES: CardType[] = ['liver', 'event', 'stage', 'channel', 'color']
 const ALL_CLASSES: CardClass[] = ['sol', 'luna', 'comet', 'stella']
 const ALL_PRINTING_KINDS: PrintingKind[] = ['normal', 'parallel', 'special', 'specialSigned']
+const ALL_COLORS: Color[] = ['R', 'O', 'Y', 'G', 'B', 'I', 'V']
+const NEW_CODE_OPTION = '__new__'
+
+function toggleClass(selected: CardClass[], cardClass: CardClass): CardClass[] {
+  return selected.includes(cardClass) ? selected.filter((c) => c !== cardClass) : [...selected, cardClass]
+}
 
 function readFileAsBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -29,10 +35,12 @@ export function NewCardScreen({
   onBack: () => void
   onCreated: (code: string, cardId: string) => void
 }) {
-  const [code, setCode] = useState(productCodes[0] ?? '')
+  const [code, setCode] = useState('')
+  const [isNewCode, setIsNewCode] = useState(productCodes.length === 0)
   const [cardId, setCardId] = useState('')
   const [type, setType] = useState<CardType>('liver')
-  const [cardClass, setCardClass] = useState<CardClass>('sol')
+  const [cardClasses, setCardClasses] = useState<CardClass[]>(['sol'])
+  const [color, setColor] = useState<Color>('R')
   const [printingKind, setPrintingKind] = useState<PrintingKind>('normal')
   const [file, setFile] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
@@ -49,7 +57,13 @@ export function NewCardScreen({
         ? '商品コードとカード番号が食い違っています'
         : null
 
-  const canSubmit = !!normalizedCode && !!normalizedCardId && !cardIdError && !!file && !submitting
+  const canSubmit =
+    !!normalizedCode &&
+    !!normalizedCardId &&
+    !cardIdError &&
+    !!file &&
+    !submitting &&
+    (type === 'color' || cardClasses.length > 0)
 
   function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
     const next = e.target.files?.[0] ?? null
@@ -67,14 +81,23 @@ export function NewCardScreen({
     setError(null)
     try {
       const imageBase64 = await readFileAsBase64(file)
-      const result = await addCardImage(normalizedCode, {
-        cardId: normalizedCardId,
-        type,
-        class: cardClass,
-        printingKind,
-        imageBase64,
-      })
-      onCreated(normalizedCode, result.cardId)
+      if (type === 'color') {
+        const result = await addColorCardImage(normalizedCode, {
+          cardId: normalizedCardId,
+          color,
+          imageBase64,
+        })
+        onCreated(normalizedCode, result.cardId)
+      } else {
+        const result = await addCardImage(normalizedCode, {
+          cardId: normalizedCardId,
+          type,
+          classes: cardClasses,
+          printingKind,
+          imageBase64,
+        })
+        onCreated(normalizedCode, result.cardId)
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -93,19 +116,55 @@ export function NewCardScreen({
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <Field label="商品コード">
-          <input
-            list="product-code-candidates"
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            placeholder="例: BP01"
-            className="w-48 rounded border border-gray-300 px-2 py-1"
-          />
-          <datalist id="product-code-candidates">
-            {productCodes.map((c) => (
-              <option key={c} value={c} />
-            ))}
-          </datalist>
-          <p className="mt-1 text-xs text-gray-400">まだ無いコードを入れると、新しい商品として作られます</p>
+          {isNewCode ? (
+            <>
+              <div className="flex items-center gap-2">
+                <input
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  placeholder="例: BP02"
+                  className="w-48 rounded border border-gray-300 px-2 py-1"
+                  autoFocus
+                />
+                {productCodes.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsNewCode(false)
+                      setCode('')
+                    }}
+                    className="text-xs text-indigo-600"
+                  >
+                    一覧から選ぶ
+                  </button>
+                )}
+              </div>
+              <p className="mt-1 text-xs text-gray-400">まだ無いコードなので、新しい商品として作られます</p>
+            </>
+          ) : (
+            <select
+              value={code}
+              onChange={(e) => {
+                if (e.target.value === NEW_CODE_OPTION) {
+                  setIsNewCode(true)
+                  setCode('')
+                } else {
+                  setCode(e.target.value)
+                }
+              }}
+              className="w-48 rounded border border-gray-300 px-2 py-1"
+            >
+              <option value="" disabled>
+                選択してください
+              </option>
+              {productCodes.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+              <option value={NEW_CODE_OPTION}>＋ 新しい商品コードを入力…</option>
+            </select>
+          )}
         </Field>
 
         <Field label="カード番号">
@@ -132,36 +191,62 @@ export function NewCardScreen({
           </select>
         </Field>
 
-        <Field label="クラス">
-          <select
-            value={cardClass}
-            onChange={(e) => setCardClass(e.target.value as CardClass)}
-            className="rounded border border-gray-300 px-2 py-1"
-          >
-            {ALL_CLASSES.map((c) => (
-              <option key={c} value={c}>
-                {CLASS_LABEL[c]}
-              </option>
-            ))}
-          </select>
-        </Field>
+        {type === 'color' ? (
+          <Field label="色">
+            <select
+              value={color}
+              onChange={(e) => setColor(e.target.value as Color)}
+              className="rounded border border-gray-300 px-2 py-1"
+            >
+              {ALL_COLORS.map((c) => (
+                <option key={c} value={c}>
+                  {COLOR_LABEL[c]}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-gray-400">
+              カラーカードは名前・クラス等を持たず、色だけで区別します。名前は色から自動で入ります
+            </p>
+          </Field>
+        ) : (
+          <Field label="クラス">
+            <div className="flex flex-wrap gap-3">
+              {ALL_CLASSES.map((c) => (
+                <label key={c} className="flex items-center gap-1 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={cardClasses.includes(c)}
+                    onChange={() => setCardClasses((prev) => toggleClass(prev, c))}
+                  />
+                  {CLASS_LABEL[c]}
+                </label>
+              ))}
+            </div>
+            <p className="mt-1 text-xs text-gray-400">
+              2つ以上選べます（例: チャンネルカードがルナ＋コメットの両方を持つ場合）
+            </p>
+          </Field>
+        )}
 
-        <Field label="印刷違いの種類">
-          <select
-            value={printingKind}
-            onChange={(e) => setPrintingKind(e.target.value as PrintingKind)}
-            className="rounded border border-gray-300 px-2 py-1"
-          >
-            {ALL_PRINTING_KINDS.map((k) => (
-              <option key={k} value={k}>
-                {PRINTING_KIND_LABEL[k]}
-              </option>
-            ))}
-          </select>
-          <p className="mt-1 text-xs text-gray-400">
-            既にあるカードにパラレル等を追加するときは、同じカード番号・違う印刷違いの種類で送信してください
-          </p>
-        </Field>
+        {type !== 'color' && (
+          <Field label="印刷違いの種類">
+            <select
+              value={printingKind}
+              onChange={(e) => setPrintingKind(e.target.value as PrintingKind)}
+              className="rounded border border-gray-300 px-2 py-1"
+            >
+              {ALL_PRINTING_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {PRINTING_KIND_LABEL[k]}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-gray-400">
+              既にあるカードにパラレル等を追加するときは、ここではなくそのカードの編集画面にある「＋
+              イラスト違いを登録」を使ってください
+            </p>
+          </Field>
+        )}
 
         <Field label="画像">
           <input ref={fileInputRef} type="file" accept="image/*" onChange={handleFileChange} className="text-sm" />

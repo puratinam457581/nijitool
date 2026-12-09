@@ -19,8 +19,12 @@ export interface Limited {
   value: string
 }
 
-/** カードの種類 */
-export type CardType = 'liver' | 'event' | 'stage' | 'channel'
+/**
+ * カードの種類。
+ * color（カラーカード）は2026-12-09追加。コスト・Lv・クラス等をほぼ持たず、`colors`に自分自身の色（1色）だけを持つ特殊なカード。
+ * メインデッキには入れられず（v1ではデッキ編成の対象外）、カード一覧での閲覧専用
+ */
+export type CardType = 'liver' | 'event' | 'stage' | 'channel' | 'color'
 
 /** クラス */
 export type CardClass = 'sol' | 'luna' | 'comet' | 'stella'
@@ -31,15 +35,22 @@ export type CardClass = 'sol' | 'luna' | 'comet' | 'stella'
  * - parallel: パラレル版
  * - special: 特別イラスト版（レアリティ表記は末尾に★、例: "SR★"）
  * - specialSigned: 特別イラスト＋サイン箔版（レアリティ表記は末尾に★★、例: "SR★★"）
+ * カラーカード（`sequence`で管理）には使わない
  */
 export type PrintingKind = 'normal' | 'parallel' | 'special' | 'specialSigned'
 
 /** 印刷違い（パラレル・特別イラスト版など）1件分 */
 export interface Printing {
-  /** カード番号に、版を表す印を付けた形。通常版は印を付けずカード番号そのまま。例: NJ-BP01-085 / NJ-BP01-085-S2 */
+  /** カード番号に、版を表す印を付けた形。通常版（1枚目）は印を付けずカード番号そのまま。例: NJ-BP01-085 / NJ-BP01-085-S2 */
   printingId: string
-  /** 版の種類。省略時は通常版（'normal'）として扱う */
+  /** 版の種類。省略時は通常版（'normal'）として扱う。カラーカードの印刷違いには付けない（`sequence`を使う） */
   kind?: PrintingKind
+  /**
+   * カラーカード専用：イラスト違いの連番（1, 2, 3…）。2026-12-09追加。
+   * カラーカードは`kind`の4種類に収まらないほど多数のイラスト違いが出る想定のため、種類ではなく連番で管理する。
+   * 1枚目はprintingIdにカード番号そのまま、2枚目以降は`-2`,`-3`…を付ける（`kind`は付けない）
+   */
+  sequence?: number
   /** 画面表示用のレアリティ文字列。まだ決まっていない（データ入力前の）印刷違いは省略できる */
   rarity?: string
   /** 画像を探すための鍵。現状は printingId と同じ値 */
@@ -54,12 +65,20 @@ export interface Card {
   /** 検索用の読み（ひらがな） */
   nameKana: string
   type: CardType
-  class: CardClass
+  /**
+   * クラス（0件以上）。2026-12-09変更: 単一の`class`から配列に変更。
+   * チャンネルカードは2クラス以上を持つものがある（例: ルナ＋コメット。そのチャンネルを選ぶと両クラスのカードを入れられる）。
+   * ライバー・イベント・ステージは通常1件。カラーカードはクラスを持たないため空配列
+   */
+  classes: CardClass[]
   /** ライバーのみ。0〜7 */
   level?: number
   /** ライバーのみ */
   power?: number
-  /** カード自身の色 */
+  /**
+   * カード自身の色。
+   * カラーカード（type:'color'）は、自分が表す色をここに1色だけ入れる（例: 赤のカラーカードなら`['R']`）
+   */
   colors: Color[]
   /** トリガーとして使える色。無ければ空配列。v1では絞り込み・強調表示に使わず、データとして持つだけ（v2の対戦機能向け。2026-12-07） */
   triggerColors: Color[]

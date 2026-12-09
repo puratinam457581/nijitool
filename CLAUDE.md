@@ -92,7 +92,9 @@
 
 - **カード番号（id）が唯一の目印**です（例: `NJ-BP01-045`）。4枚制限もデッキコードも、この番号で数えます。
 - パラレル版は別のカードにせず、1枚の中の「印刷違い（printings）」として持ちます。
-- 主な項目: `id, name, nameKana, type(liver/event/stage/channel), class(sol/luna/comet/stella), level, power, colors(R O Y G B I V の配列), triggerColors, tags, limited, irisOne, keywords, text, relatedLivers, products, reprintOf, printings[{printingId, rarity, image}]`
+- 主な項目: `id, name, nameKana, type(liver/event/stage/channel/color), classes(sol/luna/comet/stellaの配列), level, power, colors(R O Y G B I V の配列), triggerColors, tags, limited, irisOne, keywords, text, relatedLivers, products, reprintOf, printings[{printingId, kind/sequence, rarity, image}]`
+- **`classes`（2026-12-09追加）**: クラスは配列で持ちます。2クラス以上を同時に持つチャンネルカード（例: ルナ＋コメット）が登場したためです。このチャンネルを選んだデッキには、そのチャンネルが持つどのクラスのカードも入れられます（絞り込みも、どちらのクラスで絞ってもこのチャンネルがひっかかります）。将来3〜4クラスのチャンネルが出ても同じ仕組みで対応できます。ライバー・イベント・ステージは必ず1つ、カラーカードは空配列です。
+- **カラーカード（2026-12-09追加、`type: "color"`）**: コスト・Lv・パワー・クラスを持たず、色（`colors`に1つだけ）しか情報がありません。名前・読み仮名は色から自動で作ります（手入力しない）。イラスト違いは`kind`（通常/パラレル等）ではなく`printings[].sequence`という連番（1, 2, 3…）で管理します（種類分けでは足りないほど数が多くなる想定のため）。v1では、カード一覧には表示しますが、デッキ作成（絞り込み・7枚の収録枠）には組み込みません。
 - **`limited`（【限定】）の形**: `{ kind: "name" | "tag" | "selfTag"; value: string } | null`。条件が無いカードは `null`。
   - `kind: "name"`: `value` にはライバー名（自分自身や特定のライバーの名前）を入れます。そのデッキの**チャンネルカードの `relatedLivers`**（ライバー名の配列）に `value` が含まれているときだけ、そのデッキに入れられます。
   - `kind: "tag"`: `value` にはタグ名（`#` なし）を入れます。そのデッキの**チャンネルカードの `tags`** に `value` が含まれているときだけ、そのデッキに入れられます。

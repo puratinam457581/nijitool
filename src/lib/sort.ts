@@ -62,7 +62,7 @@ function compareBy(
     case 'color':
       return COLOR_ORDER.indexOf(a.colors[0]) - COLOR_ORDER.indexOf(b.colors[0])
     case 'class':
-      return CLASS_ORDER.indexOf(a.class) - CLASS_ORDER.indexOf(b.class)
+      return CLASS_ORDER.indexOf(a.classes[0]) - CLASS_ORDER.indexOf(b.classes[0])
     case 'rarity':
       return rarityRank(a.printings[0].rarity) - rarityRank(b.printings[0].rarity)
     case 'ownedCount':

@@ -6,6 +6,7 @@ export const TYPE_LABEL: Record<Card['type'], string> = {
   event: 'イベント',
   stage: 'ステージ',
   channel: 'チャンネル',
+  color: 'カラーカード',
 }
 
 export const CLASS_LABEL: Record<CardClass, string> = {
@@ -38,6 +39,38 @@ export const COLOR_LABEL: Record<Color, string> = {
   V: '紫',
 }
 
+/** 色の読み（ひらがな）。カラーカードの name/nameKana を自動で作るのに使う */
+export const COLOR_NAME_KANA: Record<Color, string> = {
+  R: 'あか',
+  O: 'だいだい',
+  Y: 'き',
+  G: 'みどり',
+  B: 'あお',
+  I: 'あい',
+  V: 'むらさき',
+}
+
+/** 色の背景色（Tailwindクラス）。ColorDots・カラーカードの表示で共通に使う */
+export const COLOR_BG: Record<Color, string> = {
+  R: 'bg-nj-r',
+  O: 'bg-nj-o',
+  Y: 'bg-nj-y',
+  G: 'bg-nj-g',
+  B: 'bg-nj-b',
+  I: 'bg-nj-i',
+  V: 'bg-nj-v',
+}
+
+/** カラーカードの名前。名前欄を持たないため、自分の色から自動で作る（例: 赤→「赤」） */
+export function colorCardName(color: Color): string {
+  return COLOR_LABEL[color]
+}
+
+/** カラーカードの読み仮名。名前と同様、自分の色から自動で作る */
+export function colorCardNameKana(color: Color): string {
+  return COLOR_NAME_KANA[color]
+}
+
 export const PRINTING_KIND_LABEL: Record<PrintingKind, string> = {
   normal: '通常',
   parallel: 'パラレル',
@@ -45,9 +78,14 @@ export const PRINTING_KIND_LABEL: Record<PrintingKind, string> = {
   specialSigned: '特別イラスト＋サイン',
 }
 
-/** 印刷違いの表示用の短い文字列。レアリティが決まっていれば優先し、無ければ版の種類を出す */
+/**
+ * 印刷違いの表示用の短い文字列。レアリティが決まっていれば優先し、
+ * 無ければカラーカード（連番管理）は「イラスト${連番}」、それ以外は版の種類を出す
+ */
 export function printingDisplayLabel(printing: Printing): string {
-  return printing.rarity ?? PRINTING_KIND_LABEL[printing.kind ?? 'normal']
+  if (printing.rarity !== undefined) return printing.rarity
+  if (printing.sequence !== undefined) return `イラスト${printing.sequence}`
+  return PRINTING_KIND_LABEL[printing.kind ?? 'normal']
 }
 
 /** カード画像のCSS aspect-ratio用の値。チャンネルだけ実物が横長なので縦横を入れ替える */

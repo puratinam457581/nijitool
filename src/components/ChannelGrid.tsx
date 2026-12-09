@@ -28,12 +28,16 @@ export function ChannelGrid({ channels, onSelect, onViewDetail }: ChannelGridPro
   // チャンネルカードの増加を見据えた絞り込み（docs指示書 2026-12-06 項目3）。名前で部分一致検索する
   const searched = useMemo(() => searchCards(channels, keyword), [channels, keyword])
   const filteredChannels = useMemo(
-    () => (selectedClasses.length === 0 ? searched : searched.filter((channel) => selectedClasses.includes(channel.class))),
+    () =>
+      selectedClasses.length === 0
+        ? searched
+        : searched.filter((channel) => channel.classes.some((c) => selectedClasses.includes(c))),
     [searched, selectedClasses],
   )
+  // 2クラス以上を持つチャンネルは、どちらのクラスの区分にも重複して出す（絞り込みでどちらを選んでも引っかかるように）
   const groups = CLASS_ORDER.map((cardClass) => ({
     cardClass,
-    channels: filteredChannels.filter((channel) => channel.class === cardClass),
+    channels: filteredChannels.filter((channel) => channel.classes.includes(cardClass)),
   })).filter((group) => group.channels.length > 0)
 
   return (
