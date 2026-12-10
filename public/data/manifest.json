@@ -1,14 +1,14 @@
 {
-  "version": "2026.12.09",
-  "updatedAt": "2026-12-09T13:19:29.161Z",
+  "version": "2026.12.10",
+  "updatedAt": "2026-12-10T05:24:45.389Z",
   "salt": "UdpymHZWFc85s2Dx5jODJg==",
   "pbkdf2": {
     "iterations": 600000,
     "hash": "SHA-256"
   },
   "keyCheck": {
-    "iv": "TZ+ul+4fTmAtRRSL",
-    "ciphertext": "gsXLfvhU+61XXnnZaOmNAK/0EJGl/9HQp2fsrEkbzkYW+g=="
+    "iv": "N1NL9vN6pjLTnhpY",
+    "ciphertext": "9XjKpmPXVJ+gQKRCIdHVyy6mrCQN1zel809CEhO9SfijrA=="
   },
   "products": [
     {
@@ -17,9 +17,9 @@
       "releaseDate": "2026-12-26",
       "cardCount": 105,
       "cardsFile": "products/BP01-cards.enc",
-      "cardsHash": "42353a33c6cacef976fe7f0077cd6b3872084bd855065afa46463d6ca3a0c130",
+      "cardsHash": "997541ad337e87bb5b0dbfc80ee9d4b8a057a17a5af4f9c0958df83b85a99980",
       "imagesFile": "products/BP01-images.enc",
-      "imagesHash": "1437e6ab7b31326a8b248b5b80d9023651691ce5f9c7ba5bfce68cdd6fe7f535"
+      "imagesHash": "eef478b9a5d4edb49ca5cac684bd97bd0697a64bcf05166e6407e0f7f582f61e"
     },
     {
       "id": "SD01",
@@ -27,9 +27,9 @@
       "releaseDate": "2026-12-26",
       "cardCount": 16,
       "cardsFile": "products/SD01-cards.enc",
-      "cardsHash": "f402aa37ae415e18ac648f652ad5157e3fabc31bb36dffd9b5c6ee098d25db87",
+      "cardsHash": "eb44446fee5c84aab2f85a2a76f5ad2709bacba66588e7375c1f50a05e7b2696",
       "imagesFile": "products/SD01-images.enc",
-      "imagesHash": "1586616703f0b89717cb7ade39a167f3e38786336144ecb2c450bb9431de94e4"
+      "imagesHash": "9faf65c278a90285e26e88103584b5f5b40a7e83b91dc3e2ec14c1f484c1992e"
     },
     {
       "id": "SD02",
@@ -37,9 +37,9 @@
       "releaseDate": "2026-12-26",
       "cardCount": 16,
       "cardsFile": "products/SD02-cards.enc",
-      "cardsHash": "9674b66aea1aded6df2aa35e5ced01e2be3993669d4e6ac6d41c68ca776ea1ac",
+      "cardsHash": "b3b86c6c34dede3aff755fc13530f5274f32661c4516d3566f923ffc4fe164ab",
       "imagesFile": "products/SD02-images.enc",
-      "imagesHash": "e8b3a5a987393cf643913bdb66f1a1d199a10229479f32cadfa86cf8b9ead6e3"
+      "imagesHash": "f0f7568ba0e62f643edca180dfd874576818e1de70fc6acc44849a6158c95d85"
     },
     {
       "id": "SD03",
@@ -47,9 +47,9 @@
       "releaseDate": "2026-12-26",
       "cardCount": 16,
       "cardsFile": "products/SD03-cards.enc",
-      "cardsHash": "02247c601b430f5bd5984755bc3d9321b1b78f5822017670a08719648d4a64ed",
+      "cardsHash": "e7fd909083fcfcd9a70f00666678e876e0b68d6b2fb3a84a64d968c2f2043fba",
       "imagesFile": "products/SD03-images.enc",
-      "imagesHash": "500c83d4d8113fe2fde550d37e7f0ef6d75a63c3a0f919ebd1475c2efc63ef41"
+      "imagesHash": "6bfc653f0e5be3105473856f7625cb0b86271323f3ca97f4fd3b9802a85c8dc0"
     },
     {
       "id": "SD04",
@@ -57,9 +57,9 @@
       "releaseDate": "2026-12-26",
       "cardCount": 16,
       "cardsFile": "products/SD04-cards.enc",
-      "cardsHash": "bbe931cc6c499440cb6a384429bc2dfed86bc37e668fc00e3feaf11ffb8dc34e",
+      "cardsHash": "e0bf18a0763a5dcd50a9a14dbc09b9404f4989d3d6fbd09f2681203746fd2e58",
       "imagesFile": "products/SD04-images.enc",
-      "imagesHash": "74b77dc28c86d85a38555c08ea9e77f8361c179e078f019479cd2beffd80b3e2"
+      "imagesHash": "4a8b4488fd3336151eff5773575043aa0f6a88243a87c268efda7fa0dc359460"
     }
   ]
 }
