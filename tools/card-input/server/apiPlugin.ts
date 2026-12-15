@@ -25,6 +25,8 @@ import {
   writeStatus,
 } from './store.ts'
 import type { Card, CardClass, CardType, Color, PrintingKind } from '../src/types'
+import { pendingEffect, revision } from '../src/lib/battleSuggestions.ts'
+import { definitionErrors } from '../../../src/lib/battle/definition.ts'
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   const text = JSON.stringify(body)
@@ -55,6 +57,42 @@ interface Route {
 }
 
 const routes: Route[] = [
+  {
+    method: 'GET',
+    pattern: /^\/api\/battle-review$/,
+    handler: async (_req, res) => {
+      const products = await Promise.all((await listProductCodes()).map(readProductDetail))
+      sendJson(res, 200, products.flatMap(product => product.cards.filter(pendingEffect).map(card => ({
+        code: product.code, id: card.id, revision: revision(card), reason: card.battle?.note ?? '',
+      }))))
+    },
+  },
+  {
+    method: 'PUT',
+    pattern: /^\/api\/battle-review$/,
+    handler: async (req, res) => {
+      const entries = await readJsonBody(req) as { code: string; id: string; revision: string; battle: Card['battle'] }[]
+      if (!Array.isArray(entries)) return sendError(res, 400, '配列で指定してください')
+      const results = []
+      for (const entry of entries) {
+        try {
+          const product = await readProductDetail(entry.code)
+          const card = product.cards.find(item => item.id === entry.id)
+          if (!card || !pendingEffect(card) || revision(card) !== entry.revision) throw new Error('更新済みのため保留')
+          const definition = entry.battle
+          if (!definition || (definition.status === 'none' && definition.effects.length)) throw new Error('登録状態を確認してください')
+          const errors = definitionErrors(definition.effects.length ? { ...definition, status: 'ready' } : definition)
+          if (!['ready', 'none', 'missing', 'ruling'].includes(definition.status)) throw new Error('登録状態を確認してください')
+          if (errors.length) throw new Error(errors.join('／'))
+          await writeCard(entry.code, { ...card, battle: entry.battle }, card)
+          results.push({ id: entry.id, saved: true })
+        } catch (error) {
+          results.push({ id: entry?.id, saved: false, reason: String(error) })
+        }
+      }
+      sendJson(res, 200, results)
+    },
+  },
   {
     method: 'GET',
     pattern: /^\/api\/products$/,
@@ -119,12 +157,19 @@ const routes: Route[] = [
     method: 'PUT',
     pattern: /^\/api\/products\/([^/]+)\/cards\/([^/]+)$/,
     handler: async (req, res, [code, cardId]) => {
-      const body = (await readJsonBody(req)) as Card
+      const { previous, ...body } = (await readJsonBody(req)) as Card & { previous?: Card }
       if (body.id !== cardId) {
         sendError(res, 400, 'カード番号が一致しません')
         return
       }
-      await writeCard(code, body)
+      if (body.battle) {
+        const errors = definitionErrors(body.battle)
+        if (errors.length) {
+          sendError(res, 400, errors.join('／'))
+          return
+        }
+      }
+      await writeCard(code, body, previous)
       sendJson(res, 200, { ok: true })
     },
   },

@@ -46,6 +46,20 @@ async function fetchBinary(url: string): Promise<Uint8Array> {
   return new Uint8Array(await res.arrayBuffer())
 }
 
+async function fetchImages(product: ManifestProduct) {
+  const base = import.meta.env.BASE_URL + 'data/'
+  if (!product.imageParts?.length) return fetchBinary(base + product.imagesFile)
+  const chunks = await Promise.all(product.imageParts.map(part => fetchBinary(base + part)))
+  const bytes = new Uint8Array(chunks.reduce((sum, part) => sum + part.length, 0))
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.length
+  }
+  if (await sha256Hex(bytes) !== product.imagesHash) throw new Error('分割画像の検証に失敗しました。再読み込みしてください。')
+  return bytes
+}
+
 function base64ToBlob(base64: string, mimeType: string): Blob {
   const binary = atob(base64)
   const bytes = new Uint8Array(binary.length)
@@ -90,7 +104,7 @@ async function syncProduct(
       // カードは変わっていないが画像だけ変わった場合、printingIdを知るために保存済みカードを使う
       cards = await db.cards.where('products').equals(product.id).toArray()
     }
-    const encrypted = await fetchBinary(`${import.meta.env.BASE_URL}data/${product.imagesFile}`)
+    const encrypted = await fetchImages(product)
     const json = await decryptText(key, encrypted)
     const imageMap = JSON.parse(json) as Record<string, { small: string; large: string }>
     const rows = Object.entries(imageMap).map(([printingId, { small, large }]) => ({
@@ -130,7 +144,7 @@ async function removeStaleProducts(currentProductIds: Set<string>): Promise<void
         await db.ownedCounts.bulkDelete(printingIds)
         await db.cards.delete(card.id)
       } else {
-        await db.cards.update(card.id, { products: remainingProducts })
+        await db.cards.put({ ...card, products: remainingProducts })
       }
     }
     await db.images.delete(coverImageKey(staleId))

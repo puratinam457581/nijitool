@@ -20,6 +20,8 @@ import { getDeck, saveDeck } from '../lib/decks'
 import { DEFAULT_FILTER_STATE, countActiveConditions, filterCards, type FilterState } from '../lib/filter'
 import { getImageUrl } from '../lib/images'
 import { checkDeck, isCandidate, canAddCard } from '../lib/ruleCheck'
+import { battleStatus } from '../lib/battle/definition'
+import { deckProblems } from '../lib/battle/state'
 import { searchCards } from '../lib/search'
 import { getSettings, type DeckOrientation } from '../lib/settings'
 import { useSettings } from '../lib/settingsContext'
@@ -72,6 +74,8 @@ function copyLimitFor(card: Card): number {
   return card.irisOne ? 1 : 4
 }
 
+const playableInBattle = (card: Card) => ['none', 'ready'].includes(battleStatus(card))
+
 interface DeckEditScreenProps {
   deckId: string
   onBack: () => void
@@ -80,6 +84,7 @@ interface DeckEditScreenProps {
 export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
   const [deck, setDeck] = useState<Deck | null>(null)
   const [cards, setCards] = useState<Card[]>([])
+  const [battleOnly, setBattleOnly] = useState(false)
   const [products, setProducts] = useState<ProductMetaRow[]>([])
   const [ownedCounts, setOwnedCounts] = useState<OwnedCountRow[]>([])
   const [isChannelDialogOpen, setIsChannelDialogOpen] = useState(false)
@@ -149,7 +154,7 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
     return map
   }, [ownedCounts])
 
-  const channels = useMemo(() => cards.filter((card) => card.type === 'channel'), [cards])
+  const channels = useMemo(() => cards.filter((card) => card.type === 'channel' && (!battleOnly || playableInBattle(card))), [cards, battleOnly])
   const channel = deck?.channelId ? (cardsById.get(deck.channelId) ?? null) : null
   const channelPrinting = channel
     ? channel.printings.find((p) => p.printingId === deck?.channelPrintingId) ?? channel.printings[0]
@@ -216,11 +221,11 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
   }, [deck, cardsById])
 
   const candidateCards = useMemo(() => {
-    const base = cards.filter((card) => isCandidate(channel, card))
+    const base = cards.filter((card) => isCandidate(channel, card) && (!battleOnly || playableInBattle(card)))
     const searched = searchCards(base, searchKeyword)
     const filtered = filterCards(searched, filterState, ownedCountByPrintingId)
     return sortCards(filtered, sortOption, settings.secondarySortCriterion, ownedCountByPrintingId)
-  }, [cards, channel, ownedCountByPrintingId, searchKeyword, filterState, sortOption, settings.secondarySortCriterion])
+  }, [cards, channel, ownedCountByPrintingId, searchKeyword, filterState, sortOption, settings.secondarySortCriterion, battleOnly])
 
   const activeConditionCount = countActiveConditions(filterState)
 
@@ -299,6 +304,7 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
 
   async function setCardCount(card: Card, nextCount: number, printingId?: string) {
     if (!deck) return
+    if (battleOnly && !playableInBattle(card) && nextCount > (deckCountByCardId.get(card.id) ?? 0)) return
     const clamped = Math.max(0, nextCount)
     const existingIndex = deck.cards.findIndex((entry) => entry.cardId === card.id)
     let nextCards: DeckCardEntry[]
@@ -359,7 +365,7 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
     const currentCount = currentEntry?.count ?? 0
     const otherTotal = totalCount - currentCount
     const remainingCapacity = Math.max(0, MAIN_DECK_SIZE - otherTotal)
-    const maxCount = isCandidate(channel, card) ? Math.min(copyLimitFor(card), remainingCapacity) : currentCount
+    const maxCount = isCandidate(channel, card) && (!battleOnly || playableInBattle(card)) ? Math.min(copyLimitFor(card), remainingCapacity) : currentCount
     return {
       countControl: {
         count: currentCount,
@@ -377,6 +383,7 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
 
   const selectedCard = selectedCardId ? (cardsById.get(selectedCardId) ?? null) : null
   const quickAddCard = quickAddCardId ? (cardsById.get(quickAddCardId) ?? null) : null
+  const battleIssues = battleOnly ? deckProblems(deck, cards) : []
 
   return (
     <div className="flex h-full flex-col bg-background">
@@ -546,6 +553,15 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
             </div>
             <Segmented value={displayMode} options={DISPLAY_MODE_OPTIONS} onChange={setDisplayMode} />
           </div>
+          <label className="flex items-center gap-2 text-sm font-bold">
+            <input type="checkbox" checked={battleOnly} onChange={(event) => setBattleOnly(event.target.checked)} />対戦用の候補だけを表示
+          </label>
+          {battleOnly && <details className="rounded border border-border p-2 text-sm">
+            <summary className="cursor-pointer font-bold">このデッキの対戦チェック</summary>
+            {battleIssues.length
+              ? <ul className="ml-5 list-disc">{battleIssues.map((problem, index) => <li key={index}>{problem}</li>)}</ul>
+              : <p>対戦に使えます。</p>}
+          </details>}
 
           <AnalysisPanel
             cards={deck.cards}

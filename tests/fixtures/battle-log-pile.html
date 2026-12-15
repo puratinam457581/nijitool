@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ログ60枚の表示確認</title>
+    <link rel="stylesheet" href="/src/index.css">
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module">
+      import { createElement } from 'react'
+      import { createRoot } from 'react-dom/client'
+      import { BattleLogPileDialog } from '/src/components/BattleLogPileDialog.tsx'
+      import { addPiece, makeState } from '/src/lib/battle/state.ts'
+      import { dummyCard } from './battle.ts'
+
+      const cards = Array.from({ length: 60 }, (_, index) => dummyCard(index + 1))
+      const state = makeState(cards, ['練習デッキ', '相手'], 0, 1)
+      for (const card of cards) {
+        addPiece(state, 0, 'log', { cardId: card.id, printingId: card.printings[0].printingId })
+      }
+      const image = 'data:image/webp;base64,UklGRj4AAABXRUJQVlA4IDIAAADwAgCdASocACgAPm02l0ikIyIhJWgAgA2JaQAAKUNt8AD++PeAoQn3N4OMCRfhAAAAAA=='
+      const root = createRoot(document.getElementById('root'))
+      root.render(createElement(BattleLogPileDialog, {
+        state,
+        side: 0,
+        source: async () => image,
+        onClose: () => root.unmount(),
+      }))
+    </script>
+  </body>
+</html>

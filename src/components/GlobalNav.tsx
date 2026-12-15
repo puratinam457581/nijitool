@@ -1,13 +1,14 @@
-// 部品: グローバルナビ（CONTENTS.md 1-3）。HOME/CARDS/DECKS/GUIDE/SETTINGSの5項目（対戦はv2のため項目に無く、トップ画面のFEATURESに「準備中」として表示する）
-import { BookOpen, Home, Layers, LayoutGrid, Settings as SettingsIcon } from 'lucide-react'
+// 部品: グローバルナビ（CONTENTS.md 1-3）。
+import { BookOpen, Home, Layers, LayoutGrid, Settings as SettingsIcon, Swords } from 'lucide-react'
 import { Logo } from './Logo'
 
-export type NavTab = 'home' | 'cards' | 'decks' | 'guide' | 'settings'
+export type NavTab = 'home' | 'cards' | 'decks' | 'battle' | 'guide' | 'settings'
 
 const NAV_ITEMS: { value: NavTab; label: string; icon: typeof Home }[] = [
   { value: 'home', label: 'HOME', icon: Home },
   { value: 'cards', label: 'CARDS', icon: LayoutGrid },
   { value: 'decks', label: 'DECKS', icon: Layers },
+  { value: 'battle', label: 'BATTLE', icon: Swords },
   { value: 'guide', label: 'GUIDE', icon: BookOpen },
   { value: 'settings', label: 'SETTINGS', icon: SettingsIcon },
 ]
@@ -49,7 +50,7 @@ export function GlobalNavTabBar({ active, onNavigate }: GlobalNavProps) {
     // env(safe-area-inset-bottom)は対応端末では実際の安全領域ぶんに、無い場合は0になるので、
     // max()でその場合も最低限の余白（0.5rem）を確保する
     <nav className="flex shrink-0 border-t border-border bg-surface pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:hidden">
-      {NAV_ITEMS.map(({ value, label, icon: Icon }) => (
+      {NAV_ITEMS.filter(({ value }) => value !== 'battle').map(({ value, label, icon: Icon }) => (
         <button
           key={value}
           type="button"

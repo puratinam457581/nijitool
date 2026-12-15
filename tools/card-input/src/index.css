@@ -1,1 +1,9 @@
 @import "tailwindcss";
+@import "../../../src/theme.css";
+@source "../../../src/components/BattleBoard.tsx";
+@source "../../../src/components/BattleCardImage.tsx";
+@source "../../../src/components/BattleChoices.tsx";
+@source "../../../src/components/BattleLog.tsx";
+@source "../../../src/components/BattleLogPileDialog.tsx";
+@source "../../../src/lib/cardLabels.ts";
+@source "../../../src/screens/BattleScreen.tsx";

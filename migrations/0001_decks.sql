@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS deck_sync (
+  owner TEXT PRIMARY KEY,
+  revision INTEGER NOT NULL,
+  data TEXT NOT NULL
+);

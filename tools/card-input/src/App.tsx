@@ -15,6 +15,7 @@ import { NewProductScreen } from './screens/NewProductScreen.tsx'
 import { ProductEditScreen } from './screens/ProductEditScreen.tsx'
 import { cardStatus } from './lib/cardStatus.ts'
 import type { Candidates, Card, InputStatus, ProductDetail } from './types'
+import { BattleSetup } from '../../../src/screens/BattleScreen.tsx'
 
 type Screen =
   | { view: 'list' }
@@ -23,6 +24,11 @@ type Screen =
   | { view: 'newProduct' }
   | { view: 'editProduct'; code: string }
   | { view: 'deploy' }
+  | { view: 'battle' }
+
+async function localBattleImage(card: Card, printingId: string): Promise<string | null> {
+  return card.products[0] ? '/raw-image/' + encodeURIComponent(card.products[0]) + '/' + encodeURIComponent(printingId) : null
+}
 
 export default function App() {
   const [products, setProducts] = useState<ProductDetail[] | null>(null)
@@ -44,6 +50,13 @@ export default function App() {
     loadAll().catch((e) => setLoadError(e instanceof Error ? e.message : String(e)))
     refreshCandidates().catch((e) => setLoadError(e instanceof Error ? e.message : String(e)))
   }, [loadAll, refreshCandidates])
+
+  useEffect(() => {
+    if (screen.view !== 'list') return
+    const refresh = () => loadAll().catch(error => setLoadError(String(error)))
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [screen.view, loadAll])
 
   const activeProduct = useMemo(() => {
     if (screen.view !== 'edit' || !products) return null
@@ -72,7 +85,8 @@ export default function App() {
   }, [activeProduct, screen])
 
   async function handleSave(code: string, card: Card, status: InputStatus) {
-    await saveCard(code, card)
+    const previous = products?.find(product => product.code === code)?.cards.find(item => item.id === card.id)
+    await saveCard(code, card, previous)
     await saveStatusApi(code, card.id, status)
     setProducts((prev) =>
       prev?.map((p) =>
@@ -150,12 +164,24 @@ export default function App() {
     return <DeployScreen onBack={() => setScreen({ view: 'list' })} />
   }
 
+  if (screen.view === 'battle') {
+    return <main className="flex h-dvh flex-col overflow-hidden">
+      <div className="shrink-0 px-3 pt-2">
+        <button className="rounded border border-gray-300 px-3 py-1 text-sm" type="button" onClick={() => setScreen({ view: 'list' })}>カード一覧に戻る</button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-auto">
+        <BattleSetup cards={products.flatMap((product) => product.cards)} decks={[]} local imageSource={localBattleImage} />
+      </div>
+    </main>
+  }
+
   if (screen.view === 'edit' && activeProduct && activeCard) {
     return (
       <CardEditScreen
         key={`${activeProduct.code}:${activeCard.id}`}
         code={activeProduct.code}
         card={activeCard}
+        catalog={products.flatMap(product => product.cards)}
         status={activeProduct.status[activeCard.id]}
         nextUnenteredCardId={nextUnenteredCardId}
         candidates={candidates}
@@ -177,6 +203,7 @@ export default function App() {
       onNewProduct={() => setScreen({ view: 'newProduct' })}
       onEditProduct={(code) => setScreen({ view: 'editProduct', code })}
       onDeploy={() => setScreen({ view: 'deploy' })}
+      onBattle={() => setScreen({ view: 'battle' })}
     />
   )
 }

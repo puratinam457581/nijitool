@@ -13,6 +13,7 @@ export interface ManifestProduct {
   cardsHash: string
   /** 画像の暗号化ファイルへの相対パス */
   imagesFile: string
+  imageParts?: string[]
   /** imagesFileの中身のsha256（hex） */
   imagesHash: string
 }

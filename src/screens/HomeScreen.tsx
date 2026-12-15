@@ -37,7 +37,7 @@ interface FeatureItem {
 const FEATURES: FeatureItem[] = [
   { no: '01', title: 'カードリスト', body: '全カードを検索・絞り込み。所持枚数も記録できる', target: 'cards', reverse: false, shot: 'list' },
   { no: '02', title: 'デッキ制作', body: 'チャンネルを選んで50枚を組む。ルールは自動でチェック', target: 'decks', reverse: true, shot: 'deck' },
-  { no: '03', title: '対戦', body: '組んだデッキで対戦', target: null, reverse: false, shot: 'battle' },
+  { no: '03', title: '一人回し', body: 'PCで両側を操作して対戦', target: 'battle', reverse: false, shot: 'battle' },
   { no: '04', title: '使い方', body: 'はじめての方へ。ひと通りの使い方をまとめて紹介', target: 'guide', reverse: true, shot: 'guide' },
 ]
 

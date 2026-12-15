@@ -92,6 +92,7 @@ class NijitoolDB extends Dexie {
   images!: EntityTable<ImageRow, 'printingId'>
   ownedCounts!: EntityTable<OwnedCountRow, 'printingId'>
   decks!: EntityTable<Deck, 'id'>
+  deckSync!: EntityTable<{ id: 'main'; decks: Deck[] }, 'id'>
   settings!: EntityTable<SettingsRow, 'id'>
   mistakeNotes!: EntityTable<MistakeNoteRow, 'id'>
   changeNotes!: EntityTable<ChangeNoteRow, 'id'>
@@ -118,6 +119,8 @@ class NijitoolDB extends Dexie {
     this.version(5).stores({
       changeNotes: 'id, cardId',
     })
+    // 同期時の差分比較用に、前回の同期内容を端末に保持する。
+    this.version(6).stores({ deckSync: 'id' })
   }
 }
 

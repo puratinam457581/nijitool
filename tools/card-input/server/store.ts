@@ -1,7 +1,7 @@
 // private-data/ の読み書き（カード入力ページのAPIが使う）。
 // private-data/ 自体は .gitignore で除外されており、公開リポジトリには入らない。
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
@@ -23,7 +23,9 @@ import { isCardEntered } from '../src/lib/cardStatus.ts'
 
 const HERE = fileURLToPath(new URL('.', import.meta.url))
 export const REPO_ROOT = path.resolve(HERE, '..', '..', '..')
-export const PRIVATE_DATA_ROOT = path.join(REPO_ROOT, 'private-data')
+export const PRIVATE_DATA_ROOT = process.env.NIJITOOL_INPUT_DATA_ROOT
+  ? path.resolve(process.env.NIJITOOL_INPUT_DATA_ROOT)
+  : path.join(REPO_ROOT, 'private-data')
 export const PRODUCTS_ROOT = path.join(PRIVATE_DATA_ROOT, 'products')
 export const INPUT_DATA_ROOT = path.join(PRIVATE_DATA_ROOT, 'input-data')
 
@@ -198,7 +200,20 @@ export async function coverImageFile(code: string): Promise<string | null> {
   }
 }
 
-export async function writeCard(code: string, card: Card): Promise<void> {
+const pendingWrites = new Map<string, Promise<void>>()
+
+export async function writeCard(code: string, card: Card, previous?: Card): Promise<void> {
+  const running = pendingWrites.get(code) ?? Promise.resolve()
+  const next = running.catch(() => {}).then(() => saveCardVersion(code, card, previous))
+  pendingWrites.set(code, next)
+  try {
+    await next
+  } finally {
+    if (pendingWrites.get(code) === next) pendingWrites.delete(code)
+  }
+}
+
+async function saveCardVersion(code: string, card: Card, previous?: Card) {
   assertSafeSegment(code)
   const file = cardsFile(code)
   const cards = await readJson<Card[]>(file, [])
@@ -206,8 +221,26 @@ export async function writeCard(code: string, card: Card): Promise<void> {
   if (index === -1) {
     throw new Error(`カードが見つかりません: ${card.id}`)
   }
+  const current = cards[index]
+  // 印刷違いの追加は画像を選んだ時点で保存されるため、同じ追加分を許容する。
+  const sameContent = (a: Card, b: Card) => JSON.stringify({ ...a, printings: [] }) === JSON.stringify({ ...b, printings: [] })
+  const changedPrintings = current.printings.some(printing => {
+    const before = previous?.printings.find(item => item.printingId === printing.printingId)
+    return before ? JSON.stringify(before) !== JSON.stringify(printing) : !card.printings.some(item => item.printingId === printing.printingId)
+  })
+  if (previous && (!sameContent(current, previous) || changedPrintings) && JSON.stringify(current) !== JSON.stringify(card)) {
+    throw new Error('別の作業でカードが更新されました。入力内容を控えてから再読み込みしてください。')
+  }
+  if (current.battle && JSON.stringify(current.battle) !== JSON.stringify(card.battle)) {
+    const dir = path.join(INPUT_DATA_ROOT, 'battle-history', code)
+    await writeJson(path.join(dir, Date.now() + '-' + crypto.randomUUID() + '.json'), {
+      id: current.id, battle: current.battle, text: current.text,
+    })
+  }
   cards[index] = card
-  await writeJson(file, cards)
+  const temporary = file + '.' + crypto.randomUUID() + '.tmp'
+  await writeJson(temporary, cards)
+  await rename(temporary, file)
 }
 
 export async function writeStatus(code: string, cardId: string, value: InputStatus): Promise<void> {

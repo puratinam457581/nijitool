@@ -30,11 +30,11 @@ export function fetchProductDetail(code: string): Promise<ProductDetail> {
   return request(`/api/products/${encodeURIComponent(code)}`)
 }
 
-export function saveCard(code: string, card: Card): Promise<void> {
+export function saveCard(code: string, card: Card, previous?: Card): Promise<void> {
   return request(`/api/products/${encodeURIComponent(code)}/cards/${encodeURIComponent(card.id)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(card),
+    body: JSON.stringify({ ...card, previous }),
   })
 }
 

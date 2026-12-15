@@ -11,6 +11,7 @@ import { listMistakeNotes } from '../lib/mistakeNotes'
 import { useSettings } from '../lib/settingsContext'
 import { type DeckOrientation, type Settings } from '../lib/settings'
 import { SORT_CRITERION_LABEL, type SecondarySortCriterion, type SortCriterion } from '../lib/sort'
+import { DeckSync } from '../components/DeckSync'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Footer } from '../components/Footer'
 import { OptionButton } from '../components/OptionButton'
@@ -153,6 +154,7 @@ export function SettingsScreen({ onBackupExported, onOpenMistakeNotes, onOpenCha
         <h2 className="text-lg font-bold text-text-main">設定</h2>
 
         <div className="mt-4">
+          {import.meta.env.VITE_GOOGLE_CLIENT_ID && <SettingsRow title="デッキ同期"><DeckSync /></SettingsRow>}
           <SettingsRow title="機能の表示">
             <div className="flex flex-col gap-3">
               {FEATURE_TOGGLES.map(({ key, label }) => (

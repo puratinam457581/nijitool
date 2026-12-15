@@ -1,3 +1,5 @@
+import type { BattleDefinition } from '../lib/battle/definition'
+
 // カードデータの型定義（docs/仕様_カードデータ.md が正）
 
 /** 7色 */
@@ -92,6 +94,8 @@ export interface Card {
   keywords: string[]
   /** 効果テキスト。【】付きの決まった表記のまま保存する */
   text: string
+  /** 一人回しで使う実行定義。未登録の既存カードも読み込める */
+  battle?: BattleDefinition
   /** 関連するライバーの名前（カード番号ではない）。ライバー以外の種類のカードにも持たせられる */
   relatedLivers: string[]
   /** 収録されている商品（弾）コード */

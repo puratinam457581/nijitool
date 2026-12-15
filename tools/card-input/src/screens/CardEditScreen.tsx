@@ -22,8 +22,12 @@ import { BracketButtons } from '../components/BracketButtons.tsx'
 import { ChipListField } from '../components/ChipListField.tsx'
 import { ColorButtons } from '../components/ColorButtons.tsx'
 import { LimitedEditor } from '../components/LimitedEditor.tsx'
+import { EffectSuggestions } from '../components/EffectSuggestions'
+import { effectSource } from '../lib/battleSuggestions'
 import { normalizeCard, parseNumberInput } from '../lib/normalizeCard.ts'
 import { validateCard } from '../lib/validateCard.ts'
+import { BattleEffectEditor } from '../components/BattleEffectEditor.tsx'
+import { definitionErrors } from '../../../../src/lib/battle/definition.ts'
 import type { Candidates, Card, CardClass, CardType, Color, InputStatus, Printing, PrintingKind } from '../types'
 
 const KEYWORD_CANDIDATES = ['ブロッカー']
@@ -72,6 +76,7 @@ function readFileAsBase64(file: File): Promise<string> {
 export function CardEditScreen({
   code,
   card: initialCard,
+  catalog,
   status: initialStatus,
   nextUnenteredCardId,
   candidates,
@@ -84,6 +89,7 @@ export function CardEditScreen({
 }: {
   code: string
   card: Card
+  catalog: Card[]
   status: InputStatus | undefined
   nextUnenteredCardId: string | null
   candidates: Candidates
@@ -95,6 +101,8 @@ export function CardEditScreen({
   onNavigate: (cardId: string) => void
 }) {
   const [card, setCard] = useState<Card>(initialCard)
+  const confirmedSource = useRef(effectSource(initialCard))
+  const needsCheck = effectSource(card) !== confirmedSource.current && !!card.battle && ['ready', 'none'].includes(card.battle.status)
   const [status, setStatus] = useState<InputStatus>(initialStatus ?? { needsReview: false, memo: '' })
   const [editingKind, setEditingKind] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -280,6 +288,9 @@ export function CardEditScreen({
     setSaveError(null)
     try {
       const normalized = normalizeCard(card)
+      if (needsCheck && normalized.battle) {
+        normalized.battle = { ...normalized.battle, status: 'missing', note: '本文・条件変更後の再確認 ' + (normalized.battle.note ?? '') }
+      }
       if (normalized.type === 'liver' && normalized.name && !knownLiverNames.has(normalized.name)) {
         await addLiverCandidate(normalized.name, normalized.nameKana)
       }
@@ -312,7 +323,7 @@ export function CardEditScreen({
     }
   }
 
-  const canSave = result.errors.length === 0 && !saving
+  const canSave = result.errors.length === 0 && (!card.battle || !definitionErrors(card.battle).length) && !saving
 
   return (
     <div className="mx-auto max-w-6xl p-4 pb-24">
@@ -607,6 +618,13 @@ export function CardEditScreen({
             onRemoveTemplate={(label) => void removeBracketTemplate(label)}
           />
         </Field>
+
+        {needsCheck && <p role="status">本文または条件が変わりました。効果を再確認するまで未実装として保存します。</p>}
+        <EffectSuggestions card={card} catalog={catalog} onChange={battle => update({ battle })} />
+        <BattleEffectEditor card={needsCheck && card.battle ? { ...card, battle: { ...card.battle, status: 'missing' } } : card} onChange={battle => {
+          confirmedSource.current = effectSource(card)
+          update({ battle })
+        }} />
 
         <Field label="関わるライバー">
           {card.type === 'channel' && (

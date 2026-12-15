@@ -7,6 +7,7 @@ const MAX_COPIES = 4
 
 export type ViolationCode =
   | 'NO_CHANNEL'
+  | 'INVALID_CHANNEL'
   | 'COUNT_SHORT'
   | 'COUNT_OVER'
   | 'OVER_FOUR'
@@ -14,6 +15,7 @@ export type ViolationCode =
   | 'LIMITED'
   | 'IRIS_ONE'
   | 'CHANNEL_IN_MAIN'
+  | 'COLOR_IN_MAIN'
   | 'UNKNOWN_CARD'
 
 export interface Violation {
@@ -90,12 +92,15 @@ function countByCardId(entries: DeckCardEntry[]): CardCount[] {
 /** デッキの違反の一覧を返す。違反がなければ空の配列 */
 export function checkDeck(deck: Deck, cards: Card[]): Violation[] {
   const cardsById = new Map(cards.map((card) => [card.id, card]))
-  const channel = deck.channelId ? (cardsById.get(deck.channelId) ?? null) : null
+  const channelCard = deck.channelId ? cardsById.get(deck.channelId) : undefined
+  const channel = channelCard?.type === 'channel' ? channelCard : null
   const counts = countByCardId(deck.cards)
   const violations: Violation[] = []
 
   if (!deck.channelId) {
     violations.push({ code: 'NO_CHANNEL', message: 'チャンネルが選ばれていません', cardIds: [] })
+  } else if (!channel) {
+    violations.push({ code: 'INVALID_CHANNEL', message: 'チャンネル枠に有効なチャンネルカードがありません', cardIds: [deck.channelId] })
   }
 
   const totalCount = counts.reduce((sum, entry) => sum + entry.count, 0)
@@ -124,11 +129,11 @@ export function checkDeck(deck: Deck, cards: Card[]): Violation[] {
     }
   }
 
-  if (deck.channelId) {
+  if (channel) {
     const classMismatchIds: string[] = []
     for (const { cardId } of counts) {
       const card = cardsById.get(cardId)
-      if (!card || card.type === 'channel') continue
+      if (!card || card.type === 'channel' || card.type === 'color') continue
       if (channel && !card.classes.some((c) => channel.classes.includes(c))) classMismatchIds.push(cardId)
     }
     if (classMismatchIds.length > 0) {
@@ -141,7 +146,7 @@ export function checkDeck(deck: Deck, cards: Card[]): Violation[] {
 
     for (const { cardId } of counts) {
       const card = cardsById.get(cardId)
-      if (!card || card.type === 'channel') continue
+      if (!card || card.type === 'channel' || card.type === 'color') continue
       if (!isLimitedSatisfied(card, channel)) {
         violations.push({
           code: 'LIMITED',
@@ -171,6 +176,11 @@ export function checkDeck(deck: Deck, cards: Card[]): Violation[] {
       message: 'チャンネルカードはメインデッキに入れられません',
       cardIds: channelInMainIds,
     })
+  }
+
+  const colorInMainIds = counts.filter(({ cardId }) => cardsById.get(cardId)?.type === 'color').map(({ cardId }) => cardId)
+  if (colorInMainIds.length) {
+    violations.push({ code: 'COLOR_IN_MAIN', message: 'カラーカードはメインデッキに入れられません', cardIds: colorInMainIds })
   }
 
   const unknownCardIds = counts.filter(({ cardId }) => !cardsById.has(cardId)).map(({ cardId }) => cardId)

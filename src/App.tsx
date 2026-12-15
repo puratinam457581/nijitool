@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { BackupReminderBanner } from './components/BackupReminderBanner'
 import { CenteredPanel } from './components/CenteredPanel'
 import { GlobalNavHeader, GlobalNavTabBar, type NavTab } from './components/GlobalNav'
@@ -19,8 +19,8 @@ import { MistakeNotesScreen } from './screens/MistakeNotesScreen'
 import { PasswordScreen } from './screens/PasswordScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
 
-// CONTENTS.md 1-3 グローバルナビ：HOME/CARDS/DECKS/GUIDE/SETTINGSの5項目（対戦は【v2】のためナビに無い）
 type Tab = NavTab
+const BattleScreen = lazy(() => import('./screens/BattleScreen').then((module) => ({ default: module.BattleScreen })))
 
 function App() {
   return (
@@ -126,6 +126,7 @@ function AppContent() {
               onImportDeck={handleDeckImported}
             />
           )}
+          {tab === 'battle' && <Suspense fallback={<p className="p-4">対戦画面を読み込み中…</p>}><BattleScreen /></Suspense>}
           {tab === 'guide' && <GuideScreen />}
           {tab === 'settings' && (
             <SettingsScreen
