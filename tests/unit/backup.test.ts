@@ -84,4 +84,18 @@ describe('backup', () => {
       'このファイルはバックアップとして読み込めません',
     )
   })
+
+  it('未対応の版や壊れたデッキを復元する前に拒否する', async () => {
+    const existing = await createDeck(null)
+    const backup = await buildBackup()
+    const future = { ...backup, version: 999 }
+    const damaged = { ...backup, decks: [{ ...existing, cards: [{ cardId: 'broken' }] }] }
+
+    expect(() => parseBackupFile(JSON.stringify(future))).toThrow('バックアップの版には対応していません')
+    expect(() => parseBackupFile(JSON.stringify(damaged))).toThrow('不足または不正な項目')
+    await expect(restoreBackup(future)).rejects.toThrow('バックアップの版には対応していません')
+    const duplicate = { ...backup, decks: [existing, existing] }
+    await expect(restoreBackup(duplicate)).rejects.toThrow('不足または不正な項目')
+    expect(await db.decks.get(existing.id)).toEqual(existing)
+  })
 })

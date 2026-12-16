@@ -28,6 +28,8 @@ export interface ProductMetaRow {
   releaseDate: string
   cardsHash: string
   imagesHash: string
+  /** この商品から実際に取得したカード番号。旧キャッシュでは初回のみ再取得して記録する。 */
+  cardIds?: string[]
 }
 
 /** 復号済みの画像（Blobで保存） */

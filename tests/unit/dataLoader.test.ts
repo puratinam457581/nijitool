@@ -4,6 +4,7 @@ import {
   encryptKeyCheck,
   encryptText as nodeEncryptText,
   randomSalt,
+  sha256Hex,
   toBase64,
 } from '../../scripts/lib/crypto.ts'
 import { db } from '../../src/lib/db'
@@ -33,10 +34,9 @@ const sampleCard: Card = {
   printings: [{ printingId: 'NJ-T01-001-N', rarity: 'C', image: 'NJ-T01-001-N' }],
 }
 
-async function buildManifestAndFiles() {
-  const salt = randomSalt()
+async function buildManifestAndFiles(cards: Card[] = [sampleCard], salt = randomSalt()) {
   const key = await nodeDeriveKey(PASSWORD, salt)
-  const cardsEncrypted = await nodeEncryptText(key, JSON.stringify([sampleCard]))
+  const cardsEncrypted = await nodeEncryptText(key, JSON.stringify(cards))
   const imageMap = {
     'NJ-T01-001-N': {
       small: Buffer.from('small-image').toString('base64'),
@@ -57,11 +57,11 @@ async function buildManifestAndFiles() {
         id: 'T01',
         name: 'テスト弾',
         releaseDate: '2026-01-01',
-        cardCount: 1,
+        cardCount: cards.length,
         cardsFile: 'products/T01-cards.enc',
-        cardsHash: 'hash-cards-v1',
+        cardsHash: await sha256Hex(cardsEncrypted),
         imagesFile: 'products/T01-images.enc',
-        imagesHash: 'hash-images-v1',
+        imagesHash: await sha256Hex(imagesEncrypted),
       },
     ],
   }
@@ -134,7 +134,7 @@ describe('syncCardData', () => {
     const savedImage = await db.images.get('NJ-T01-001-N')
     expect(savedImage?.small).toBeInstanceOf(Blob)
     const savedMeta = await db.productMeta.get('T01')
-    expect(savedMeta?.cardsHash).toBe('hash-cards-v1')
+    expect(savedMeta?.cardsHash).toBe(manifest.products[0].cardsHash)
   })
 
   it('ハッシュが変わっていない弾は再取得しない', async () => {
@@ -148,6 +148,78 @@ describe('syncCardData', () => {
     const cardCount = await syncCardData(key!, manifest)
     expect(cardCount).toBe(1)
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('後から処理する商品で画像の取得に失敗しても、既存のカードと版をすべて保持する', async () => {
+    const first = await buildManifestAndFiles()
+    stubFetch(first.files)
+    const key = (await deriveAndStoreKey(PASSWORD, first.manifest))!
+    await syncCardData(key, first.manifest)
+
+    const salt = Uint8Array.from(Buffer.from(first.manifest.salt, 'base64'))
+    const update = await buildManifestAndFiles([{ ...sampleCard, name: '更新後' }], salt)
+    const otherProduct = {
+      ...update.manifest.products[0],
+      id: 'T02',
+      cardsFile: 'products/T02-cards.enc',
+      imagesFile: 'products/T02-images.enc',
+    }
+    update.manifest.products.push(otherProduct)
+    update.files['/data/products/T02-cards.enc'] = update.files['/data/products/T01-cards.enc']
+    stubFetch(update.files)
+    await expect(syncCardData(key, update.manifest)).rejects.toThrow('T02-images.enc')
+    expect(await db.cards.get(sampleCard.id)).toMatchObject({ name: sampleCard.name })
+    expect(await db.productMeta.get('T01')).toMatchObject({ cardsHash: first.manifest.products[0].cardsHash })
+    expect(await db.productMeta.get('T02')).toBeUndefined()
+    expect(await db.manifestMeta.get('main')).toMatchObject({ keyCheck: first.manifest.keyCheck })
+  })
+
+  it('同じ商品から削除されたカードは旧キャッシュでも一覧から消え、所持枚数は保持する', async () => {
+    const first = await buildManifestAndFiles()
+    stubFetch(first.files)
+    const key = (await deriveAndStoreKey(PASSWORD, first.manifest))!
+    await syncCardData(key, first.manifest)
+    const oldMeta = (await db.productMeta.get('T01'))!
+    delete oldMeta.cardIds
+    await db.productMeta.put(oldMeta)
+    await db.ownedCounts.put({ printingId: sampleCard.printings[0].printingId, count: 2 })
+
+    const update = await buildManifestAndFiles([], Uint8Array.from(Buffer.from(first.manifest.salt, 'base64')))
+    stubFetch(update.files)
+    expect(await syncCardData(key, update.manifest)).toBe(0)
+    expect(await db.cards.get(sampleCard.id)).toBeUndefined()
+    expect(await db.images.get(sampleCard.printings[0].printingId)).toBeUndefined()
+    expect(await db.ownedCounts.get(sampleCard.printings[0].printingId)).toMatchObject({ count: 2 })
+  })
+
+  it('一方の商品から削除されても、もう一方の商品から引き続き取得できるカードは保持する', async () => {
+    const first = await buildManifestAndFiles()
+    const product2 = { ...first.manifest.products[0], id: 'T02' }
+    first.manifest.products.push(product2)
+    stubFetch(first.files)
+    const key = (await deriveAndStoreKey(PASSWORD, first.manifest))!
+    await syncCardData(key, first.manifest)
+    expect(await db.cards.get(sampleCard.id)).toMatchObject({ products: ['T01', 'T02'] })
+
+    const update = await buildManifestAndFiles([], Uint8Array.from(Buffer.from(first.manifest.salt, 'base64')))
+    update.manifest.products.push(product2)
+    stubFetch(update.files)
+    expect(await syncCardData(key, update.manifest)).toBe(1)
+    expect(await db.cards.get(sampleCard.id)).toMatchObject({ products: ['T02'] })
+    expect(await db.images.get(sampleCard.printings[0].printingId)).toBeDefined()
+  })
+
+  it('配信の切り替わりで別の版のカードファイルを取得しても、その内容を保存しない', async () => {
+    const first = await buildManifestAndFiles()
+    stubFetch(first.files)
+    const key = (await deriveAndStoreKey(PASSWORD, first.manifest))!
+    await syncCardData(key, first.manifest)
+
+    const update = await buildManifestAndFiles([{ ...sampleCard, name: '更新後' }], Uint8Array.from(Buffer.from(first.manifest.salt, 'base64')))
+    stubFetch(first.files)
+    await expect(syncCardData(key, update.manifest)).rejects.toThrow('カードデータが更新中')
+    expect(await db.cards.get(sampleCard.id)).toMatchObject({ name: sampleCard.name })
+    expect(await db.manifestMeta.get('main')).toMatchObject({ keyCheck: first.manifest.keyCheck })
   })
 
   it('manifestから無くなった弾（ダミーカードなど）は、カード・画像・所持枚数・弾の取得状況を端末から消す', async () => {

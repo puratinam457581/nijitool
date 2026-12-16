@@ -143,9 +143,14 @@ export function SettingsScreen({ onBackupExported, onOpenMistakeNotes, onOpenCha
 
   async function handleConfirmRestore() {
     if (!pendingRestore) return
-    await restoreBackup(pendingRestore)
+    const backup = pendingRestore
     setPendingRestore(null)
-    window.location.reload()
+    try {
+      await restoreBackup(backup)
+      window.location.reload()
+    } catch (error) {
+      setRestoreError(error instanceof Error ? error.message : 'バックアップを復元できませんでした')
+    }
   }
 
   return (
@@ -353,7 +358,7 @@ export function SettingsScreen({ onBackupExported, onOpenMistakeNotes, onOpenCha
 
       {pendingRestore && (
         <ConfirmDialog
-          message="今のデッキと所持枚数を、バックアップの内容に置き換えます。よろしいですか？"
+          message="今のデッキ・所持枚数・誤りメモと、バックアップに含まれる設定を置き換えます。よろしいですか？"
           confirmLabel="置き換える"
           tone="danger"
           onConfirm={() => void handleConfirmRestore()}

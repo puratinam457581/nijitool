@@ -1,7 +1,7 @@
 // カードデータの読み込み統括処理（docs/仕様_暗号化.md が正）。
 // manifest取得 → 保存済み鍵の確認 → 変わった弾だけ再取得・復号・保存、までを担当する。
 // Reactに依存しない（テストしやすくするため）。UI側は src/hooks/useCardDataBootstrap.ts を使う。
-import { db } from './db'
+import { db, type ImageRow, type ProductMetaRow } from './db'
 import { decryptText, deriveKey, fromBase64, sha256Hex, validateKeyCheck } from './crypto'
 import { coverImageKey } from './imageKeys'
 import type { Manifest, ManifestProduct } from '../types/manifest'
@@ -56,7 +56,6 @@ async function fetchImages(product: ManifestProduct) {
     bytes.set(chunk, offset)
     offset += chunk.length
   }
-  if (await sha256Hex(bytes) !== product.imagesHash) throw new Error('分割画像の検証に失敗しました。再読み込みしてください。')
   return bytes
 }
 
@@ -82,108 +81,155 @@ function normalizeLegacyCard(raw: unknown): Card {
   return card
 }
 
-async function syncProduct(
-  key: CryptoKey,
-  product: ManifestProduct,
-  previousHash: { cardsHash?: string; imagesHash?: string } | undefined,
-): Promise<number> {
-  const needsCards = previousHash?.cardsHash !== product.cardsHash
-  const needsImages = previousHash?.imagesHash !== product.imagesHash
+interface PreparedProduct {
+  meta: ProductMetaRow & { cardIds: string[] }
+  cards: Card[] | null
+  images: ImageRow[]
+}
 
+async function prepareProduct(key: CryptoKey, product: ManifestProduct, previous?: ProductMetaRow): Promise<PreparedProduct> {
   let cards: Card[] | null = null
-
-  if (needsCards) {
+  if (previous?.cardsHash !== product.cardsHash || previous.cardIds === undefined) {
     const encrypted = await fetchBinary(`${import.meta.env.BASE_URL}data/${product.cardsFile}`)
+    if (await sha256Hex(encrypted) !== product.cardsHash) throw new Error('カードデータが更新中です。再読み込みしてください。')
     const json = await decryptText(key, encrypted)
     cards = (JSON.parse(json) as unknown[]).map(normalizeLegacyCard)
-    await db.cards.bulkPut(cards)
   }
 
-  if (needsImages) {
-    if (!cards) {
-      // カードは変わっていないが画像だけ変わった場合、printingIdを知るために保存済みカードを使う
-      cards = await db.cards.where('products').equals(product.id).toArray()
-    }
+  let images: ImageRow[] = []
+  if (previous?.imagesHash !== product.imagesHash) {
     const encrypted = await fetchImages(product)
+    if (await sha256Hex(encrypted) !== product.imagesHash) throw new Error('画像データが更新中です。再読み込みしてください。')
     const json = await decryptText(key, encrypted)
     const imageMap = JSON.parse(json) as Record<string, { small: string; large: string }>
-    const rows = Object.entries(imageMap).map(([printingId, { small, large }]) => ({
+    images = Object.entries(imageMap).map(([printingId, { small, large }]) => ({
       printingId,
       small: base64ToBlob(small, 'image/webp'),
       large: base64ToBlob(large, 'image/webp'),
     }))
-    await db.images.bulkPut(rows)
   }
 
-  await db.productMeta.put({
-    id: product.id,
-    name: product.name,
-    releaseDate: product.releaseDate,
-    cardsHash: product.cardsHash,
-    imagesHash: product.imagesHash,
-  })
-
-  return product.cardCount
+  return {
+    meta: {
+      id: product.id,
+      name: product.name,
+      releaseDate: product.releaseDate,
+      cardsHash: product.cardsHash,
+      imagesHash: product.imagesHash,
+      cardIds: cards?.map(card => card.id) ?? previous?.cardIds ?? [],
+    },
+    cards,
+    images,
+  }
 }
 
-/**
- * manifestに無くなった弾（商品）のデータを端末から消す。
- * 商品が1つでも残っているカードは消さず、products欄からその弾のIDだけ外す
- */
-async function removeStaleProducts(currentProductIds: Set<string>): Promise<void> {
-  const storedMeta = await db.productMeta.toArray()
-  const staleIds = storedMeta.map((meta) => meta.id).filter((id) => !currentProductIds.has(id))
+function mergePrintings(cards: Card[]): Card['printings'] {
+  return [...new Map(cards.flatMap(card => card.printings).map(printing => [printing.printingId, printing])).values()]
+}
 
-  for (const staleId of staleIds) {
-    const affectedCards = await db.cards.where('products').equals(staleId).toArray()
-    for (const card of affectedCards) {
-      const remainingProducts = card.products.filter((id) => currentProductIds.has(id))
-      if (remainingProducts.length === 0) {
-        const printingIds = card.printings.map((p) => p.printingId)
-        await db.images.bulkDelete(printingIds)
-        await db.ownedCounts.bulkDelete(printingIds)
-        await db.cards.delete(card.id)
-      } else {
-        await db.cards.put({ ...card, products: remainingProducts })
-      }
+/** 商品ごとの配信内容を基準に、端末のカード一覧と画像を揃える。 */
+async function saveCatalog(previous: ProductMetaRow[], prepared: PreparedProduct[]) {
+  const stored = await db.cards.toArray()
+  const cardsById = new Map(stored.map(card => [card.id, card]))
+  const productsByCardId = new Map<string, string[]>()
+  const updatedCards = new Map<string, Card[]>()
+  const unchangedIds = new Set<string>()
+  const retainedProducts = new Set(prepared.map(product => product.meta.id))
+
+  for (const product of prepared) {
+    for (const id of product.meta.cardIds) {
+      const products = productsByCardId.get(id) ?? []
+      products.push(product.meta.id)
+      productsByCardId.set(id, products)
+      if (!product.cards) unchangedIds.add(id)
     }
-    await db.images.delete(coverImageKey(staleId))
-    await db.productMeta.delete(staleId)
+    for (const card of product.cards ?? []) {
+      const variants = updatedCards.get(card.id) ?? []
+      variants.push(card)
+      updatedCards.set(card.id, variants)
+    }
   }
+
+  const nextCards: Card[] = []
+  for (const [id, products] of productsByCardId) {
+    const old = cardsById.get(id)
+    const updates = updatedCards.get(id) ?? []
+    const latest = updates.at(-1) ?? old
+    if (!latest) continue
+    const variants = old && unchangedIds.has(id) ? [old, ...updates] : updates
+    nextCards.push({ ...latest, products, printings: variants.length > 0 ? mergePrintings(variants) : latest.printings })
+  }
+
+  const updated = nextCards.filter(card => {
+    const old = cardsById.get(card.id)
+    return !old || updatedCards.has(card.id) || old.products.join(',') !== card.products.join(',')
+  })
+  const removed = stored.filter(card => !productsByCardId.has(card.id))
+  const usedImages = new Set(nextCards.flatMap(card => card.printings.flatMap(printing => [printing.printingId, printing.image])))
+  const staleProducts = previous.filter(product => !retainedProducts.has(product.id))
+  const staleImageIds = removed.flatMap(card => card.printings.flatMap(printing => [printing.printingId, printing.image]))
+  const removedProductOwnedIds = removed
+    .filter(card => card.products.every(id => !retainedProducts.has(id)))
+    .flatMap(card => card.printings.map(printing => printing.printingId))
+  const coverIds = new Set(prepared.map(product => coverImageKey(product.meta.id)))
+  const images = prepared.flatMap(product => product.images).filter(row =>
+    usedImages.has(row.printingId) || coverIds.has(row.printingId))
+
+  await db.cards.bulkDelete(removed.map(card => card.id))
+  await db.cards.bulkPut(updated)
+  await db.images.bulkDelete([
+    ...staleImageIds.filter(id => !usedImages.has(id)),
+    ...staleProducts.map(product => coverImageKey(product.id)),
+  ])
+  await db.images.bulkPut(images)
+  await db.ownedCounts.bulkDelete(removedProductOwnedIds.filter(id => !usedImages.has(id)))
+  await db.productMeta.bulkDelete(staleProducts.map(product => product.id))
+  await db.productMeta.bulkPut(prepared.map(product => product.meta))
 }
 
-/**
- * manifestの内容に合わせて、変わった弾だけ再取得・復号し、端末に保存する。
- * manifestから無くなった弾（ダミーカードなど）は端末からも消す。保存後のカード総数を返す。
- */
+/** 取得・検証がすべて完了してから、カタログと版情報を一括で更新する。 */
 export async function syncCardData(
   key: CryptoKey,
   manifest: Manifest,
   onProgress?: (progress: LoadProgress) => void,
 ): Promise<number> {
-  await removeStaleProducts(new Set(manifest.products.map((product) => product.id)))
-
+  const [previousMeta, previousProducts] = await db.transaction('r', db.manifestMeta, db.productMeta, () =>
+    Promise.all([db.manifestMeta.get('main'), db.productMeta.toArray()]),
+  )
+  const previousById = new Map(previousProducts.map(product => [product.id, product]))
+  const prepared: PreparedProduct[] = []
   const total = manifest.products.length
-  let done = 0
-  let cardCount = 0
-
   for (const product of manifest.products) {
-    onProgress?.({ done, total, label: `カードデータを準備しています（${product.name}）` })
-    const previous = await db.productMeta.get(product.id)
-    cardCount += await syncProduct(key, product, previous)
-    done += 1
-    onProgress?.({ done, total, label: `カードデータを準備しています（${product.name}）` })
+    const label = `カードデータを準備しています（${product.name}）`
+    onProgress?.({ done: prepared.length, total, label })
+    prepared.push(await prepareProduct(key, product, previousById.get(product.id)))
+    onProgress?.({ done: prepared.length, total, label })
   }
 
-  await db.manifestMeta.put({
-    id: 'main',
-    version: manifest.version,
-    updatedAt: manifest.updatedAt,
-    salt: manifest.salt,
-    keyCheck: manifest.keyCheck,
-  })
+  return db.transaction('rw', [db.cards, db.images, db.ownedCounts, db.productMeta, db.manifestMeta], async () => {
+    const currentMeta = await db.manifestMeta.get('main')
+    const currentProducts = await db.productMeta.toArray()
+    if (JSON.stringify(currentMeta) !== JSON.stringify(previousMeta)
+      || JSON.stringify(currentProducts) !== JSON.stringify(previousProducts)) {
+      const nextVersionAlreadySaved = currentMeta?.updatedAt === manifest.updatedAt
+        && currentMeta?.keyCheck.ciphertext === manifest.keyCheck.ciphertext
+        && currentProducts.length === total && prepared.every(product => currentProducts.some(saved =>
+          saved.id === product.meta.id && saved.cardsHash === product.meta.cardsHash
+          && saved.imagesHash === product.meta.imagesHash && saved.cardIds !== undefined))
+      if (nextVersionAlreadySaved) return db.cards.count()
+      throw new Error('別のタブでカードデータが更新されました。再読み込みしてください。')
+    }
 
-  return cardCount
+    await saveCatalog(previousProducts, prepared)
+    await db.manifestMeta.put({
+      id: 'main',
+      version: manifest.version,
+      updatedAt: manifest.updatedAt,
+      salt: manifest.salt,
+      keyCheck: manifest.keyCheck,
+    })
+    return db.cards.count()
+  })
 }
 
 /** sha256のhex文字列を作る（主にテスト・検証用） */
