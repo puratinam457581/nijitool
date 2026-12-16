@@ -1,8 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { BackupReminderBanner } from './components/BackupReminderBanner'
-import { CenteredPanel } from './components/CenteredPanel'
+import { ScreenSkeleton } from './components/ScreenSkeleton'
 import { GlobalNavHeader, GlobalNavTabBar, type NavTab } from './components/GlobalNav'
-import { Logo } from './components/Logo'
 import { Toast } from './components/Toast'
 import { useCardDataBootstrap } from './hooks/useCardDataBootstrap'
 import { useToast } from './hooks/useToast'
@@ -57,13 +56,7 @@ function AppContent() {
 
   switch (state.phase) {
     case 'checking':
-      return (
-        <CenteredPanel>
-          <div className="flex flex-col items-center">
-            <Logo />
-          </div>
-        </CenteredPanel>
-      )
+      return <ScreenSkeleton />
     case 'password':
       return (
         <PasswordScreen
@@ -126,7 +119,7 @@ function AppContent() {
               onImportDeck={handleDeckImported}
             />
           )}
-          {tab === 'battle' && <Suspense fallback={<p className="p-4">対戦画面を読み込み中…</p>}><BattleScreen /></Suspense>}
+          {tab === 'battle' && <Suspense fallback={<ScreenSkeleton />}><BattleScreen /></Suspense>}
           {tab === 'guide' && <GuideScreen />}
           {tab === 'settings' && (
             <SettingsScreen
@@ -143,7 +136,7 @@ function AppContent() {
         <div className="flex h-dvh flex-col">
           <BackupReminderBanner />
           <GlobalNavHeader active={tab} onNavigate={handleNavigate} />
-          <div className="min-h-0 flex-1">{mainContent}</div>
+          <div className="workspace min-h-0 flex-1">{mainContent}</div>
           <GlobalNavTabBar active={tab} onNavigate={handleNavigate} />
           <Toast message={toastMessage} />
         </div>

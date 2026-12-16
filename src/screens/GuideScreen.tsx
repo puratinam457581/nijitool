@@ -37,7 +37,7 @@ const SECTIONS: GuideSection[] = [
   },
   {
     title: '8. データを守る',
-    body: '所持枚数やデッキは、この端末の中だけに保存されます。設定画面の「バックアップ」から、ときどき書き出して保存しておくと、万が一データが消えても読み込みで元に戻せます。',
+    body: 'デッキと所持枚数はこの端末に保存されます。設定でGoogleログインして同期すると、ほかの端末でもデッキを使えます。所持枚数は同期されないため、端末を移す前に「バックアップ」から書き出してください。',
   },
   {
     title: '9. カードデータの誤りを見つけたら',
@@ -50,7 +50,7 @@ export function GuideScreen() {
     <div className="flex h-full flex-col overflow-y-auto bg-background">
       <div className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:px-6">
         <h1 className="mb-6 font-display text-2xl font-extrabold italic text-primary">使い方</h1>
-        <div className="flex flex-col gap-6">
+        <div className="guide-list">
           {SECTIONS.map((section) => (
             <section key={section.title}>
               <h2 className="mb-1 text-base font-bold text-text-main">{section.title}</h2>

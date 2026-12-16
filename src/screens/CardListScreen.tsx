@@ -1,5 +1,6 @@
 // CONTENTS.md 5-02 カード一覧（一覧画面本体・カード詳細・絞り込み・並べ替え・チャンネル選択）
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { ScreenSkeleton } from '../components/ScreenSkeleton'
 import { ChevronDown, ChevronLeft, Search, X } from 'lucide-react'
 import { CLASS_LABEL } from '../lib/cardLabels'
 import { db, type OwnedCountRow, type ProductMetaRow } from '../lib/db'
@@ -243,7 +244,7 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
   }
 
   if (cards === null) {
-    return <p className="p-6 text-text-muted">読み込み中…</p>
+    return <ScreenSkeleton />
   }
 
   // 商品を選ぶ前（参考ツールの「商品を選ぶ」画面に配置を合わせた入口）。検索・絞り込みはここには出さない

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { ScreenSkeleton } from '../components/ScreenSkeleton'
 import { ArrowLeft, ArrowRight, ClipboardPaste, Layers, Maximize, Minimize, Swords } from 'lucide-react'
 import { BattleBoard } from '../components/BattleBoard'
 import { BattleCardImage, indexedBattleImage, type BattleImageSource } from '../components/BattleCardImage'
@@ -260,7 +261,7 @@ export function BattleScreen() {
     return () => { active = false }
   }, [])
   return <div className="h-full overflow-auto bg-background">
-    {data ? <BattleSetup {...data} /> : <p className="p-4">{error ? '対戦用データの読み込みに失敗しました。' : '対戦用データを読み込み中…'}</p>}
+    {data ? <BattleSetup {...data} /> : error ? <p role="alert" className="p-4">対戦用データの読み込みに失敗しました。</p> : <ScreenSkeleton />}
   </div>
 }
 

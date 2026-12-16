@@ -28,7 +28,7 @@ export function ProductSelector({ products, cardCountByProductId, totalCardCount
       >
         <span className="flex flex-col gap-0.5">
           <span className="text-lg font-bold">すべてのカードを見る</span>
-          <span className="text-sm text-white/80">商品（弾）を問わず、収録されている全カードをまとめて見る（{totalCardCount}枚）</span>
+          <span className="text-sm text-white/80">全{totalCardCount}枚から検索・絞り込み</span>
         </span>
         <ChevronRight className="size-6 shrink-0" />
       </button>
@@ -74,10 +74,10 @@ function ProductTile({
   }, [product.id])
 
   return (
-    <button type="button" onClick={onClick} className="group flex flex-col gap-2 text-left">
-      <span className="block overflow-hidden rounded-lg shadow-[0_6px_16px_rgba(11,43,76,0.18)] transition-transform group-hover:-translate-y-1" style={{ aspectRatio: '3 / 2' }}>
+    <button type="button" onClick={onClick} className="product-tile group flex flex-col gap-2 text-left">
+      <span className="block w-full overflow-hidden rounded-lg" style={{ aspectRatio: '3 / 2' }}>
         {coverUrl ? (
-          <img src={coverUrl} alt={product.name} className="h-full w-full object-cover" />
+          <img src={coverUrl} alt="" className="h-full w-full object-cover transition-transform group-hover:scale-105" />
         ) : (
           <span className="flex h-full w-full items-center justify-center bg-sky-light font-latin text-xs font-bold text-text-muted">
             {product.id}

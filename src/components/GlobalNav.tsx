@@ -25,16 +25,17 @@ export function GlobalNavHeader({ active, onNavigate }: GlobalNavProps) {
       <button type="button" onClick={() => onNavigate('home')} className="shrink-0">
         <Logo />
       </button>
-      <nav className="flex gap-6">
-        {NAV_ITEMS.map(({ value, label }) => (
+      <nav className="tabs flex" aria-label="メイン">
+        {NAV_ITEMS.map(({ value, label, icon: Icon }) => (
           <button
-            key={value}
+            key={value} aria-current={active === value ? 'page' : undefined}
             type="button"
             onClick={() => onNavigate(value)}
-            className="flex flex-col items-center gap-1 text-sm font-bold tracking-wide"
+            className="flex items-center gap-1.5 text-sm font-bold tracking-wide"
           >
+            <Icon size={16} className="hidden lg:block" />
             <span className={active === value ? 'text-primary' : 'text-text-muted hover:text-text-main'}>{label}</span>
-            <span className={`h-0.5 w-full ${active === value ? 'rainbow-gradient' : ''}`} />
+
           </button>
         ))}
       </nav>
@@ -49,10 +50,10 @@ export function GlobalNavTabBar({ active, onNavigate }: GlobalNavProps) {
     // タブが端末の下端（ホームインジケーターのジェスチャー領域）に詰まって見えないよう、下に少し余白を足す。
     // env(safe-area-inset-bottom)は対応端末では実際の安全領域ぶんに、無い場合は0になるので、
     // max()でその場合も最低限の余白（0.5rem）を確保する
-    <nav className="flex shrink-0 border-t border-border bg-surface pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:hidden">
+    <nav aria-label="メイン" className="mobile-tabs flex shrink-0 border-t border-border bg-surface pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:hidden">
       {NAV_ITEMS.filter(({ value }) => value !== 'battle').map(({ value, label, icon: Icon }) => (
         <button
-          key={value}
+          key={value} aria-current={active === value ? 'page' : undefined}
           type="button"
           onClick={() => onNavigate(value)}
           className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-bold ${

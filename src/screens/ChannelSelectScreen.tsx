@@ -3,6 +3,7 @@
 // 選択前の状態で見せ、チャンネルカードを選ぶとその場でデッキを作成してデッキ編成画面へ進む。
 // 既存デッキの「チャンネルカードを変更」は、今まで通り軽量な ChannelSelectDialog（モーダル）のまま
 import { useEffect, useMemo, useState } from 'react'
+import { ScreenSkeleton } from '../components/ScreenSkeleton'
 import { COLOR_LABEL, TYPE_LABEL } from '../lib/cardLabels'
 import { colorDistribution, levelDistribution, typeDistribution } from '../lib/deckAnalysis'
 import { db, type OwnedCountRow, type ProductMetaRow } from '../lib/db'
@@ -87,7 +88,7 @@ export function ChannelSelectScreen({ onCreated, onCancel }: ChannelSelectScreen
   }
 
   if (cards === null) {
-    return <p className="p-6 text-text-muted">読み込み中…</p>
+    return <ScreenSkeleton />
   }
 
   return (

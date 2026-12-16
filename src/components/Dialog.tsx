@@ -39,7 +39,7 @@ export function Dialog({ ariaLabel, onClose, maxWidthPx = 560, children, mobileP
         aria-modal="true"
         aria-label={ariaLabel}
         onClick={(event) => event.stopPropagation()}
-        className="dialog-panel relative max-h-[90vh] w-full overflow-y-auto sm:max-h-[85vh]"
+        className="dialog-panel relative max-h-[90dvh] pb-[env(safe-area-inset-bottom)] w-full overflow-y-auto sm:max-h-[85dvh]"
         style={{ maxWidth: maxWidthPx, ...(isPopup ? { borderRadius: 16 } : {}) }}
       >
         <div className="rainbow-gradient h-1 w-full" />

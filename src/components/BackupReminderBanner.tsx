@@ -28,16 +28,15 @@ export function BackupReminderBanner() {
   }
 
   return (
-    <div className="flex items-center gap-3 border-l-4 border-warning bg-warning-light px-4 py-2 text-sm text-text-main">
+    <div className="flex items-center gap-2 border-l-4 border-warning bg-warning-light px-2 py-1.5 text-xs text-text-main sm:px-4 sm:text-sm">
       <span className="flex-1">
-        {days !== null ? `最後のバックアップから${days}日たっています。` : 'まだバックアップを書き出していません。'}
-        データを守るため、書き出しておきましょう
+        {days !== null ? `前回のバックアップから${days}日経過` : 'バックアップ未作成'}
       </span>
       <button
         type="button"
         onClick={() => void handleExportNow()}
         disabled={isExporting}
-        className="shrink-0 rounded-full bg-warning px-4 py-1.5 text-xs font-bold text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+        className="shrink-0 rounded-full bg-warning px-3 py-2 text-xs font-bold text-primary hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {isExporting ? '書き出し中…' : '今すぐ書き出す'}
       </button>
@@ -45,7 +44,7 @@ export function BackupReminderBanner() {
         type="button"
         onClick={() => setIsClosed(true)}
         aria-label="閉じる"
-        className="shrink-0 text-text-muted hover:text-text-main"
+        className="size-9 shrink-0 text-lg text-text-muted hover:text-text-main"
       >
         ×
       </button>

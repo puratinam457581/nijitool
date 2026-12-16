@@ -12,6 +12,7 @@
 // メモ・表示切替・ルール違反・保存状態・所持数が足りないカード一覧は「分析」側に移し、デッキ欄はカード表示だけにした。
 import { ArrowLeft, ArrowUpDown, Save, Share2, Shuffle, SlidersHorizontal } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { ScreenSkeleton } from '../components/ScreenSkeleton'
 import { useToast } from '../hooks/useToast'
 import { TYPE_LABEL } from '../lib/cardLabels'
 import { db, type OwnedCountRow, type ProductMetaRow } from '../lib/db'
@@ -378,7 +379,7 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
   }
 
   if (!deck) {
-    return <p className="p-6 text-text-muted">読み込み中…</p>
+    return <ScreenSkeleton />
   }
 
   const selectedCard = selectedCardId ? (cardsById.get(selectedCardId) ?? null) : null
@@ -388,7 +389,7 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
   return (
     <div className="flex h-full flex-col bg-background">
       <div className="flex flex-col gap-2 bg-primary px-3 py-2 text-white sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <button type="button" onClick={handleBackClick} aria-label="デッキ一覧に戻る" className="flex size-8 items-center justify-center rounded-full hover:bg-white/10">
             <ArrowLeft className="size-5" />
           </button>
@@ -418,14 +419,17 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
               className="min-w-0 rounded border border-secondary bg-white px-2 py-1 text-sm font-bold text-text-main outline-none"
             />
           ) : (
-            <button type="button" onClick={() => setEditingField('name')} className="text-left text-sm font-bold hover:underline">
+            <button type="button" onClick={() => setEditingField('name')} className="truncate text-left text-sm font-bold hover:underline">
               {deck.name}
             </button>
           )}
         </div>
-        <div className="flex items-center gap-2">
-          <p className="font-display text-sm font-bold">
-            {totalCount}
+        <div className="flex shrink-0 items-center gap-2">
+          <div className="deck-meter" aria-hidden="true">
+            <i style={{width: Math.min(100, totalCount * 2) + '%'}} className={totalCount > 50 ? 'bg-warning' : totalCount === 50 ? 'bg-success' : 'rainbow-gradient'} />
+          </div>
+          <p aria-live="polite" className="font-display text-sm font-bold">
+            <span className="deck-number" key={totalCount}>{totalCount}</span>
             <span className="text-xs font-normal text-white/70">/50</span>
           </p>
           <button

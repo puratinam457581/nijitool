@@ -151,9 +151,9 @@ export function SettingsScreen({ onBackupExported, onOpenMistakeNotes, onOpenCha
   return (
     <div className="flex h-full flex-col overflow-y-auto bg-background">
       <div className="mx-auto w-full max-w-2xl flex-1 px-4 py-6 sm:px-6">
-        <h2 className="text-lg font-bold text-text-main">設定</h2>
+        <h2 className="text-2xl font-bold text-primary">設定</h2>
 
-        <div className="mt-4">
+        <div className="settings-list mt-4">
           {import.meta.env.VITE_GOOGLE_CLIENT_ID && <SettingsRow title="デッキ同期"><DeckSync /></SettingsRow>}
           <SettingsRow title="機能の表示">
             <div className="flex flex-col gap-3">

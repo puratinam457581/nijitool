@@ -1,5 +1,5 @@
 // 部品: デッキのカード（CONTENTS.md 5-06 要素03・04、DESIGN.md「デッキのカード」）
-import { MoreVertical } from 'lucide-react'
+import { Layers, MoreVertical } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { cardAspectRatio } from '../lib/cardLabels'
 import { colorDistribution } from '../lib/deckAnalysis'
@@ -73,7 +73,7 @@ export function DeckCard({
 
   return (
     <div
-      className="relative flex cursor-pointer flex-col rounded-xl border border-border bg-surface p-4 shadow-[0_2px_8px_rgba(11,43,76,0.08)] hover:border-secondary"
+      className="deck-tile relative flex cursor-pointer flex-col rounded-xl border border-border bg-surface p-4 shadow-[0_2px_8px_rgba(11,43,76,0.08)] hover:border-secondary"
       onClick={() => {
         if (!isRenaming) onOpen()
       }}
@@ -92,7 +92,12 @@ export function DeckCard({
             className="w-full rounded border border-secondary px-1 text-base font-bold text-text-main outline-none"
           />
         ) : (
-          <h3 className="min-w-0 line-clamp-2 text-base font-bold text-text-main">{deck.name}</h3>
+          <h3 className="min-w-0 text-base font-bold text-text-main">
+            <button type="button" className="line-clamp-2 text-left wrap-anywhere" onClick={event => {
+              event.stopPropagation()
+              onOpen()
+            }}>{deck.name}</button>
+          </h3>
         )}
 
         <div ref={menuRef} className="relative shrink-0" onClick={(event) => event.stopPropagation()}>
@@ -149,7 +154,7 @@ export function DeckCard({
           {imageUrl ? (
             <img src={imageUrl} alt={channel?.name ?? ''} className="h-full w-full object-contain" />
           ) : (
-            <div className="flex h-full w-full items-center justify-center text-xs text-text-muted">無</div>
+            <div className="flex h-full w-full items-center justify-center text-text-muted"><Layers size={24} /></div>
           )}
         </div>
 
@@ -167,6 +172,9 @@ export function DeckCard({
         </p>
       </div>
 
+      <div className="deck-meter mt-3" aria-hidden="true">
+        <i style={{width: Math.min(100, count * 2) + '%'}} className={count > 50 ? 'bg-warning' : count === 50 ? 'bg-success' : 'bg-secondary'} />
+      </div>
       {deck.memo && <p className="mt-2 line-clamp-2 text-xs text-text-muted">{deck.memo}</p>}
 
       <div className="mt-3 flex items-center justify-between gap-2">

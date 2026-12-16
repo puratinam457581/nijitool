@@ -1,6 +1,5 @@
-// CONTENTS.md 4. トップページ。docs/design/の見本（HERO・FEATURES・DATA・CTA）を元にReact+Tailwindで作り直した本格デザイン
 import { useEffect, useMemo, useState } from 'react'
-import { Lock } from 'lucide-react'
+import { ArrowRight, BookOpen, ChevronRight, History, Layers, Plus, Search } from 'lucide-react'
 import { db, type ManifestMetaRow, type ProductMetaRow } from '../lib/db'
 import { getImageUrl } from '../lib/images'
 import { sortDecks } from '../lib/decks'
@@ -9,37 +8,11 @@ import type { Deck } from '../types/deck'
 import { ClassBadge } from '../components/ClassBadge'
 import { ColorDots } from '../components/ColorDots'
 import { Footer } from '../components/Footer'
+import { DeckSky, FeatureTour } from '../components/DeckSky'
+import './deckSky.css'
+import { ScreenSkeleton } from '../components/ScreenSkeleton'
 import type { NavTab } from '../components/GlobalNav'
 import { ImportDeckDialog } from '../components/ImportDeckDialog'
-
-// 7色（docs/design見本のバッジの「順に灯る」演出用。クラス名は文字列として書いておく必要がある＝Tailwindが検出できるように）
-const SEVEN_COLOR_BG = ['bg-nj-r', 'bg-nj-o', 'bg-nj-y', 'bg-nj-g', 'bg-nj-b', 'bg-nj-i', 'bg-nj-v']
-const SEVEN_COLOR_BORDER = [
-  'border-nj-r',
-  'border-nj-o',
-  'border-nj-y-border',
-  'border-nj-g',
-  'border-nj-b',
-  'border-nj-i',
-  'border-nj-v',
-]
-
-interface FeatureItem {
-  no: string
-  title: string
-  body: string
-  target: NavTab | null
-  reverse: boolean
-  shot: 'list' | 'deck' | 'battle' | 'guide'
-}
-
-// CONTENTS.md 4-2. 機能の入口（FEATURES）
-const FEATURES: FeatureItem[] = [
-  { no: '01', title: 'カードリスト', body: '全カードを検索・絞り込み。所持枚数も記録できる', target: 'cards', reverse: false, shot: 'list' },
-  { no: '02', title: 'デッキ制作', body: 'チャンネルを選んで50枚を組む。ルールは自動でチェック', target: 'decks', reverse: true, shot: 'deck' },
-  { no: '03', title: '一人回し', body: 'PCで両側を操作して対戦', target: 'battle', reverse: false, shot: 'battle' },
-  { no: '04', title: '使い方', body: 'はじめての方へ。ひと通りの使い方をまとめて紹介', target: 'guide', reverse: true, shot: 'guide' },
-]
 
 interface HomeScreenProps {
   onNavigate: (tab: NavTab) => void
@@ -57,6 +30,8 @@ export function HomeScreen({
   pendingDeckCode,
   onPendingDeckCodeConsumed,
 }: HomeScreenProps) {
+  const [ready, setReady] = useState(false)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [decks, setDecks] = useState<Deck[]>([])
   const [cards, setCards] = useState<Card[]>([])
   const [products, setProducts] = useState<ProductMetaRow[]>([])
@@ -64,10 +39,14 @@ export function HomeScreen({
   const [importDialogCode, setImportDialogCode] = useState<string | null>(null)
 
   useEffect(() => {
-    void db.decks.toArray().then(setDecks)
-    void db.cards.toArray().then(setCards)
-    void db.productMeta.toArray().then((rows) => setProducts(rows.sort((a, b) => a.releaseDate.localeCompare(b.releaseDate))))
-    void db.manifestMeta.get('main').then((row) => setManifestMeta(row ?? null))
+    void Promise.all([db.decks.toArray(), db.cards.toArray(), db.productMeta.toArray(), db.manifestMeta.get('main')])
+      .then(([saved, all, rows, meta]) => {
+        setDecks(saved)
+        setCards(all)
+        setProducts(rows.sort((a, b) => a.releaseDate.localeCompare(b.releaseDate)))
+        setManifestMeta(meta ?? null)
+        setReady(true)
+      }).catch(() => setLoadFailed(true))
   }, [])
 
   useEffect(() => {
@@ -90,21 +69,54 @@ export function HomeScreen({
     return products.reduce((latest, product) => (product.releaseDate > latest.releaseDate ? product : latest)).id
   }, [products])
 
-  const browseCards = () => onNavigate('cards')
+  if (loadFailed) return <p className="p-6" role="alert">ホームを読み込めませんでした。ページを再読み込みしてください。</p>
+  if (!ready) return <ScreenSkeleton />
 
   return (
-    <div className="home-anim flex h-full flex-col overflow-y-auto bg-background">
-      <HomeHero onCreateDeck={onStartCreateDeck} onBrowseCards={browseCards} />
-      <HomeFeatures onNavigate={onNavigate} />
-      <HomeQuickAccess
-        recentDecks={recentDecks}
-        cardsById={cardsById}
-        onOpenDeck={onOpenDeck}
-        onCreateDeck={onStartCreateDeck}
-      />
-      <HomeData manifestMeta={manifestMeta} products={products} cards={cards} latestProductId={latestProductId} />
-      <HomeCta onCreateDeck={onStartCreateDeck} onBrowseCards={browseCards} />
-
+    <div className="dashboard flex h-full flex-col overflow-y-auto bg-white">
+      <section className="product-hero">
+        <div className="hero-layout">
+          <div className="hero-text">
+            <div className="hero-label"><i/>にじなな カード＆デッキツール</div>
+            <h1>NIJITOOL</h1>
+            <div className="hero-actions">
+              <button onClick={() => onNavigate('cards')}><Search/>カードを探す</button>
+              <button onClick={onStartCreateDeck}><Plus/>新しいデッキ</button>
+            </div>
+            <div className="hero-links">
+              <button onClick={() => onNavigate('guide')}><BookOpen/>使い方を見る</button>
+              {recentDecks.length > 0 && <button onClick={() => onOpenDeck(recentDecks[0].id)}>
+                <History/>前回のデッキを開く
+              </button>}
+            </div>
+          </div>
+          <DeckSky />
+        </div>
+      </section>
+      <div className="home-body">
+        <FeatureTour onNavigate={onNavigate} />
+        {recentDecks.length > 0 && <section>
+          <div className="section-kicker">QUICK ACCESS</div>
+          <div className="mb-4 flex items-center justify-between">
+            <h2>最近のデッキ</h2>
+            <button className="flex items-center text-sm font-bold text-secondary" onClick={() => onNavigate('decks')}>すべて見る<ChevronRight size={16}/></button>
+          </div>
+          <div className="grid gap-3 md:grid-cols-3">
+            {recentDecks.map(deck => <RecentDeckTile key={deck.id}
+              deckName={deck.name || '名前未設定のデッキ'}
+              count={deck.cards.reduce((sum, entry) => sum + entry.count, 0)}
+              channel={cardsById.get(deck.channelId ?? '') ?? null}
+              channelPrintingId={deck.channelPrintingId ?? null}
+              onOpen={() => onOpenDeck(deck.id)} />)}
+          </div>
+        </section>}
+        <HomeData manifestMeta={manifestMeta} products={products} cards={cards} latestProductId={latestProductId} />
+      </div>
+      <section className="guide-entry">
+        <h2>NIJITOOLの使い方</h2>
+        <p>カードの登録からデッキの共有、端末間の同期まで。</p>
+        <button onClick={() => onNavigate('guide')}>ガイドを読む<ArrowRight size={18}/></button>
+      </section>
       <Footer dataVersion={manifestMeta?.version} onOpenGuide={() => onNavigate('guide')} />
 
       {importDialogCode !== null && (
@@ -119,350 +131,6 @@ export function HomeScreen({
         />
       )}
     </div>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-/* HERO（CONTENTS.md 4-1・docs/design見本の.hero） */
-
-function HomeHero({
-  onCreateDeck,
-  onBrowseCards,
-}: {
-  onCreateDeck: () => void
-  onBrowseCards: () => void
-}) {
-  return (
-    <section
-      className="relative shrink-0 overflow-hidden bg-sky-gradient"
-      style={{ clipPath: 'polygon(0 0, 100% 0, 100% 82%, 0 100%)' }}
-    >
-      <div className="absolute inset-0 bg-grid-lines" aria-hidden="true" />
-      <div
-        className="absolute inset-x-[-40%] top-1/3 h-28 -rotate-[16deg] overflow-hidden opacity-70"
-        aria-hidden="true"
-      >
-        <div className="animate-streak h-full w-[220%] bg-gradient-to-r from-transparent via-white/25 to-transparent" />
-      </div>
-
-      <div className="relative mx-auto flex min-h-[100svh] max-w-[1280px] flex-col justify-center gap-10 px-6 py-20 sm:min-h-0 sm:flex-row sm:items-center sm:justify-between sm:gap-8 sm:px-12 sm:py-28 lg:px-16">
-        <div className="animate-rise relative z-10 flex max-w-2xl flex-col gap-6">
-          <HeroBadge />
-
-          <h1 className="text-hero-outline text-[2.25rem] font-black leading-[1.3] text-white sm:text-[3rem]">
-            <SevenBadge />
-            <br className="hidden sm:block" />
-            のデッキを、ここから。
-          </h1>
-
-          <p className="text-base font-bold text-white [text-shadow:0_1px_8px_rgba(11,43,76,0.35)] sm:text-lg">
-            カードを探して、組んで、どこへでも持ち歩く。にじななのためのデッキツール。
-          </p>
-
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={onCreateDeck}
-              className="flex h-14 items-center gap-3 rounded-full bg-primary px-8 text-base font-bold text-white shadow-[0_10px_24px_rgba(11,43,76,0.35)] hover:brightness-110"
-            >
-              デッキを作る <span aria-hidden="true">→</span>
-            </button>
-            <button
-              type="button"
-              onClick={onBrowseCards}
-              className="flex h-14 items-center rounded-full border-2 border-white bg-white/0 px-8 text-base font-bold text-white hover:bg-white/15"
-            >
-              カードを探す
-            </button>
-          </div>
-
-          <p className="text-xs font-medium text-sky-light">データは端末の中だけに保存されます。登録不要で今すぐ使えます</p>
-        </div>
-
-        <div className="relative z-10 hidden w-full max-w-[640px] shrink-0 sm:block">
-          <HeroMock />
-        </div>
-        <div className="relative z-10 w-full max-w-[360px] self-center sm:hidden">
-          <HeroMock compact />
-        </div>
-      </div>
-    </section>
-  )
-}
-
-function HeroBadge() {
-  return (
-    <div
-      className="flex w-fit items-center gap-3 bg-white px-4 py-2"
-      style={{ clipPath: 'polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%)' }}
-    >
-      <span className="flex gap-1">
-        {SEVEN_COLOR_BG.map((colorClass, index) => (
-          <span
-            key={colorClass}
-            className={`animate-lit block h-2 w-3 -skew-x-[24deg] ${colorClass}`}
-            style={{ animationDelay: `${index * 90}ms` }}
-          />
-        ))}
-      </span>
-      <span className="font-display text-lg font-extrabold italic text-primary">NIJITOOL</span>
-    </div>
-  )
-}
-
-/** HEROメインコピー先頭の「7色」。白い斜めの箱に青い文字で入れる（docs/design見本の.seven） */
-function SevenBadge() {
-  return (
-    <span
-      className="mr-2 inline-flex -skew-x-[10deg] items-baseline bg-white px-3 py-0.5 align-baseline shadow-[6px_6px_0_var(--color-primary)]"
-      style={{ textShadow: 'none', WebkitTextStroke: '0' }}
-    >
-      <span className="skew-x-[10deg] font-display text-[2.25rem] font-extrabold italic text-secondary sm:text-[3.75rem]">
-        7
-      </span>
-      <span className="skew-x-[10deg] text-[2rem] font-black text-secondary sm:text-[3rem]">色</span>
-    </span>
-  )
-}
-
-/** ミニチュア演出用に、本物のカード画像を1枚だけ読み込んで表示する。読み込めない間は色ブロックのまま */
-/**
- * FEATURESの見本演出用の色ブロック（装飾。2026-12-07: 本物のカード画像は使わない方針のため、色ブロックのみに戻した）
- */
-function MiniCardImage({ colorClass }: { colorClass: string }) {
-  return <span className={`block rounded-[2px] opacity-80 ${colorClass}`} style={{ aspectRatio: '63 / 88' }} />
-}
-
-/**
- * ツール画面のミニチュア（装飾。docs/design見本の.mock＝デッキ編成画面寄りの見た目）。
- * 2026-12-07: デッキ欄・候補欄とも本物のカード画像は一切使わない（空のデッキ欄＋抽象的な色ブロックのみ）方針に戻した。
- * 浮かせる実カード2枚（当初はFloatingFeatureCardとして追加）も、著作権への配慮から同日中に削除し、HEROからは実カード画像を完全に無くした
- */
-function HeroMock({ compact = false }: { compact?: boolean }) {
-  const gridColsClass = compact ? 'grid-cols-5' : 'grid-cols-10'
-  const slotCount = compact ? 15 : 50
-  const candidateCount = 8
-  return (
-    <div
-      className={`overflow-hidden rounded-lg bg-surface shadow-[0_30px_60px_rgba(11,43,76,0.4)] ${compact ? '' : 'rotate-[3deg]'}`}
-    >
-      <div className="flex h-7 items-center gap-1.5 bg-sky-light px-3">
-        <span className="size-2 rounded-full bg-empty-slot-border" />
-        <span className="size-2 rounded-full bg-empty-slot-border" />
-        <span className="size-2 rounded-full bg-empty-slot-border" />
-        <span className="ml-3 rounded-full bg-surface px-3 py-0.5 font-latin text-[10px] font-semibold text-text-muted">
-          nijitool / decks / edit
-        </span>
-      </div>
-      <div className="flex h-8 items-center gap-2 bg-primary px-3">
-        <span className="h-5 w-[14px] shrink-0 rounded-[2px] border border-white bg-secondary" />
-        <span className="flex-1 truncate text-xs font-bold text-white">無題のデッキ</span>
-        <span className="font-display text-sm font-bold text-white">
-          0<span className="text-white/60">/50</span>
-        </span>
-      </div>
-      <div className={`grid gap-2 p-3 ${compact ? '' : 'grid-cols-[1fr_auto]'}`}>
-        <div className={`grid gap-1.5 ${gridColsClass}`}>
-          {Array.from({ length: slotCount }, (_, index) => index).map((index) => (
-            <span
-              key={index}
-              className="rounded-[2px] border border-dashed border-empty-slot-border bg-background"
-              style={{ aspectRatio: '63 / 88' }}
-            />
-          ))}
-        </div>
-        {!compact && (
-          <div className="flex w-24 shrink-0 flex-col gap-1.5 border-l border-border pl-2">
-            <span className="text-[9px] font-bold text-nowrap text-text-muted">絞り込み2 ↑↓Lv順</span>
-            <div className="grid grid-cols-2 gap-1.5">
-              {Array.from({ length: candidateCount }, (_, index) => index).map((index) => (
-                <span
-                  key={index}
-                  className={`rounded-[2px] opacity-80 ${SEVEN_COLOR_BG[index % SEVEN_COLOR_BG.length]}`}
-                  style={{ aspectRatio: '63 / 88' }}
-                />
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-/* FEATURES（CONTENTS.md 4-2・docs/design見本の.features） */
-
-function HomeFeatures({ onNavigate }: { onNavigate: (tab: NavTab) => void }) {
-  return (
-    <section className="relative shrink-0 px-6 py-16 sm:px-12 sm:py-24 lg:px-16">
-      <div className="mx-auto max-w-[1280px]">
-        <div className="flex flex-col gap-2">
-          <div className="flex items-end gap-4">
-            <span className="font-display text-3xl font-extrabold italic text-primary sm:text-5xl">FEATURES</span>
-            <span className="mb-1.5 h-0.5 flex-1 bg-primary" />
-          </div>
-          <h2 className="text-xl font-bold text-text-main sm:text-2xl">できること</h2>
-        </div>
-
-        <div className="mt-10 flex flex-col gap-14 sm:gap-20">
-          {FEATURES.map((feature) => (
-            <div
-              key={feature.no}
-              className={`flex flex-col gap-6 sm:items-center sm:gap-14 ${
-                feature.reverse ? 'sm:flex-row-reverse' : 'sm:flex-row'
-              } ${feature.target === null ? 'opacity-60' : ''}`}
-            >
-              <div
-                className={`flex flex-1 flex-col justify-center gap-3 ${
-                  feature.reverse ? 'sm:items-end sm:text-right' : ''
-                }`}
-              >
-                <div className="flex items-baseline gap-3">
-                  <span className="font-display text-5xl font-extrabold italic text-secondary sm:text-7xl">
-                    {feature.no}
-                  </span>
-                  <span className="font-latin text-xs font-bold tracking-widest text-text-muted">POINT</span>
-                </div>
-                <h3 className="flex items-center gap-3 text-xl font-bold text-primary sm:text-2xl">
-                  {feature.title}
-                  {feature.target === null && (
-                    <span className="flex items-center gap-1 rounded-sm bg-text-muted px-2 py-0.5 text-xs font-bold text-white">
-                      <Lock className="size-3" />
-                      準備中
-                    </span>
-                  )}
-                </h3>
-                <p className="max-w-xl text-base text-text-main">{feature.body}</p>
-                {feature.target !== null && (
-                  <button
-                    type="button"
-                    onClick={() => onNavigate(feature.target!)}
-                    className="mt-2 flex w-fit items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-bold text-white hover:brightness-110"
-                  >
-                    {feature.title}へ <span aria-hidden="true">→</span>
-                  </button>
-                )}
-              </div>
-
-              <div className="panel w-full shrink-0 p-4 sm:w-[44%] sm:max-w-[480px]">
-                <FeatureShot kind={feature.shot} />
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  )
-}
-
-function FeatureShot({ kind }: { kind: FeatureItem['shot'] }) {
-  if (kind === 'list') {
-    return (
-      <div className="grid grid-cols-5 gap-1.5">
-        {Array.from({ length: 10 }, (_, index) => index).map((index) => (
-          <MiniCardImage key={index} colorClass={SEVEN_COLOR_BG[index % SEVEN_COLOR_BG.length]} />
-        ))}
-      </div>
-    )
-  }
-  if (kind === 'deck') {
-    return (
-      <div className="flex flex-col gap-2">
-        <div className="flex h-8 items-center gap-2 bg-primary px-2">
-          <span className="h-4 w-[12px] rounded-[2px] border border-white bg-secondary" />
-          <span className="flex-1 text-xs font-bold text-white">デッキ編成</span>
-          <span className="rounded-sm bg-success px-2 py-0.5 text-[10px] font-bold text-white">OK</span>
-        </div>
-        <div className="grid grid-cols-10 gap-1">
-          {Array.from({ length: 10 }, (_, index) => index).map((index) => (
-            <MiniCardImage key={index} colorClass={SEVEN_COLOR_BG[index % SEVEN_COLOR_BG.length]} />
-          ))}
-        </div>
-      </div>
-    )
-  }
-  if (kind === 'battle') {
-    return (
-      <div className="flex min-h-[160px] items-center justify-center gap-6 bg-empty-slot">
-        <span
-          className="block w-20 -rotate-6 rounded-sm border-2 border-dashed border-empty-slot-border bg-surface"
-          style={{ aspectRatio: '63 / 88' }}
-        />
-        <span className="font-display text-3xl font-extrabold italic text-empty-slot-border">VS</span>
-        <span
-          className="block w-20 rotate-6 rounded-sm border-2 border-dashed border-empty-slot-border bg-surface"
-          style={{ aspectRatio: '63 / 88' }}
-        />
-      </div>
-    )
-  }
-  return (
-    <div className="flex flex-col gap-2">
-      {['カードを見る', 'デッキを組む', '書き出して共有', 'データを守る'].map((label, index) => (
-        <div key={label} className="flex items-center gap-3 border-b border-border py-2 last:border-0">
-          <span className="w-8 font-display text-lg font-extrabold italic text-secondary">{index + 1}</span>
-          <span className="text-sm font-bold text-primary">{label}</span>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-/* QUICK ACCESS（CONTENTS.md 4-3。docs/design見本には無いが、CONTENTS.md仕様のため実装する） */
-
-function HomeQuickAccess({
-  recentDecks,
-  cardsById,
-  onOpenDeck,
-  onCreateDeck,
-}: {
-  recentDecks: Deck[]
-  cardsById: Map<string, Card>
-  onOpenDeck: (deckId: string) => void
-  onCreateDeck: () => void
-}) {
-  return (
-    <section className="shrink-0 bg-sky-light px-6 py-16 sm:px-12 sm:py-20 lg:px-16">
-      <div className="mx-auto max-w-[1280px]">
-        <div className="flex items-end gap-4">
-          <span className="font-display text-3xl font-extrabold italic text-primary sm:text-5xl">QUICK ACCESS</span>
-          <span className="mb-1.5 h-0.5 flex-1 bg-primary" />
-        </div>
-        <h2 className="mt-2 text-xl font-bold text-text-main sm:text-2xl">最近のデッキ</h2>
-
-        {recentDecks.length === 0 ? (
-          <div className="panel mt-8 flex flex-col items-center gap-3 p-10 text-text-muted">
-            <p>まだデッキがありません</p>
-            <button
-              type="button"
-              onClick={onCreateDeck}
-              className="rounded-full bg-primary px-5 py-2 text-sm font-bold text-white hover:brightness-110"
-            >
-              デッキを作る
-            </button>
-          </div>
-        ) : (
-          <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
-            {recentDecks.map((deck) => {
-              const channel = deck.channelId ? cardsById.get(deck.channelId) : undefined
-              const count = deck.cards.reduce((sum, entry) => sum + entry.count, 0)
-              return (
-                <RecentDeckTile
-                  key={deck.id}
-                  deckName={deck.name || '名前未設定のデッキ'}
-                  count={count}
-                  channel={channel ?? null}
-                  channelPrintingId={deck.channelPrintingId ?? null}
-                  onOpen={() => onOpenDeck(deck.id)}
-                />
-              )
-            })}
-          </div>
-        )}
-      </div>
-    </section>
   )
 }
 
@@ -497,12 +165,12 @@ function RecentDeckTile({
   }, [channel, channelPrintingId])
 
   return (
-    <button type="button" onClick={onOpen} className="panel flex items-center gap-3 p-4 text-left hover:brightness-[0.98]">
+    <button type="button" onClick={onOpen} className="recent-tile panel flex items-center gap-3 p-4 text-left hover:brightness-[0.98]">
       <div className="size-16 shrink-0 overflow-hidden rounded-md bg-surface">
         {imageUrl ? (
           <img src={imageUrl} alt={channel?.name ?? ''} className="h-full w-full object-cover" />
         ) : (
-          <div className="flex h-full w-full items-center justify-center text-xs text-text-muted">無</div>
+          <div className="flex h-full w-full items-center justify-center text-xs text-text-muted"><Layers size={22}/></div>
         )}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -533,44 +201,37 @@ function HomeData({
   latestProductId: string | null
 }) {
   return (
-    <section
-      className="relative shrink-0 bg-sky-light px-6 py-20 sm:px-12 sm:py-28 lg:px-16"
-      style={{ clipPath: 'polygon(0 48px, 100% 0, 100% 100%, 0 100%)' }}
-    >
-      <div className="mx-auto max-w-[1280px]">
-        <div className="flex items-end gap-4">
-          <span className="font-display text-3xl font-extrabold italic text-primary sm:text-5xl">DATA</span>
-          <span className="mb-1.5 h-0.5 flex-1 bg-primary" />
-        </div>
-        <h2 className="mt-2 text-xl font-bold text-text-main sm:text-2xl">データ</h2>
-
-        <div className="mt-8 drop-shadow-[0_6px_16px_rgba(11,43,76,0.1)]">
-          <div className="grid grid-cols-1 bg-surface sm:grid-cols-[280px_minmax(0,1fr)]" style={{ clipPath: 'polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%)' }}>
-            <div className="flex flex-col gap-6 bg-primary p-8 text-white">
+    <section>
+      <div>
+        <div className="section-kicker">DATA</div>
+        <h2 className="mb-4">収録データ</h2>
+        <div className="catalog">
+          <div className="grid grid-cols-1 bg-surface lg:grid-cols-[240px_minmax(0,1fr)]">
+            <div className="flex flex-wrap justify-between gap-3 bg-sky-light p-5 text-primary lg:flex-col">
               <div className="flex flex-col gap-1">
-                <span className="font-latin text-xs font-bold tracking-widest text-sky-light">カードデータ版</span>
-                <span className="font-display text-4xl font-extrabold italic">{manifestMeta?.version ?? '-'}</span>
+                <span className="font-latin text-xs font-bold tracking-widest text-text-muted">カードデータ版</span>
+                <span className="font-display text-xl font-extrabold italic">{manifestMeta?.version ?? '-'}</span>
               </div>
               <div className="flex flex-col gap-1">
-                <span className="font-latin text-xs font-bold tracking-widest text-sky-light">収録枚数</span>
-                <span className="font-display text-2xl font-bold tabular-nums">
+                <span className="font-latin text-xs font-bold tracking-widest text-text-muted">収録枚数</span>
+                <span className="font-display text-xl font-bold tabular-nums">
                   {cards.length}
-                  <span className="ml-1 text-sm font-bold text-white">枚</span>
+                  <span className="ml-1 text-sm font-bold">枚</span>
                 </span>
               </div>
               <div className="flex flex-col gap-1">
-                <span className="font-latin text-xs font-bold tracking-widest text-sky-light">最終更新</span>
-                <span className="font-display text-2xl font-bold tabular-nums">
+                <span className="font-latin text-xs font-bold tracking-widest text-text-muted">最終更新</span>
+                <span className="font-display text-xl font-bold tabular-nums">
                   {manifestMeta ? new Date(manifestMeta.updatedAt).toLocaleDateString('ja-JP') : '-'}
                 </span>
               </div>
             </div>
 
             <div className="p-5 sm:p-8">
-              <div className="grid grid-cols-[1fr_auto] gap-4 border-b-2 border-primary pb-2 font-latin text-xs font-bold tracking-widest text-text-muted sm:grid-cols-[120px_minmax(0,1fr)_120px_80px]">
-                <span className="hidden sm:inline">商品</span>
+              <div className="grid grid-cols-[1fr_auto] gap-4 border-b-2 border-primary pb-2 font-latin text-xs font-bold tracking-widest text-text-muted md:grid-cols-[90px_minmax(0,1fr)_110px_64px]">
+                <span className="hidden md:inline">商品</span>
                 <span>商品名</span>
-                <span className="hidden text-right sm:inline">発売日</span>
+                <span className="hidden text-right md:inline">発売日</span>
                 <span className="text-right">枚数</span>
               </div>
               {products.length === 0 ? (
@@ -581,16 +242,16 @@ function HomeData({
                   return (
                     <div
                       key={product.id}
-                      className="grid grid-cols-[1fr_auto] items-center gap-4 border-b border-border py-3 last:border-0 sm:grid-cols-[120px_minmax(0,1fr)_120px_80px]"
+                      className="grid grid-cols-[1fr_auto] items-center gap-4 border-b border-border py-3 last:border-0 md:grid-cols-[90px_minmax(0,1fr)_110px_64px]"
                     >
-                      <span className="hidden font-latin text-sm font-bold text-primary sm:inline">{product.id}</span>
+                      <span className="hidden font-latin text-sm font-bold text-primary md:inline">{product.id}</span>
                       <span className="flex items-center gap-2 text-sm font-bold text-text-main">
                         {product.name}
                         {product.id === latestProductId && (
                           <span className="rounded-sm bg-secondary px-1.5 py-0.5 text-[10px] font-bold text-white">最新</span>
                         )}
                       </span>
-                      <span className="hidden text-right font-latin text-sm text-text-muted sm:inline">
+                      <span className="hidden text-right font-latin text-sm text-text-muted md:inline">
                         {new Date(product.releaseDate).toLocaleDateString('ja-JP')}
                       </span>
                       <span className="text-right font-display text-sm font-bold text-primary">{count}枚</span>
@@ -600,53 +261,6 @@ function HomeData({
               )}
             </div>
           </div>
-        </div>
-      </div>
-    </section>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-/* 下部の呼びかけ（CONTENTS.md 4-5・docs/design見本の.cta） */
-
-function HomeCta({ onCreateDeck, onBrowseCards }: { onCreateDeck: () => void; onBrowseCards: () => void }) {
-  return (
-    <section
-      className="relative -mt-10 shrink-0 overflow-hidden bg-sky-gradient px-6 py-20 text-center sm:px-12 sm:py-24 lg:px-16"
-      style={{ clipPath: 'polygon(0 40px, 100% 0, 100% 100%, 0 100%)' }}
-    >
-      <div
-        className="absolute inset-x-[-40%] top-1/3 h-24 -rotate-[10deg] overflow-hidden opacity-60"
-        aria-hidden="true"
-      >
-        <div className="animate-streak h-full w-[220%] bg-gradient-to-r from-transparent via-white/25 to-transparent" />
-      </div>
-
-      <div className="relative z-10 mx-auto flex max-w-xl flex-col items-center gap-6">
-        <span className="flex gap-1">
-          {SEVEN_COLOR_BORDER.map((borderClass) => (
-            <span key={borderClass} className={`block h-2 w-5 -skew-x-[24deg] border-[1.5px] ${borderClass}`} />
-          ))}
-        </span>
-        <h2 className="text-hero-outline text-[1.75rem] font-black leading-tight text-white sm:text-[2.75rem]">
-          最初のデッキを組んでみよう
-        </h2>
-        <p className="text-sm text-white/90">ページの最後まで読んだあなたは、もう始められます</p>
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          <button
-            type="button"
-            onClick={onCreateDeck}
-            className="flex h-14 items-center gap-3 rounded-full bg-primary px-8 text-base font-bold text-white shadow-[0_10px_24px_rgba(11,43,76,0.35)] hover:brightness-110"
-          >
-            デッキを作る <span aria-hidden="true">→</span>
-          </button>
-          <button
-            type="button"
-            onClick={onBrowseCards}
-            className="flex h-14 items-center rounded-full border-2 border-white px-8 text-base font-bold text-white hover:bg-white/15"
-          >
-            カードを探す
-          </button>
         </div>
       </div>
     </section>

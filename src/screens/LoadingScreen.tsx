@@ -1,13 +1,14 @@
 // CONTENTS.md 5-15: 読み込み中
 import { CenteredPanel } from '../components/CenteredPanel'
 import { Logo } from '../components/Logo'
+import { ScreenSkeleton } from '../components/ScreenSkeleton'
 import type { LoadProgress } from '../lib/dataLoader'
 
 export function LoadingScreen({ progress }: { progress: LoadProgress }) {
   const percent = progress.total === 0 ? 0 : Math.round((progress.done / progress.total) * 100)
   return (
-    <CenteredPanel>
-      <div className="flex flex-col items-center text-center">
+    <ScreenSkeleton>
+      <div className="panel flex w-full max-w-sm flex-col items-center p-7 text-center">
         <Logo />
         <p className="mt-6 text-sm text-text-muted">
           {progress.label || 'カードデータを準備しています'}
@@ -20,7 +21,7 @@ export function LoadingScreen({ progress }: { progress: LoadProgress }) {
           />
         </div>
       </div>
-    </CenteredPanel>
+    </ScreenSkeleton>
   )
 }
 

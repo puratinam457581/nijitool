@@ -53,7 +53,7 @@ export function DeckSlot({ card, printingImage, slotNumber, hasViolation, highli
         event.preventDefault()
         onRemoveOne?.()
       }}
-      className="group relative block w-full text-left"
+      className="deck-slot group relative block w-full text-left"
       aria-label={`${card.name}の詳細を開く（右クリックで1枚減らす）`}
     >
       <div

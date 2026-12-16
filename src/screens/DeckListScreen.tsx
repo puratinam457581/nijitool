@@ -1,5 +1,6 @@
 // CONTENTS.md 5-06 画面：デッキ一覧
 import { useEffect, useMemo, useState } from 'react'
+import { ScreenSkeleton } from '../components/ScreenSkeleton'
 import { db } from '../lib/db'
 import { deleteDeck, duplicateDeck, renameDeck, sortDecks, type DeckSortOrder } from '../lib/decks'
 import { checkDeck } from '../lib/ruleCheck'
@@ -69,12 +70,13 @@ export function DeckListScreen({ onOpenDeck, onStartCreateDeck, onImportDeck }: 
   }
 
   if (decks === null) {
-    return <p className="p-6 text-text-muted">読み込み中…</p>
+    return <ScreenSkeleton />
   }
 
   return (
     <div className="flex h-full flex-col bg-background">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-3 py-3 sm:px-4">
+      {sortedDecks.length > 0 && <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 pt-5">
+        <h1 className="mr-auto text-xl font-bold text-primary">デッキ一覧 <span className="text-sm text-text-muted">{sortedDecks.length}件</span></h1>
         <div className="flex gap-2">
           <button
             type="button"
@@ -92,7 +94,7 @@ export function DeckListScreen({ onOpenDeck, onStartCreateDeck, onImportDeck }: 
           </button>
         </div>
 
-        {sortedDecks.length > 0 && (
+        <div className="flex w-full sm:w-auto">
           <Segmented
             value={sortOrder}
             options={(['updatedAt', 'name', 'createdAt'] satisfies DeckSortOrder[]).map((order) => ({
@@ -101,12 +103,13 @@ export function DeckListScreen({ onOpenDeck, onStartCreateDeck, onImportDeck }: 
             }))}
             onChange={setSortOrder}
           />
-        )}
-      </div>
+        </div>
+      </div>}
 
       <div className="flex-1 overflow-y-auto p-4">
         {sortedDecks.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 py-16 text-text-muted">
+          <div className="mx-auto mt-8 flex max-w-md flex-col items-center gap-5 rounded-2xl border border-border bg-surface py-14 text-text-muted">
+            <h1 className="text-xl font-bold text-primary">デッキ一覧</h1>
             <p>まだデッキがありません</p>
             <div className="flex gap-2">
               <button
@@ -126,7 +129,7 @@ export function DeckListScreen({ onOpenDeck, onStartCreateDeck, onImportDeck }: 
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {sortedDecks.map((deck) => (
               <DeckCard
                 key={deck.id}
