@@ -8,7 +8,7 @@ export const DECK_TYPE_ORDER: CardType[] = ['liver', 'event', 'stage']
 /** 色の表示順（部品06 色の丸と同じ順） */
 export const COLOR_ORDER: Color[] = ['R', 'O', 'Y', 'G', 'B', 'I', 'V']
 
-const MAX_LEVEL = 7
+const DEFAULT_LEVEL_COUNT = 8
 
 export interface LevelCount {
   level: number
@@ -36,14 +36,17 @@ export function typeDistribution(cards: DeckCardEntry[], cardsById: Map<string, 
   return DECK_TYPE_ORDER.map((type) => ({ type, count: counts[type] ?? 0 }))
 }
 
-/** Lv0〜7ごとの枚数（ライバーのみ。Lvを持たないカード・不明なカードは数えない） */
+/** Lvごとの枚数。Lv8以上はデッキに含まれるものを表示する。 */
 export function levelDistribution(cards: DeckCardEntry[], cardsById: Map<string, Card>): LevelCount[] {
-  const counts = new Array<number>(MAX_LEVEL + 1).fill(0)
+  const counts = new Map<number, number>()
+  for (let level = 0; level < DEFAULT_LEVEL_COUNT; level++) counts.set(level, 0)
   for (const entry of cards) {
-    const card = cardsById.get(entry.cardId)
-    if (card?.level !== undefined) counts[card.level] += entry.count
+    const level = cardsById.get(entry.cardId)?.level
+    if (level !== undefined && Number.isSafeInteger(level) && level >= 0) {
+      counts.set(level, (counts.get(level) ?? 0) + entry.count)
+    }
   }
-  return counts.map((count, level) => ({ level, count }))
+  return Array.from(counts, ([level, count]) => ({ level, count })).sort((a, b) => a.level - b.level)
 }
 
 /** 色ごとの枚数（カード自身の色にその色を含むカードの枚数。不明なカードは数えない） */

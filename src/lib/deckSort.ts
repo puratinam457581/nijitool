@@ -29,7 +29,7 @@ export function sortDeckCardsByType(cards: DeckCardEntry[], cardsById: Map<strin
 }
 
 /**
- * B：Lv順（0〜7の昇順）。Lvを持たないカード（イベント／ステージ）はLvありのカードより後ろにまとめ、
+ * B：Lvの昇順。Lvを持たないカードはLvありのカードより後ろにまとめ、
  * その中は種類順にする。不明なカードはさらに後ろ
  */
 export function sortDeckCardsByLevel(cards: DeckCardEntry[], cardsById: Map<string, Card>): DeckCardEntry[] {

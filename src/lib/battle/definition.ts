@@ -139,8 +139,8 @@ export function definitionErrors(value: BattleDefinition | undefined): string[] 
   if (!value.effects.length && !value.blocker && !value.doubleEventCost && !value.passive && !value.replaceLossTag && value.deckLevel === undefined) issues.push('効果か常時適用する能力を入力してください')
   if (value.passive && (!value.passive.tag.trim() || !Number.isFinite(value.passive.amount))) issues.push('常時効果のタグとパワーを確認してください')
   if (new Set(value.effects.map((effect) => effect?.id)).size !== value.effects.length) issues.push('同じ効果IDが重複しています')
-  if (value.deckLevel !== undefined && (!Number.isInteger(value.deckLevel) || value.deckLevel < 0 || value.deckLevel > 7)) {
-    issues.push('山札にある間のLvは0〜7で入力してください')
+  if (value.deckLevel !== undefined && (!Number.isSafeInteger(value.deckLevel) || value.deckLevel < 0)) {
+    issues.push('山札にある間のLvは0以上の正確に扱える整数で入力してください')
   }
   for (const effect of value.effects) {
     if (!effect || typeof effect !== 'object') {

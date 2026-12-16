@@ -463,6 +463,7 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
 
       {isFilterDialogOpen && (
         <FilterDialog
+          showOwnedStatusFilter={settings.showOwnedStatusFilter}
           value={filterState}
           allCards={cards}
           productNameById={productNameById}

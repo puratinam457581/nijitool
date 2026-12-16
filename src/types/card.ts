@@ -73,7 +73,7 @@ export interface Card {
    * ライバー・イベント・ステージは通常1件。カラーカードはクラスを持たないため空配列
    */
   classes: CardClass[]
-  /** ライバーのみ。0〜7 */
+  /** ライバー・イベント・ステージのLv。0以上の整数。 */
   level?: number
   /** ライバーのみ */
   power?: number

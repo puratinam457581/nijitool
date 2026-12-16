@@ -147,7 +147,7 @@ export function keywordOptions(cards: Card[]): FilterOption[] {
 }
 
 /** 収録商品の選択肢 */
-export function productOptions(cards: Card[], productNameById: Map<string, ProductMetaRow>): FilterOption[] {
+export function productOptions(cards: Card[], productNameById: ReadonlyMap<string, Pick<ProductMetaRow, 'name' | 'releaseDate'>>): FilterOption[] {
   const counts = new Map<string, number>()
   for (const card of cards) {
     for (const productId of card.products) counts.set(productId, (counts.get(productId) ?? 0) + 1)
@@ -176,7 +176,7 @@ export interface FilterChip {
   clear: (filter: FilterState) => FilterState
 }
 
-export function buildFilterChips(filter: FilterState, productNameById: Map<string, ProductMetaRow>): FilterChip[] {
+export function buildFilterChips(filter: FilterState, productNameById: ReadonlyMap<string, Pick<ProductMetaRow, 'name'>>): FilterChip[] {
   const chips: FilterChip[] = []
   if (filter.types.length > 0) {
     chips.push({

@@ -678,6 +678,7 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
 
       {isFilterDialogOpen && (
         <FilterDialog
+          showOwnedStatusFilter={settings.showOwnedStatusFilter}
           value={filterState}
           allCards={cards}
           productNameById={productNameById}

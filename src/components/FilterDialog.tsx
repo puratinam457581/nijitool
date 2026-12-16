@@ -13,7 +13,6 @@ import {
   type TriState,
 } from '../lib/filter'
 import type { ProductMetaRow } from '../lib/db'
-import { useSettings } from '../lib/settingsContext'
 import type { Card, CardClass, CardType, Color } from '../types/card'
 import { ColorDots } from './ColorDots'
 import { Dialog } from './Dialog'
@@ -29,8 +28,12 @@ const COLORS: Color[] = ['R', 'O', 'Y', 'G', 'B', 'I', 'V']
 interface FilterDialogProps {
   value: FilterState
   allCards: Card[]
-  productNameById: Map<string, ProductMetaRow>
+  productNameById: ReadonlyMap<string, Pick<ProductMetaRow, 'name' | 'releaseDate'>>
   ownedCountByPrintingId: Map<string, number>
+  showOwnedStatusFilter: boolean
+  includeColorCards?: boolean
+  showClassIcons?: boolean
+  cardsForCount?: Card[]
   onApply: (filter: FilterState) => void
   onClose: () => void
 }
@@ -44,10 +47,13 @@ export function FilterDialog({
   allCards,
   productNameById,
   ownedCountByPrintingId,
+  showOwnedStatusFilter,
+  includeColorCards = false,
+  showClassIcons = true,
+  cardsForCount = allCards,
   onApply,
   onClose,
 }: FilterDialogProps) {
-  const { settings } = useSettings()
   const [draft, setDraft] = useState<FilterState>(value)
 
   /** 項目を選んだその場で一覧に反映する（下までスクロールしてボタンを押す必要が無いように。2026-12-07） */
@@ -73,8 +79,8 @@ export function FilterDialog({
   )
 
   const previewCount = useMemo(
-    () => filterCards(allCards, draft, ownedCountByPrintingId).length,
-    [allCards, draft, ownedCountByPrintingId],
+    () => filterCards(cardsForCount, draft, ownedCountByPrintingId).length,
+    [cardsForCount, draft, ownedCountByPrintingId],
   )
 
   return (
@@ -93,7 +99,7 @@ export function FilterDialog({
 
         <Section title="種類">
           <OptionGrid>
-            {TYPES.map((type) => (
+            {(includeColorCards ? [...TYPES, 'color' as const] : TYPES).map((type) => (
               <OptionButton
                 key={type}
                 label={TYPE_LABEL[type]}
@@ -110,6 +116,7 @@ export function FilterDialog({
               <ClassOptionButton
                 key={cardClass}
                 cardClass={cardClass}
+                showIcon={showClassIcons}
                 selected={draft.classes.includes(cardClass)}
                 onClick={() => update((prev) => ({ ...prev, classes: toggleItem(prev.classes, cardClass) }))}
               />
@@ -145,7 +152,7 @@ export function FilterDialog({
         <Section title="Lv">
           <DualRangeSlider
             min={0}
-            max={10}
+            max={allCards.reduce((max, card) => Math.max(max, card.level ?? 0), 10)}
             step={1}
             valueMin={draft.levelMin}
             valueMax={draft.levelMax}
@@ -220,7 +227,7 @@ export function FilterDialog({
           </Section>
         )}
 
-        {settings.showOwnedStatusFilter && (
+        {showOwnedStatusFilter && (
           <Section title="所持状況">
             <Segmented<OwnedStatus>
               value={draft.ownedStatus}
@@ -263,10 +270,12 @@ function OptionGrid({ children }: { children: React.ReactNode }) {
 /** クラスの選択肢。公式のデッキメーカーの絞り込み表示を参考に、アイコン＋カタカナ名を縦に並べる（漢字表記は無し） */
 function ClassOptionButton({
   cardClass,
+  showIcon,
   selected,
   onClick,
 }: {
   cardClass: CardClass
+  showIcon: boolean
   selected: boolean
   onClick: () => void
 }) {
@@ -274,11 +283,12 @@ function ClassOptionButton({
     <button
       type="button"
       onClick={onClick}
-      className={`flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-md border transition-colors ${
+      aria-pressed={selected}
+      className={`flex w-20 flex-col items-center justify-center gap-1 rounded-md border transition-colors ${showIcon ? 'h-20' : 'h-11'} ${
         selected ? 'border-primary bg-primary text-white' : 'border-border bg-surface text-text-main'
       }`}
     >
-      <img src={classIconUrl(cardClass)} alt="" aria-hidden="true" className="h-8 w-8" />
+      {showIcon && <img src={classIconUrl(cardClass)} alt="" aria-hidden="true" className="h-8 w-8" />}
       <span className="text-xs font-bold">{CLASS_LABEL[cardClass]}</span>
     </button>
   )

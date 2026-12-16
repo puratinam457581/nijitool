@@ -177,7 +177,7 @@ export function deckProblems(deck: Deck, cards: Card[]): string[] {
     if (!card) continue
     const status = battleStatus(card)
     if (status === 'missing' || status === 'ruling') problems.push(card.name + '（' + card.id + '）— ' + battleStatuses[status])
-    if (card.type !== 'channel' && card.type !== 'color' && (!Number.isInteger(card.level) || card.level! < 0 || card.level! > 7)) {
+    if (card.type !== 'channel' && card.type !== 'color' && (!Number.isSafeInteger(card.level) || card.level! < 0)) {
       problems.push(card.name + ' — Lvが未登録です')
     }
     if (card.type === 'liver' && !Number.isFinite(card.power)) problems.push(card.name + ' — パワーが未登録です')
