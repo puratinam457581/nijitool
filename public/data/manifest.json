@@ -1,25 +1,25 @@
 {
   "version": "2026.12.17",
-  "updatedAt": "2026-12-17T05:37:53.870Z",
+  "updatedAt": "2026-12-17T08:39:34.872Z",
   "salt": "UdpymHZWFc85s2Dx5jODJg==",
   "pbkdf2": {
     "iterations": 600000,
     "hash": "SHA-256"
   },
   "keyCheck": {
-    "iv": "uVq+hW9G9PqqJmRQ",
-    "ciphertext": "fL5eJVtWAnaLBmPuPr914QnKZeVPDl+lKjG00sw0e6NtGQ=="
+    "iv": "tkcAjGu/4mV8zMDY",
+    "ciphertext": "Acn9coZD8rqC9AJI7G3MB7JjR24SYw3k9h288HalFPgC/Q=="
   },
   "products": [
     {
       "id": "BP01",
       "name": "ブースターパック COLORS IGNITION 虹の幕開け",
       "releaseDate": "2026-12-26",
-      "cardCount": 132,
+      "cardCount": 133,
       "cardsFile": "products/BP01-cards.enc",
-      "cardsHash": "784008e7f2dbb97d47e8174e1e70d01139d11be1276ec5b7a613e94375a22271",
+      "cardsHash": "486f864fd02cbba0de6bf2098b87580d5f41bb2fbf698f50ea43947f5d6a659c",
       "imagesFile": "products/BP01-images.enc",
-      "imagesHash": "1e81ee1f022e8adc411d6d593c02c053f4c31dcb114fc5ead77c673f380c93e7"
+      "imagesHash": "acfe4c161d8a46458d1bc2c08e1e2d9fc99208bdb786fc84d3e158cbe5a069bc"
     },
     {
       "id": "SD01",
@@ -27,9 +27,9 @@
       "releaseDate": "2026-12-26",
       "cardCount": 16,
       "cardsFile": "products/SD01-cards.enc",
-      "cardsHash": "a3369907507306211d651b9015eca15523bda6a75856973a3fe14f6795d8c9c1",
+      "cardsHash": "7009f7074c5dfe30fd2823a012ef00546ae4b5be22eac01e280a163db6d8c834",
       "imagesFile": "products/SD01-images.enc",
-      "imagesHash": "4f5925bad8b33124210e1c3646179ea8f21e459c9641a2a256719604c3956c9d"
+      "imagesHash": "f608b5e048e074e1f6120ddd2462605ae76fc6c78ae7dbfe9270ffb19a43131e"
     },
     {
       "id": "SD02",
@@ -37,9 +37,9 @@
       "releaseDate": "2026-12-26",
       "cardCount": 16,
       "cardsFile": "products/SD02-cards.enc",
-      "cardsHash": "07652e13db7aa53cdd2ac1dd1441b2edec1f32f5f002e4ac1f72a1df02ef98f5",
+      "cardsHash": "c115aba69fe2eee66d8e43aa6ca500a34d95bd299ad63900181c785fc9e462dd",
       "imagesFile": "products/SD02-images.enc",
-      "imagesHash": "0f0b201829813aff8c53a1a954d871d922a9dfe2e24f0a5a93b58659ad2d6837"
+      "imagesHash": "90b179c310b74504a823fe2561421ffb8d5d5d92f72db005888b475aa56ea0af"
     },
     {
       "id": "SD03",
@@ -47,9 +47,9 @@
       "releaseDate": "2026-12-26",
       "cardCount": 16,
       "cardsFile": "products/SD03-cards.enc",
-      "cardsHash": "1c96f3ddae42195e6bdf1cad14dc14c2e3ca6e269b56f5ca7d18d37aeed2f60b",
+      "cardsHash": "49c167adc83f5dbf4af5c7db1d4c46924d4786a483d6d9cf385910973a821281",
       "imagesFile": "products/SD03-images.enc",
-      "imagesHash": "f9be2e652a5a5827e6bb85191baa1a1e84378bcff79e7312d002d468b03978fe"
+      "imagesHash": "a35d2e4770c1181dd2cd911f63b96f6a72b9142e321c7464892cfb6bca6e68e7"
     },
     {
       "id": "SD04",
@@ -57,9 +57,9 @@
       "releaseDate": "2026-12-26",
       "cardCount": 16,
       "cardsFile": "products/SD04-cards.enc",
-      "cardsHash": "2b9791a1b2e9a19b49d21b0caf5a7428620f1ead32bffd0466f03e859aa03f2b",
+      "cardsHash": "c7056f3bc72c69a0031c1a1e94d2534003968cd0504e295d4dd09ec86d7f457f",
       "imagesFile": "products/SD04-images.enc",
-      "imagesHash": "6f9df9d0f9e3c79332fe35e0c47be2306c787b34d1b5defbdef75022e612d1d4"
+      "imagesHash": "359b452e38b536859598956ac758f7c71df33c1bdcfb0f7139c04621de205f0a"
     }
   ]
 }
