@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Info, Search, X } from 'lucide-react'
 import { CLASS_LABEL, cardAspectRatio } from '../lib/cardLabels'
+import { CHANNEL_GRID_STANDARD_WIDTH } from '../lib/cardGrid'
 import { getImageUrl } from '../lib/images'
 import { searchCards } from '../lib/search'
 import type { Card, CardClass } from '../types/card'
@@ -18,9 +19,10 @@ interface ChannelGridProps {
   channels: Card[]
   onSelect: (channelId: string) => void
   onViewDetail: (cardId: string) => void
+  useCardListSize?: boolean
 }
 
-export function ChannelGrid({ channels, onSelect, onViewDetail }: ChannelGridProps) {
+export function ChannelGrid({ channels, onSelect, onViewDetail, useCardListSize = false }: ChannelGridProps) {
   const [keyword, setKeyword] = useState('')
   // チャンネルカードの増加を見据えたクラス絞り込み（2026-12-07追加）。空＝すべて表示
   const [selectedClasses, setSelectedClasses] = useState<CardClass[]>([])
@@ -83,11 +85,12 @@ export function ChannelGrid({ channels, onSelect, onViewDetail }: ChannelGridPro
       {groups.map((group) => (
         <section key={group.cardClass}>
           <h3 className="mb-2 text-sm font-bold text-text-muted">{CLASS_LABEL[group.cardClass]}</h3>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className={'grid grid-cols-2 gap-3 sm:grid-cols-3' + (useCardListSize ? ' 2xl:grid-cols-4 min-[1920px]:grid-cols-5' : '')}>
             {group.channels.map((channel) => (
               <ChannelCard
                 key={channel.id}
                 channel={channel}
+                maxWidth={useCardListSize ? CHANNEL_GRID_STANDARD_WIDTH : undefined}
                 onSelect={() => onSelect(channel.id)}
                 onViewDetail={() => onViewDetail(channel.id)}
               />
@@ -101,10 +104,12 @@ export function ChannelGrid({ channels, onSelect, onViewDetail }: ChannelGridPro
 
 function ChannelCard({
   channel,
+  maxWidth,
   onSelect,
   onViewDetail,
 }: {
   channel: Card
+  maxWidth?: number
   onSelect: () => void
   onViewDetail: () => void
 }) {
@@ -112,7 +117,7 @@ function ChannelCard({
 
   useEffect(() => {
     let cancelled = false
-    // チャンネルは2〜3列グリッドでも表示幅が広いため、「小」だとぼやける。「大」を使う
+    // 表示枠を小さくしても、画像は解像度の高い「大」を使う。
     getImageUrl(channel.printings[0].image, 'large').then((url) => {
       if (!cancelled) setImageUrl(url)
     })
@@ -122,7 +127,7 @@ function ChannelCard({
   }, [channel.printings])
 
   return (
-    <div className="relative">
+    <div className="relative" style={{ maxWidth }}>
       <button
         type="button"
         onClick={onSelect}

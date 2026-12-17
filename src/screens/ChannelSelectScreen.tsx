@@ -109,6 +109,7 @@ export function ChannelSelectScreen({ onCreated, onCancel }: ChannelSelectScreen
           <p className="mb-4 text-sm text-text-muted">チャンネルカードを選ぶと、そのクラスのカードでデッキを組めるようになります</p>
           <ChannelGrid
             channels={channels}
+            useCardListSize
             onSelect={(channelId) => void handleSelect(channelId)}
             onViewDetail={(cardId) => setSelectedChannelCardId(cardId)}
           />

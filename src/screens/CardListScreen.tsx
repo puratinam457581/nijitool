@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ScreenSkeleton } from '../components/ScreenSkeleton'
 import { ChevronDown, ChevronLeft, Search, X } from 'lucide-react'
 import { CLASS_LABEL } from '../lib/cardLabels'
+import { CARD_GRID_IMAGE_WIDTH } from '../lib/cardGrid'
 import { db, type OwnedCountRow, type ProductMetaRow } from '../lib/db'
 import { searchCards } from '../lib/search'
 import type { Card, CardClass } from '../types/card'
@@ -26,7 +27,6 @@ type CardKindTab = 'channel' | 'color' | 'other'
 
 const DISPLAY_MODE_STORAGE_KEY = 'nijitool.cardListDisplayMode'
 const FILTER_STATE_STORAGE_KEY = 'nijitool.cardListFilterState'
-const IMAGE_SIZE_PX: Record<ImageSize, number> = { small: 112, medium: 152, large: 200 }
 
 const DISPLAY_MODE_LABEL: Record<DisplayMode, string> = {
   grid: 'グリッド',
@@ -430,7 +430,7 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
                 {displayMode === 'grid' ? (
                   <div
                     className="grid gap-3"
-                    style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${IMAGE_SIZE_PX[imageSize]}px, 1fr))` }}
+                    style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${CARD_GRID_IMAGE_WIDTH[imageSize]}px, 1fr))` }}
                   >
                     {group.cards.map((card) => (
                       <CardThumbnail
