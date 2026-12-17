@@ -28,6 +28,7 @@ export interface Piece {
   blockDisabled: boolean
   callDisabled?: boolean
   attackDisabled?: boolean
+  protectFromEffectLog?: boolean
   skipReady?: number
 }
 export interface Player {
@@ -72,6 +73,7 @@ export interface Flow {
   costs: boolean
   selections: Record<string, Target[]>
   results: Record<string, number>
+  declaredColor?: Color
   views: { ids: string[]; sides: Side[] }[]
 }
 
@@ -113,6 +115,7 @@ export type Resume =
   | { kind: 'move'; step: Extract<Step, { kind: 'move' }>; targets: Target[]; each?: boolean }
   | { kind: 'order'; step: Extract<Step, { kind: 'move' }>; targets: Target[] }
   | { kind: 'specialCall'; actor: Target }
+  | { kind: 'declareColor' }
   | { kind: 'acknowledge' }
 
 export interface Pending {
@@ -256,7 +259,10 @@ export function powerOf(state: BattleState, piece: Piece): number {
   if (piece.zone !== 'field' || !card) return power
   const allies = state.players[piece.owner].zones.field.map(id => state.pieces[id])
   for (const ally of allies) {
-    const ability = cardFor(state, ally)?.battle?.passive
+    const battle = cardFor(state, ally)?.battle
+    if (battle?.status !== 'ready') continue
+    if (state.turn === ally.owner && ally.id !== piece.id) power += battle.ownTurnAllyPower ?? 0
+    const ability = battle.passive
     if (!ability) continue
     if (ability.minLevel !== undefined) {
       if (ally === piece && allies.some(member => {

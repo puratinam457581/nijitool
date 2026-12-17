@@ -26,6 +26,7 @@ export function matches(state: BattleState, piece: Piece, filter: Filter, source
     && (!filter.sharedTag || !!card?.tags.some((tag) => sourceTags.some((sourceTag) => equal(sourceTag, tag))))
     && (!filter.otherThanSource || piece.id !== source.id)
     && (!filter.color || (!piece.color || piece.faceUp) && colorsOf(state, piece).includes(filter.color))
+    && (!filter.exceptColor || (!piece.color || piece.faceUp) && !colorsOf(state, piece).includes(filter.exceptColor))
     && (filter.minLevel === undefined || level !== undefined && level >= filter.minLevel)
     && (filter.maxLevel === undefined || level !== undefined && level <= filter.maxLevel)
     && (filter.maxPower === undefined || powerOf(state, piece) <= filter.maxPower)
@@ -47,8 +48,15 @@ export function query(state: BattleState, flow: Flow, filter: Selection): string
     : filter.zones.filter((zone) => zone !== 'deck').flatMap((zone) => state.players[side].zones[zone])
   const spent = filter.combinedWith ? refs(state, flow, filter.combinedWith).reduce((sum, item) => sum + (item.level ?? 0), 0) : 0
   const exclude = filter.exclude ? refs(state, flow, filter.exclude).map((target) => target.id) : []
+  const referenceLevel = filter.levelFrom ? refs(state, flow, filter.levelFrom)[0]?.level : undefined
+  if (filter.levelFrom && referenceLevel === undefined) return []
+  const referenceTags = filter.sharedTagFrom
+    ? refs(state, flow, filter.sharedTagFrom).flatMap(target => cardFor(state, state.pieces[target.id])?.tags ?? [])
+    : undefined
   return pool.filter((id) => {
     const piece = state.pieces[id]
+    if (referenceLevel !== undefined && levelOf(state, piece) !== referenceLevel + (filter.levelOffset ?? 0)) return false
+    if (referenceTags && !cardFor(state, piece)?.tags.some(tag => referenceTags.some(reference => equal(tag, reference)))) return false
     if (filter.levelBudget !== undefined && spent + (levelOf(state, piece) ?? 0) > filter.levelBudget) return false
     return piece.owner === side && filter.zones.includes(piece.zone) && !exclude.includes(id) && matches(state, piece, filter, source)
   })
@@ -59,6 +67,10 @@ export function conditionMet(state: BattleState, flow: Flow, condition: Conditio
     case 'count': return query(state, flow, condition.query).length >= condition.minimum
     case 'did': return (flow.results[condition.step] ?? 0) >= condition.minimum
     case 'enteredThisTurn': return state.pieces[flow.job.source].entered === state.number
+    case 'declaredColor': return !!flow.declaredColor && refs(state, flow, condition.from).some(target => {
+      const piece = state.pieces[target.id]
+      return stillThere(state, target) && piece.faceUp && piece.color === flow.declaredColor
+    })
     case 'sameLevel': {
       const targets = refs(state, flow, condition.from)
       const required = condition.level ?? targets[0]?.level
@@ -156,7 +168,8 @@ function checkDeckOut(state: BattleState, side: Side) {
   decideWinner(state, winner, state.players[side].name + 'の山札が0枚')
 }
 
-export function canMove(state: BattleState, piece: Piece, to: Zone): boolean {
+export function canMove(state: BattleState, piece: Piece, to: Zone, effectOwner?: Side): boolean {
+  if (to === 'log' && piece.zone === 'field' && piece.protectFromEffectLog && effectOwner === other(piece.owner)) return false
   if (piece.zone === to) return to === 'deck'
   if (piece.color) return piece.zone === 'line' && to === 'rainbow' && piece.faceUp
   if (to === 'line' || to === 'rainbow' || to === 'channel' || piece.zone === 'channel') return false
@@ -166,16 +179,16 @@ export function canMove(state: BattleState, piece: Piece, to: Zone): boolean {
   return true
 }
 
-export function movePiece(state: BattleState, id: string, to: Zone, position: 'top' | 'bottom' = 'bottom', rested = false, events: Occurrence[] = [], logMovement = true): boolean {
+export function movePiece(state: BattleState, id: string, to: Zone, position: 'top' | 'bottom' = 'bottom', rested = false, events: Occurrence[] = [], logMovement = true, effectOwner?: Side): boolean {
   const piece = state.pieces[id]
-  if (state.winner || !canMove(state, piece, to)) return false
+  if (state.winner || !canMove(state, piece, to, effectOwner)) return false
   const player = state.players[piece.owner]
   const from = piece.zone
   if ((to === 'stage' || to === 'set') && player.zones[to].length) {
-    movePiece(state, player.zones[to][0], 'log', 'bottom', false, events)
+    movePiece(state, player.zones[to][0], 'log', 'bottom', false, events, true, effectOwner)
   }
   if (from === 'stage') {
-    for (const attached of [...player.zones.stageUnder]) movePiece(state, attached, 'log', 'bottom', false, events)
+    for (const attached of [...player.zones.stageUnder]) movePiece(state, attached, 'log', 'bottom', false, events, true, effectOwner)
   }
   player.zones[from] = player.zones[from].filter((entry) => entry !== id)
   if (position === 'top') player.zones[to].unshift(id)
@@ -194,11 +207,12 @@ export function movePiece(state: BattleState, id: string, to: Zone, position: 't
   piece.blockDisabled = false
   piece.callDisabled = false
   piece.attackDisabled = false
+  piece.protectFromEffectLog = undefined
   piece.skipReady = undefined
   piece.entered = isInPlay(to) ? state.number : 0
   if (logMovement) state.log.push((wasPublic || isPublic(piece) ? labelOf(state, piece) : 'カード1枚') + 'を' + zones[from] + 'から' + zones[to] + 'へ')
-  events.push({ timing: 'moved', piece: id, side: piece.owner, from, to })
-  if (to === 'field' || to === 'stage') events.push({ timing: 'enter', piece: id, side: piece.owner, from, to })
+  events.push({ timing: 'moved', piece: id, side: piece.owner, from, to, effectOwner })
+  if (to === 'field' || to === 'stage') events.push({ timing: 'enter', piece: id, side: piece.owner, from, to, effectOwner })
   if (from === 'deck') checkDeckOut(state, piece.owner)
   if (to === 'rainbow' && player.zones.rainbow.length === 7) decideWinner(state, other(piece.owner), player.name + 'のにじエリアが7枚')
   return true

@@ -1,4 +1,4 @@
-import type { Step } from './definition'
+import { colors, type Step } from './definition'
 import {
   choose, labelOf, option, other, pieceOption, powerOf, shuffle, snapshot, stillThere,
   type BattleState, type Flow, type Occurrence, type Side, type Target,
@@ -35,7 +35,7 @@ export function finishPick(state: BattleState, flow: Flow, step: Pick, values: s
 
 export function moveTargets(state: BattleState, flow: Flow, step: Move, targets: Target[], position: 'top' | 'bottom'): void {
   const events: Occurrence[] = []
-  const available = targets.filter((target) => stillThere(state, target) && canMove(state, state.pieces[target.id], step.to))
+  const available = targets.filter((target) => stillThere(state, target) && canMove(state, state.pieces[target.id], step.to, flow.job.side))
   if (flow.costs && (!targets.length || available.length !== targets.length)) {
     finishCost(state, flow, false)
     return
@@ -48,12 +48,11 @@ export function moveTargets(state: BattleState, flow: Flow, step: Move, targets:
   }
   const ordered = position === 'top' ? [...available].reverse() : available
   for (const target of ordered) {
-    if (movePiece(state, target.id, step.to, position, step.facing === 'rested', events)) moved++
+    if (movePiece(state, target.id, step.to, position, step.facing === 'rested', events, true, flow.job.side)) moved++
     if (state.winner) return
   }
-  for (const event of events) event.effectOwner = flow.job.side
   if (step.result) flow.results[step.result] = (flow.results[step.result] ?? 0) + moved
-  if (moved < targets.length) state.log.push('対象が移動済み、または移動先に空きがないため、残りの移動を省略')
+  if (moved < targets.length) state.log.push('移動できない対象への処理を省略')
   if (moved && step.to === 'deck') state.log.push(moved + '枚を山札の' + (position === 'top' ? '上' : '下') + 'へ')
   emit(state, ...events)
 }
@@ -104,6 +103,12 @@ export function executeStep(state: BattleState, flow: Flow, step: Step): void {
   const events: Occurrence[] = []
 
   switch (step.kind) {
+    case 'declareColor':
+      choose(state, side, '色を1つ宣言してください', colors.map(color => option(color, color)), 1, 1, { kind: 'declareColor' })
+      return
+    case 'selectAll':
+      flow.selections[step.key] = query(state, flow, step.query).map(id => snapshot(state, id))
+      return
     case 'draw':
       draw(state, relative(side, step.side), step.until ? Math.max(0, step.count - state.players[relative(side, step.side)].zones.hand.length) : step.count)
       return
@@ -166,6 +171,12 @@ export function executeStep(state: BattleState, flow: Flow, step: Step): void {
       }
       return
     }
+    case 'protectFromEffectLog':
+      for (const piece of current) {
+        piece.protectFromEffectLog = true
+        state.log.push(labelOf(state, piece) + 'はこのターン中、相手の効果でログに置かれない')
+      }
+      return
     case 'colors':
       for (const piece of current) {
         piece.extraColors = [...new Set([...piece.extraColors, ...step.colors])]
@@ -188,7 +199,7 @@ export function executeStep(state: BattleState, flow: Flow, step: Step): void {
     case 'mill': {
       const id = state.players[side].zones.deck[0]
       flow.selections[step.key] = []
-      if (id && movePiece(state, id, 'log', 'bottom', false, events)) flow.selections[step.key].push(snapshot(state, id))
+      if (id && movePiece(state, id, 'log', 'bottom', false, events, true, side)) flow.selections[step.key].push(snapshot(state, id))
       break
     }
     case 'returnStack': {
@@ -221,9 +232,8 @@ export function executeStep(state: BattleState, flow: Flow, step: Step): void {
       return
     case 'clearField':
       for (const player of state.players) {
-        for (const id of [...player.zones.field]) movePiece(state, id, 'log', 'bottom', false, events)
+        for (const id of [...player.zones.field]) movePiece(state, id, 'log', 'bottom', false, events, true, side)
       }
-      for (const event of events) event.effectOwner = side
       break
     case 'restrict':
       for (const piece of current) {

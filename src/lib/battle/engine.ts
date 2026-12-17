@@ -259,7 +259,10 @@ function finishCombat(state: BattleState, replacement?: string) {
     }
     if (power <= 0) movePiece(state, piece.id, 'log', 'bottom', false, events)
     if (power > 0) events.push({ timing: 'winBattle', piece: piece.id, side: piece.owner })
-    else events.push({ timing: 'loseBattle', piece: piece.id, side: piece.owner, from: 'field', to: 'log' })
+    else events.push({
+      timing: 'loseBattle', piece: piece.id, side: piece.owner, from: 'field', to: 'log',
+      target: power < 0 ? (piece === actor ? target.id : actor.id) : undefined,
+    })
   }
   emit(state, ...events)
 }
@@ -318,6 +321,7 @@ function runTask(state: BattleState, task: Task) {
         piece.blockDisabled = false
         piece.callDisabled = false
         piece.attackDisabled = false
+        piece.protectFromEffectLog = undefined
       }
       state.turn = other(state.turn)
       return startTurn(state)
@@ -427,8 +431,7 @@ function answer(state: BattleState, values: string[]) {
     case 'comparePower': {
       const weaker = values.reduce((a, b) => powerOf(state, state.pieces[a]) < powerOf(state, state.pieces[b]) ? a : b)
       const events: Occurrence[] = []
-      movePiece(state, weaker, 'log', 'bottom', false, events)
-      for (const event of events) event.effectOwner = pending.side
+      movePiece(state, weaker, 'log', 'bottom', false, events, true, pending.side)
       emit(state, ...events)
       break
     }
@@ -461,6 +464,12 @@ function answer(state: BattleState, values: string[]) {
     case 'pick':
       finishPick(state, state.flow!, resume.step, values)
       break
+    case 'declareColor': {
+      const color = colors.find(value => value === id)
+      state.flow!.declaredColor = color
+      state.log.push(state.players[pending.side].name + 'が ' + color + ' を宣言')
+      break
+    }
     case 'order':
       queueMove(state, state.flow!, resume.step, values.map((value) => resume.targets.find((target) => target.id === value)!), true)
       break

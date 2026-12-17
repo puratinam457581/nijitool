@@ -29,6 +29,7 @@ export interface Filter {
   sharedTag?: boolean
   otherThanSource?: boolean
   color?: Color
+  exceptColor?: Color
   minLevel?: number
   maxLevel?: number
   maxPower?: number
@@ -48,6 +49,9 @@ export interface Selection extends Filter {
   zones: Zone[]
   from?: string
   exclude?: string
+  levelFrom?: string
+  levelOffset?: number
+  sharedTagFrom?: Reference
 }
 
 export type Condition =
@@ -55,6 +59,7 @@ export type Condition =
   | { kind: 'sameLevel'; from: string; minimum: number; level?: number }
   | { kind: 'enteredThisTurn' }
   | { kind: 'did'; step: string; minimum: number }
+  | { kind: 'declaredColor'; from: Reference }
 
 export type Reference = string // 入力画面で名前を付けた選択、または @self / @event / @target
 
@@ -62,11 +67,14 @@ export type Step =
   | { kind: 'draw'; side: RelativeSide; count: number; until?: boolean }
   | { kind: 'look'; key: string; side: RelativeSide; count: number; viewer: RelativeSide | 'both' }
   | { kind: 'pick'; key: string; chooser: RelativeSide; query: Selection; count: number; optional?: boolean; exact?: boolean }
+  | { kind: 'selectAll'; key: string; query: Selection }
+  | { kind: 'declareColor' }
   | { kind: 'show'; from: Reference; viewer: RelativeSide | 'both' }
   | { kind: 'move'; from: Reference; to: Zone; position?: 'top' | 'bottom' | 'ask' | 'separate'; ordered?: boolean; facing?: 'ready' | 'rested'; chooser?: RelativeSide; result?: string }
   | { kind: 'face'; from: Reference }
   | { kind: 'turn'; from: Reference; facing: 'ready' | 'rested'; result?: string }
   | { kind: 'power'; from: Reference; amount: number; addPowerFrom?: Reference }
+  | { kind: 'protectFromEffectLog'; from: Reference }
   | { kind: 'colors'; from: Reference; colors: Color[] }
   | { kind: 'blockDisabled'; from: Reference }
   | { kind: 'skipReady'; from: Reference }
@@ -111,6 +119,7 @@ export interface BattleDefinition {
   doubleEventCost?: boolean
   replaceLossTag?: string
   passive?: { amount: number; tag: string; minLevel?: number; exceptName?: string }
+  ownTurnAllyPower?: number
   deckLevel?: number
   note?: string
 }
@@ -120,8 +129,10 @@ export const defaultDefinition: BattleDefinition = { version: 1, status: 'missin
 const references = ['@self', '@event', '@target']
 export const stepLabels: Record<Step['kind'], string> = {
   draw: 'ドロー', look: '山札の上を見る', pick: 'カードを選ぶ', show: '選んだカードを見せる',
+  selectAll: '条件に合うカードをすべて対象にする', declareColor: '色を1つ宣言する',
   move: '領域を移す', face: 'カラーカードを表にする', turn: '向きを変える',
   power: 'このターン中のパワー変更', colors: 'このターン中色を得る', blockDisabled: 'このターン中ブロッカーを使えなくする',
+  protectFromEffectLog: 'このターン中、相手の効果でログに置かれない',
   skipReady: '次のスタートフェイズでタテに戻さない', cancelBattle: 'バトルを中止する', specialCall: 'SPコール',
   shuffle: '自分の山札をシャッフル', clearField: '両側のライバーすべてをログへ',
   returnStack: '下のカードを好きな順番で山札の下へ', playEvent: 'ログのイベントを発動', mill: '山札の上1枚をログへ',
@@ -136,7 +147,9 @@ export function definitionErrors(value: BattleDefinition | undefined): string[] 
   }
   if (value.status !== 'ready') return []
   const issues: string[] = []
-  if (!value.effects.length && !value.blocker && !value.doubleEventCost && !value.passive && !value.replaceLossTag && value.deckLevel === undefined) issues.push('効果か常時適用する能力を入力してください')
+  if (!value.effects.length && !value.blocker && !value.doubleEventCost && !value.passive && !value.replaceLossTag
+    && value.deckLevel === undefined && value.ownTurnAllyPower === undefined) issues.push('効果か常時適用する能力を入力してください')
+  if (value.ownTurnAllyPower !== undefined && !Number.isSafeInteger(value.ownTurnAllyPower)) issues.push('自分のターン中の味方へのパワー増減を確認してください')
   if (value.passive && (!value.passive.tag.trim() || !Number.isFinite(value.passive.amount))) issues.push('常時効果のタグとパワーを確認してください')
   if (new Set(value.effects.map((effect) => effect?.id)).size !== value.effects.length) issues.push('同じ効果IDが重複しています')
   if (value.deckLevel !== undefined && (!Number.isSafeInteger(value.deckLevel) || value.deckLevel < 0)) {
@@ -157,14 +170,18 @@ export function definitionErrors(value: BattleDefinition | undefined): string[] 
       if (query?.from && !known.has(query.from)) issue('先に定義した選択を指定してください')
       if (query?.combinedWith && !known.has(query.combinedWith)) issue('Lvを合計する対象を確認してください')
       if (query?.exclude && !known.has(query.exclude)) issue('除外する選択を確認してください')
+      if (query?.levelFrom && !known.has(query.levelFrom)) issue('参照するLvの対象を確認してください')
+      if (query?.sharedTagFrom && !known.has(query.sharedTagFrom)) issue('タグを比較する対象を確認してください')
+      if (query?.levelOffset !== undefined && (!query.levelFrom || !Number.isSafeInteger(query.levelOffset))) issue('基準のカードとLvの差を確認してください')
     }
     function checkCondition(condition: Condition) {
-      if (!condition || !['count', 'sameLevel', 'did', 'enteredThisTurn'].includes(condition.kind)) {
+      if (!condition || !['count', 'sameLevel', 'did', 'enteredThisTurn', 'declaredColor'].includes(condition.kind)) {
         issue('条件の種類を確認してください')
         return
       }
       if (condition.kind === 'count') checkQuery(condition.query)
       if (condition.kind === 'sameLevel' && !known.has(condition.from)) issue('Lvを比べる選択を確認してください')
+      if (condition.kind === 'declaredColor' && !known.has(condition.from)) issue('宣言した色と比べるカードを指定してください')
       if (condition.kind === 'did' && !results.has(condition.step)) issue('成否を確認する手順を指定してください')
     }
     function checkSteps(steps: Step[], depth: number) {
@@ -179,7 +196,7 @@ export function definitionErrors(value: BattleDefinition | undefined): string[] 
         }
         if ('from' in step && !known.has(step.from)) issue('処理対象になる選択を指定してください')
         if ('count' in step && (!Number.isInteger(step.count) || step.count < 1 || step.count > 50)) issue('枚数は1〜50で入力してください')
-        if (step.kind === 'pick') checkQuery(step.query)
+        if (step.kind === 'pick' || step.kind === 'selectAll') checkQuery(step.query)
         if (step.kind === 'move' && !Object.hasOwn(zones, step.to)) issue('移動先を指定してください')
         if ('key' in step) {
           if (!step.key?.trim() || known.has(step.key) || Object.hasOwn(Object.prototype, step.key)) issue('選択には重複しない名前を付けてください')
