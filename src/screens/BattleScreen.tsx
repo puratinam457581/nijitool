@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ScreenSkeleton } from '../components/ScreenSkeleton'
 import { ArrowLeft, ArrowRight, ClipboardPaste, Layers, Maximize, Minimize, Swords } from 'lucide-react'
 import { BattleBoard } from '../components/BattleBoard'
+import { BattleBgm } from '../components/BattleBgm'
 import { BattleCardImage, indexedBattleImage, type BattleImageSource } from '../components/BattleCardImage'
 import { COLOR_BG } from '../lib/cardLabels'
 import { beginBattle, dispatch } from '../lib/battle/engine'
@@ -42,6 +43,7 @@ export function BattleSetup({ cards, decks, local = false, imageSource }: Battle
   const [error, setError] = useState('')
   const [checking, setChecking] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
+  const [bgmControlsHost, setBgmControlsHost] = useState<HTMLDivElement | null>(null)
   const choices = useMemo(() => [...decks, ...imported].map((deck) => ({ deck, problems: deckProblems(deck, cards) })), [decks, imported, cards])
   const eligible = choices.filter(({ problems }) => !problems.length)
   const blocked = choices.filter(({ problems }) => problems.length)
@@ -221,10 +223,13 @@ export function BattleSetup({ cards, decks, local = false, imageSource }: Battle
                 </div>
               </fieldset>
               <p className="text-sm text-text-muted">両側に7色のカラーカードを1枚ずつ用意します。対戦を始めると先攻から引き直しを選べます。</p>
-              <button type="button" disabled={!ready || checking}
-                onClick={() => void start()} className={'rounded-lg bg-primary px-4 py-2 text-sm font-bold text-white disabled:opacity-40' + (!local ? ' battle-start' : '')}>
-                対戦を開始{!local && <ArrowRight className="size-4" aria-hidden="true" />}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" disabled={!ready || checking}
+                  onClick={() => void start()} className={'rounded-lg bg-primary px-4 py-2 text-sm font-bold text-white disabled:opacity-40' + (!local ? ' battle-start' : '')}>
+                  対戦を開始{!local && <ArrowRight className="size-4" aria-hidden="true" />}
+                </button>
+                <div ref={setBgmControlsHost} />
+              </div>
             </section>
             <div className="space-y-3">
               <section className="space-y-2 rounded-xl border border-border bg-surface p-4">
@@ -246,6 +251,11 @@ export function BattleSetup({ cards, decks, local = false, imageSource }: Battle
             {error && <p role="alert" className="whitespace-pre-line rounded border border-warning bg-surface p-3 text-sm">{error}</p>}
           </div>}
       </div>
+      {session && <footer className="sticky bottom-0 z-10 hidden shrink-0 justify-end border-t border-border bg-background/95 px-2 py-1 lg:flex">
+        <div ref={setBgmControlsHost} />
+      </footer>}
+      <BattleBgm controlsHost={bgmControlsHost}
+        rainbowCount={session ? Math.max(...session.state.players.map(player => player.zones.rainbow.length)) : 0} />
     </div>
   )
 }
