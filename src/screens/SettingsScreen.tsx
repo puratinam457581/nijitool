@@ -358,7 +358,7 @@ export function SettingsScreen({ onBackupExported, onOpenMistakeNotes, onOpenCha
 
       {pendingRestore && (
         <ConfirmDialog
-          message="今のデッキ・所持枚数・誤りメモと、バックアップに含まれる設定を置き換えます。よろしいですか？"
+          message="この端末のデッキ・所持枚数・誤りメモと、バックアップに含まれる設定を置き換えます。デッキを同期している場合は、復元後にクラウド側のデッキも取り込みます。"
           confirmLabel="置き換える"
           tone="danger"
           onConfirm={() => void handleConfirmRestore()}

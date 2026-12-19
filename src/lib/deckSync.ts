@@ -42,35 +42,67 @@ function validDecks(value: unknown): value is Deck[] {
   return true
 }
 
-export async function syncDecks(token: string) {
-  const url = import.meta.env.BASE_URL + 'api/decks'
-  const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }
-  const response = await fetch(url, { headers, cache: 'no-store' })
-  if (response.status === 403) throw new Error('同期用のGoogleアカウントを確認してください。')
+export const deckSyncUrl = import.meta.env.BASE_URL + 'api/decks'
+
+async function syncOnce(sendRevision = true) {
+  const known = sendRevision ? await db.deckSync.get('main') : undefined
+  const url = known?.revision === undefined ? deckSyncUrl : `${deckSyncUrl}?knownRevision=${known.revision}`
+  const response = await fetch(url, { cache: 'no-store' })
+  if (response.status === 401) return null
   if (!response.ok) throw new Error('同期先に接続できません。')
   const remote = await response.json()
-  if (!validDecks(remote.decks) || !Number.isSafeInteger(remote.revision)) throw new Error('同期データを確認できません。')
-  const local = await db.decks.toArray()
-  if (!validDecks(local)) throw new Error('端末のデッキを確認してください。')
-  const base = await db.deckSync.get('main')
-  if (remote.revision === 0 && base?.decks.length) throw new Error('同期先が初期状態です。データベースの接続先を確認してください。')
-  const { merged, conflicts } = mergeDecks(base?.decks ?? [], local, remote.decks)
-  const removed = local.filter(deck => !merged.some(item => item.id === deck.id))
-  if (removed.length && !window.confirm('他の端末で削除したデッキをこの端末でも削除しますか？\n' + removed.map(deck => deck.name).join('\n'))) return '同期を中止しました。'
-  const cloudRemoved = remote.decks.filter((deck: Deck) => !merged.some(item => item.id === deck.id))
-  if (cloudRemoved.length && !window.confirm('クラウドから次のデッキを削除しますか？\n' + cloudRemoved.map((deck: Deck) => deck.name).join('\n'))) return '同期を中止しました。'
-  const cloudById = new Map<string, Deck>(remote.decks.map((deck: Deck) => [deck.id, deck]))
-  if (merged.length !== cloudById.size || merged.some(deck => !same(deck, cloudById.get(deck.id)))) {
-    const saved = await fetch(url, { method: 'PUT', headers, body: JSON.stringify({ revision: remote.revision, decks: merged }) })
-    if (saved.status === 409) throw new Error('他の端末が更新しました。再度同期してください。')
-    if (!saved.ok) throw new Error('同期先に保存できません。端末に変更を保持しています。')
+  if (remote.unchanged === true) {
+    if (!sendRevision) throw new Error('同期データを確認できません。')
+    if (!known || remote.owner !== known.owner || remote.revision !== known.revision) return syncOnce(false)
+    remote.decks = known.decks
   }
-  await db.transaction('rw', db.decks, db.deckSync, async () => {
-    if (!same(local, await db.decks.toArray()) || !same(base, await db.deckSync.get('main'))) throw new Error('同期中に変更がありました。再度同期してください。')
-    await db.decks.bulkDelete(removed.map(deck => deck.id))
-    await db.decks.bulkPut(merged)
-    await db.deckSync.put({ id: 'main', decks: merged })
+  if (!validDecks(remote.decks) || !Number.isSafeInteger(remote.revision) || remote.revision < 0 || typeof remote.owner !== 'string' || !remote.owner) {
+    throw new Error('同期データを確認できません。')
+  }
+  const [local, base] = await db.transaction('r', db.decks, db.deckSync, () =>
+    Promise.all([db.decks.toArray(), db.deckSync.get('main')]))
+  if (remote.unchanged && !same(known, base)) return 'retry' as const
+  if (!validDecks(local)) throw new Error('端末のデッキを確認してください。')
+  // 手動同期時代の記録からは削除を推測せず、初回は両方にあるデッキを集める。
+  const previous = base && base.owner === remote.owner && base.revision !== undefined ? base : undefined
+  if (previous?.revision !== undefined && remote.revision < previous.revision) throw new Error('同期先のデータが古いため、端末のデッキを保持しています。')
+  const { merged, conflicts } = mergeDecks(previous?.decks ?? [], local, remote.decks)
+  const cloudById = new Map<string, Deck>(remote.decks.map((deck: Deck) => [deck.id, deck]))
+  let revision = remote.revision
+  if (merged.length !== cloudById.size || merged.some(deck => !same(deck, cloudById.get(deck.id)))) {
+    const saved = await fetch(deckSyncUrl, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ revision, decks: merged }),
+    })
+    if (saved.status === 401) return null
+    if (saved.status === 409) return 'retry' as const
+    if (!saved.ok) throw new Error('同期先に保存できません。端末に変更を保持しています。')
+    revision++
+  }
+  const applied = await db.transaction('rw', db.decks, db.deckSync, async () => {
+    if (!same(base, await db.deckSync.get('main'))) return null
+    const current = await db.decks.toArray()
+    const updated = same(local, current) ? merged : mergeDecks(local, current, merged).merged
+    const currentById = new Map(current.map(deck => [deck.id, deck]))
+    const ids = new Set(updated.map(deck => deck.id))
+    const removed = current.filter(deck => !ids.has(deck.id)).map(deck => deck.id)
+    const changed = updated.filter(deck => !same(deck, currentById.get(deck.id)))
+    if (removed.length) await db.decks.bulkDelete(removed)
+    if (changed.length) await db.decks.bulkPut(changed)
+    if (!previous || previous.revision !== revision) await db.deckSync.put({ id: 'main', owner: remote.owner, revision, decks: merged })
+    return { changed: removed.length > 0 || changed.length > 0, pending: !same(updated, merged) }
   })
-  if (!same(local, merged)) await markDirtySinceBackup()
-  return 'デッキ' + merged.length + '件を同期しました。' + (conflicts ? '同時変更が' + conflicts + '件あり、編集内容を残しました。' : '')
+  if (!applied) return 'retry' as const
+  if (applied.changed) await markDirtySinceBackup()
+  return { count: merged.length, conflicts, pending: applied.pending }
+}
+
+export async function syncDecks() {
+  async function sync() {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const result = await syncOnce()
+      if (result !== 'retry') return result
+    }
+    throw new Error('他の端末も更新中です。少し待ってから自動で再試行します。')
+  }
+  return navigator.locks ? navigator.locks.request('nijitool-deck-sync', sync) : sync()
 }

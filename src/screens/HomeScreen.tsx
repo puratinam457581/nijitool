@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { liveQuery } from 'dexie'
 import { ArrowRight, BookOpen, ChevronRight, History, Layers, Plus, Search } from 'lucide-react'
 import { db, type ManifestMetaRow, type ProductMetaRow } from '../lib/db'
 import { getImageUrl } from '../lib/images'
@@ -39,14 +40,15 @@ export function HomeScreen({
   const [importDialogCode, setImportDialogCode] = useState<string | null>(null)
 
   useEffect(() => {
-    void Promise.all([db.decks.toArray(), db.cards.toArray(), db.productMeta.toArray(), db.manifestMeta.get('main')])
-      .then(([saved, all, rows, meta]) => {
-        setDecks(saved)
+    const subscription = liveQuery(() => db.decks.toArray()).subscribe({ next: setDecks, error: () => setLoadFailed(true) })
+    void Promise.all([db.cards.toArray(), db.productMeta.toArray(), db.manifestMeta.get('main')])
+      .then(([all, rows, meta]) => {
         setCards(all)
         setProducts(rows.sort((a, b) => a.releaseDate.localeCompare(b.releaseDate)))
         setManifestMeta(meta ?? null)
         setReady(true)
       }).catch(() => setLoadFailed(true))
+    return () => subscription.unsubscribe()
   }, [])
 
   useEffect(() => {

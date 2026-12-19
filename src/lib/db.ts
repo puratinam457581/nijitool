@@ -94,7 +94,7 @@ class NijitoolDB extends Dexie {
   images!: EntityTable<ImageRow, 'printingId'>
   ownedCounts!: EntityTable<OwnedCountRow, 'printingId'>
   decks!: EntityTable<Deck, 'id'>
-  deckSync!: EntityTable<{ id: 'main'; decks: Deck[] }, 'id'>
+  deckSync!: EntityTable<{ id: 'main'; owner?: string; revision?: number; decks: Deck[] }, 'id'>
   settings!: EntityTable<SettingsRow, 'id'>
   mistakeNotes!: EntityTable<MistakeNoteRow, 'id'>
   changeNotes!: EntityTable<ChangeNoteRow, 'id'>

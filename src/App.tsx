@@ -6,6 +6,7 @@ import { Toast } from './components/Toast'
 import { useCardDataBootstrap } from './hooks/useCardDataBootstrap'
 import { useToast } from './hooks/useToast'
 import { SettingsProvider } from './lib/settingsContext'
+import { startDeckSync } from './lib/deckSyncController'
 import { CardListScreen } from './screens/CardListScreen'
 import { ChangeNotesScreen } from './screens/ChangeNotesScreen'
 import { ChannelSelectScreen } from './screens/ChannelSelectScreen'
@@ -38,6 +39,11 @@ function AppContent() {
   const [isChangeNotesOpen, setIsChangeNotesOpen] = useState(false)
   const [pendingDeckCode, setPendingDeckCode] = useState<string | null>(null)
   const { message: toastMessage, showToast } = useToast()
+
+  useEffect(() => {
+    if (state.phase === 'ready' && import.meta.env.VITE_GOOGLE_CLIENT_ID
+      && !new URLSearchParams(window.location.search).has('sync-setup')) return startDeckSync()
+  }, [state.phase])
 
   function handleDeckImported(deckId: string) {
     showToast('デッキを保存しました')

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { syncDecks } from '../lib/deckSync'
+import { changeDeckSyncSession, useDeckSyncStatus } from '../lib/deckSyncController'
 
 interface GoogleIdentity {
   initialize(config: { client_id: string; callback: (response: { credential: string }) => void }): void
@@ -9,9 +9,10 @@ interface GoogleIdentity {
 export function DeckSync() {
   const host = useRef<HTMLDivElement>(null)
   const [message, setMessage] = useState('')
-  const [busy, setBusy] = useState(false)
+  const { signedIn, busy, message: syncMessage } = useDeckSyncStatus()
   const setup = new URLSearchParams(window.location.search).has('sync-setup')
   useEffect(() => {
+    if (!setup && signedIn) return
     const node = host.current!
     const script = document.createElement('script')
     script.src = 'https://accounts.google.com/gsi/client'
@@ -22,8 +23,6 @@ export function DeckSync() {
         client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID,
         callback: async ({ credential }) => {
           if (!node.isConnected) return
-          setBusy(true)
-          setMessage('同期中…')
           try {
             if (setup) {
               const payload = credential.split('.')[1]
@@ -32,12 +31,10 @@ export function DeckSync() {
               // 初回登録用の表示だけ。同期時の署名とアカウントの検証はサーバーで行う。
               setMessage('同期設定用のアカウント番号 ' + sub)
             } else {
-              setMessage(await syncDecks(credential))
+              await changeDeckSyncSession(credential)
             }
           } catch (error) {
             setMessage(error instanceof Error ? error.message : '同期を再試行してください。')
-          } finally {
-            setBusy(false)
           }
         },
       })
@@ -50,10 +47,12 @@ export function DeckSync() {
       script.remove()
       node.replaceChildren()
     }
-  }, [setup])
+  }, [setup, signedIn])
   return <div className="space-y-2 text-sm">
-    <p>{setup ? 'Googleでログインして、同期設定用のアカウント番号を表示します。' : 'Googleでログインすると、この端末とクラウドのデッキを同期します。'}</p>
-    <div hidden={busy} ref={host} />
-    <p role="status">{message}</p>
+    <p>{setup ? 'Googleでログインして、同期設定用のアカウント番号を表示します。' : '同じGoogleアカウントでログインした端末間で、保存したデッキを自動で同期します。'}</p>
+    {(setup || !signedIn) && <div hidden={!setup && busy} ref={host} />}
+    {!setup && signedIn && <button type="button" disabled={busy} onClick={() => void changeDeckSyncSession()}
+      className="rounded-md border border-border px-3 py-1.5 font-bold disabled:opacity-50">ログアウト</button>}
+    <p role="status">{setup ? message : busy ? '同期中…' : syncMessage || message}</p>
   </div>
 }

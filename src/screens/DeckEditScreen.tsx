@@ -11,7 +11,7 @@
 // 候補カード欄（横一列スクロール）と検索・絞り込み・並べ替えは、タブ・画面幅に関係なく常に画面下部に固定表示する。
 // メモ・表示切替・ルール違反・保存状態・所持数が足りないカード一覧は「分析」側に移し、デッキ欄はカード表示だけにした。
 import { ArrowLeft, ArrowUpDown, Save, Share2, Shuffle, SlidersHorizontal } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ScreenSkeleton } from '../components/ScreenSkeleton'
 import { useToast } from '../hooks/useToast'
 import { TYPE_LABEL } from '../lib/cardLabels'
@@ -84,6 +84,8 @@ interface DeckEditScreenProps {
 
 export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
   const [deck, setDeck] = useState<Deck | null>(null)
+  const savedDeck = useRef<Deck | undefined>(undefined)
+  const saveQueue = useRef(Promise.resolve())
   const [cards, setCards] = useState<Card[]>([])
   const [battleOnly, setBattleOnly] = useState(false)
   const [products, setProducts] = useState<ProductMetaRow[]>([])
@@ -116,6 +118,7 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
   useEffect(() => {
     void Promise.all([getDeck(deckId), db.cards.toArray(), db.productMeta.toArray(), db.ownedCounts.toArray()]).then(
       ([deckRow, cardRows, productRows, ownedRows]) => {
+        savedDeck.current = deckRow
         setDeck(deckRow ?? null)
         setCards(cardRows)
         setProducts(productRows)
@@ -230,13 +233,26 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
 
   const activeConditionCount = countActiveConditions(filterState)
 
+  async function saveCurrentDeck(nextDeck: Deck) {
+    const save = saveQueue.current.then(async () => {
+      const previous = savedDeck.current
+      const draft = previous && previous.id !== nextDeck.id
+        ? { ...nextDeck, id: previous.id, name: previous.name, createdAt: previous.createdAt }
+        : nextDeck
+      const saved = await saveDeck(draft, previous)
+      savedDeck.current = saved
+      setDeck(saved)
+      setIsDirty(false)
+      return saved.id !== draft.id
+    })
+    saveQueue.current = save.then(() => {}, () => {})
+    return save
+  }
+
   /** 自動保存がオンならその場で保存、オフなら画面上だけ更新して「未保存」にする */
   async function applyDeckChange(nextDeck: Deck) {
     if (autoSave) {
-      await saveDeck(nextDeck)
-      const saved = await getDeck(nextDeck.id)
-      setDeck(saved ?? nextDeck)
-      setIsDirty(false)
+      if (await saveCurrentDeck(nextDeck)) showToast('編集中の内容は別のデッキとして保存しました')
     } else {
       setDeck(nextDeck)
       setIsDirty(true)
@@ -245,9 +261,8 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
 
   async function handleSaveClick() {
     if (!deck) return
-    await saveDeck(deck)
-    setIsDirty(false)
-    showToast('保存しました')
+    const copied = await saveCurrentDeck(deck)
+    showToast(copied ? '編集中の内容は別のデッキとして保存しました' : '保存しました')
   }
 
   function handleBackClick() {

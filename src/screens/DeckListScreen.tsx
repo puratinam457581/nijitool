@@ -1,5 +1,6 @@
 // CONTENTS.md 5-06 画面：デッキ一覧
 import { useEffect, useMemo, useState } from 'react'
+import { liveQuery } from 'dexie'
 import { ScreenSkeleton } from '../components/ScreenSkeleton'
 import { db } from '../lib/db'
 import { deleteDeck, duplicateDeck, renameDeck, sortDecks, type DeckSortOrder } from '../lib/decks'
@@ -32,10 +33,12 @@ export function DeckListScreen({ onOpenDeck, onStartCreateDeck, onImportDeck }: 
   const [deleteTarget, setDeleteTarget] = useState<Deck | null>(null)
 
   useEffect(() => {
-    void Promise.all([db.decks.toArray(), db.cards.toArray()]).then(([deckRows, cardRows]) => {
-      setDecks(deckRows)
-      setCards(cardRows)
-    })
+    const subscription = liveQuery(() => Promise.all([db.decks.toArray(), db.cards.toArray()]))
+      .subscribe(([deckRows, cardRows]) => {
+        setDecks(deckRows)
+        setCards(cardRows)
+      })
+    return () => subscription.unsubscribe()
   }, [])
 
   const cardsById = useMemo(() => {
@@ -46,27 +49,20 @@ export function DeckListScreen({ onOpenDeck, onStartCreateDeck, onImportDeck }: 
 
   const sortedDecks = useMemo(() => (decks ? sortDecks(decks, sortOrder) : []), [decks, sortOrder])
 
-  async function refreshDecks() {
-    setDecks(await db.decks.toArray())
-  }
-
   async function handleDuplicate(deck: Deck) {
     await duplicateDeck(deck)
-    await refreshDecks()
   }
 
   async function handleRename(deckId: string, name: string) {
     setRenamingDeckId(null)
     const trimmed = name.trim()
     if (trimmed) await renameDeck(deckId, trimmed)
-    await refreshDecks()
   }
 
   async function handleDelete() {
     if (!deleteTarget) return
     await deleteDeck(deleteTarget.id)
     setDeleteTarget(null)
-    await refreshDecks()
   }
 
   if (decks === null) {
@@ -163,7 +159,7 @@ export function DeckListScreen({ onOpenDeck, onStartCreateDeck, onImportDeck }: 
 
       {deleteTarget && (
         <ConfirmDialog
-          message={`「${deleteTarget.name}」を削除します。よろしいですか？`}
+          message={`「${deleteTarget.name}」を削除します。同期を使っている場合は他の端末にも削除が反映されます。`}
           confirmLabel="削除"
           tone="danger"
           onConfirm={() => void handleDelete()}

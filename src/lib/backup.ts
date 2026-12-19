@@ -133,9 +133,11 @@ export function parseBackupFile(text: string): BackupFile {
 /** 今のデッキ・所持枚数・設定・誤りメモを、バックアップの内容で置き換える */
 export async function restoreBackup(backup: BackupFile): Promise<void> {
   validateBackup(backup)
-  await db.transaction('rw', db.decks, db.ownedCounts, db.settings, db.mistakeNotes, async () => {
+  await db.transaction('rw', [db.decks, db.ownedCounts, db.settings, db.mistakeNotes, db.deckSync], async () => {
     await db.decks.clear()
     await db.decks.bulkPut(backup.decks)
+    // 復元ファイルに含まれないデッキをクラウドから削除しない。
+    await db.deckSync.delete('main')
     await db.ownedCounts.clear()
     await db.ownedCounts.bulkPut(backup.ownedCounts)
     if (backup.settings) {

@@ -46,9 +46,19 @@ export async function getDeck(id: string): Promise<Deck | undefined> {
 }
 
 /** デッキの中身をまとめて保存する（更新日時は呼び出し時刻にする） */
-export async function saveDeck(deck: Deck): Promise<void> {
-  await db.decks.put({ ...deck, updatedAt: new Date().toISOString() })
+export async function saveDeck(deck: Deck, editing?: Deck): Promise<Deck> {
+  const saved = await db.transaction('rw', db.decks, async () => {
+    const now = new Date().toISOString()
+    const current = editing && await db.decks.get(editing.id)
+    const diverged = editing && JSON.stringify(current) !== JSON.stringify(editing)
+    const row = diverged
+      ? { ...deck, id: crypto.randomUUID(), name: deck.name + '（端末の変更）', createdAt: now, updatedAt: now }
+      : { ...deck, updatedAt: now }
+    await db.decks.put(row)
+    return row
+  })
   void markDirtySinceBackup()
+  return saved
 }
 
 /** デッキコードを読み込んで、新しいデッキとして保存する（CONTENTS.md 5-10 要素03） */

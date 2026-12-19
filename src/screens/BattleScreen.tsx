@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { liveQuery } from 'dexie'
 import { ScreenSkeleton } from '../components/ScreenSkeleton'
 import { ArrowLeft, ArrowRight, ClipboardPaste, Layers, Maximize, Minimize, Swords } from 'lucide-react'
 import { BattleBoard } from '../components/BattleBoard'
@@ -264,11 +265,11 @@ export function BattleScreen() {
   const [data, setData] = useState<{ cards: Card[]; decks: Deck[] }>()
   const [error, setError] = useState(false)
   useEffect(() => {
-    let active = true
-    void Promise.all([db.cards.toArray(), listDecks()]).then(([cards, decks]) => {
-      if (active) setData({ cards, decks })
-    }).catch(() => { if (active) setError(true) })
-    return () => { active = false }
+    const subscription = liveQuery(() => Promise.all([db.cards.toArray(), listDecks()])).subscribe({
+      next: ([cards, decks]) => setData({ cards, decks }),
+      error: () => setError(true),
+    })
+    return () => subscription.unsubscribe()
   }, [])
   return <div className="h-full overflow-auto bg-background">
     {data ? <BattleSetup {...data} /> : error ? <p role="alert" className="p-4">対戦用データの読み込みに失敗しました。</p> : <ScreenSkeleton />}

@@ -1,5 +1,22 @@
 const decode = value => Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), char => char.charCodeAt(0))
 const parse = value => JSON.parse(new TextDecoder().decode(decode(value)))
+const sessionCookie = '__Host-nijitool-session'
+const sessionSeconds = 30 * 24 * 60 * 60
+
+async function sessionHash(token) {
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))
+  return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
+function sessionToken(request) {
+  const value = request.headers.get('Cookie')?.split(';').map(part => part.trim())
+    .find(part => part.startsWith(`${sessionCookie}=`))?.slice(sessionCookie.length + 1)
+  return value && /^[a-f0-9-]{73}$/.test(value) ? value : null
+}
+
+function cookie(value, age) {
+  return `${sessionCookie}=${value}; Max-Age=${age}; Path=/; Secure; HttpOnly; SameSite=Strict`
+}
 
 async function owner(token, env) {
   if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_OWNER_SUB || !token?.startsWith('Bearer ')) return false
@@ -21,15 +38,41 @@ async function owner(token, env) {
 }
 
 export async function onRequest({ request, env }) {
-  const reply = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } })
+  const reply = (data, status = 200, headers = {}) => Response.json(data, {
+    status, headers: { 'Cache-Control': 'no-store', ...headers },
+  })
   if (!env.DB || !env.GOOGLE_OWNER_SUB || !env.GOOGLE_CLIENT_ID) return reply({}, 503)
-  if (!await owner(request.headers.get('Authorization'), env).catch(() => false)) return reply({}, 403)
+  if (!['GET', 'POST', 'PUT', 'DELETE'].includes(request.method)) return reply({}, 405)
+  if (request.method !== 'GET' && request.headers.get('Origin') !== new URL(request.url).origin) return reply({}, 403)
   const id = env.GOOGLE_OWNER_SUB
+  const token = sessionToken(request)
+  const hash = token ? await sessionHash(token) : null
+  const now = Math.floor(Date.now() / 1000)
+
+  if (request.method === 'POST') {
+    if (!await owner(request.headers.get('Authorization'), env).catch(() => false)) return reply({}, 403)
+    const next = `${crypto.randomUUID()}-${crypto.randomUUID()}`
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM deck_sync_sessions WHERE expires_at <= ?').bind(now),
+      env.DB.prepare('DELETE FROM deck_sync_sessions WHERE token_hash = ? AND owner = ?').bind(hash, id),
+      env.DB.prepare('INSERT INTO deck_sync_sessions (token_hash, owner, expires_at) VALUES (?, ?, ?)')
+        .bind(await sessionHash(next), id, now + sessionSeconds),
+    ])
+    return reply({}, 200, { 'Set-Cookie': cookie(next, sessionSeconds) })
+  }
+  if (request.method === 'DELETE') {
+    if (hash) await env.DB.prepare('DELETE FROM deck_sync_sessions WHERE token_hash = ? AND owner = ?').bind(hash, id).run()
+    return reply({}, 200, { 'Set-Cookie': cookie('', 0) })
+  }
+  if (!hash || !await env.DB.prepare('SELECT 1 FROM deck_sync_sessions WHERE token_hash = ? AND owner = ? AND expires_at > ?')
+    .bind(hash, id, now).first()) return reply({}, 401)
+
   if (request.method === 'GET') {
     const row = await env.DB.prepare('SELECT revision, data FROM deck_sync WHERE owner = ?').bind(id).first()
-    return reply(row ? { revision: row.revision, decks: JSON.parse(row.data) } : { revision: 0, decks: [] })
+    const knownRevision = new URL(request.url).searchParams.get('knownRevision')
+    if (row && knownRevision === String(row.revision)) return reply({ owner: id, revision: row.revision, unchanged: true })
+    return reply({ owner: id, revision: row?.revision ?? 0, decks: row ? JSON.parse(row.data) : [] })
   }
-  if (request.method !== 'PUT') return reply({}, 405)
   const body = await request.json().catch(() => null)
   if (!Array.isArray(body?.decks) || !Number.isSafeInteger(body.revision) || body.revision < 0) return reply({}, 400)
   const data = JSON.stringify(body.decks)
