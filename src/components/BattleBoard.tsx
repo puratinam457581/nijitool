@@ -224,7 +224,7 @@ export function BattleBoard({ session, onCommand, imageSource = indexedBattleIma
         )}
         {piece.zone === 'field' && power !== undefined && (
           <span aria-hidden="true" data-field-power
-            className="pointer-events-none absolute bottom-0.5 left-0.5 rounded border border-white/70 bg-primary px-1.5 py-0.5 font-bold tabular-nums text-white shadow-sm [font-size:clamp(.6875rem,7cqh,1rem)]">
+            className="pointer-events-none absolute bottom-0.5 left-0.5 max-w-[calc(100%-0.25rem)] break-all rounded border border-white/70 bg-primary px-1.5 py-0.5 font-bold tabular-nums text-white shadow-sm [font-size:clamp(.6875rem,7cqh,1rem)]">
             {power.toLocaleString('ja-JP')}
           </span>
         )}
@@ -400,7 +400,7 @@ export function BattleBoard({ session, onCommand, imageSource = indexedBattleIma
         {playerArea(far)}
         <header data-battle-phase className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface px-2.5 py-1.5">
           <div>
-            <p className="text-[11px] text-text-muted">{state.number ? 'ターン ' + state.number + ' · 手番 ' + state.players[state.turn].name : '対戦準備'}</p>
+            <p key={state.number + '-' + state.turn} aria-live="polite" className="turn-label text-xs font-bold text-primary">{state.number ? 'ターン ' + state.number + ' · 手番 ' + state.players[state.turn].name : '対戦準備'}</p>
             <h2 className="flex items-center gap-1.5 text-sm font-bold"><Swords className="size-4 text-primary" />{phases[state.phase]}</h2>
           </div>
           <ol aria-label="フェイズの流れ" className="flex flex-wrap gap-1">

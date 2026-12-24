@@ -31,9 +31,10 @@ interface InputStatus {
   memo: string
 }
 
-async function loadProduct(productDir: string) {
+async function loadProduct(productDir: string, validateCards?: (cards: Card[]) => Promise<void>) {
   const meta = JSON.parse(await readFile(path.join(productDir, 'product.json'), 'utf-8')) as ProductMeta
   const rawCards = JSON.parse(await readFile(path.join(productDir, 'cards.json'), 'utf-8')) as Card[]
+  await validateCards?.(rawCards)
 
   const statusPath = path.join(productDir, 'input-status.json')
   const status = existsSync(statusPath)
@@ -71,8 +72,9 @@ export async function encryptAllProducts(params: {
   password: string
   privateDataProductsDir: string
   publicDataDir: string
+  validateCards?: (productId: string, cards: Card[]) => Promise<void>
 }): Promise<EncryptAllResult> {
-  const { password, privateDataProductsDir, publicDataDir } = params
+  const { password, privateDataProductsDir, publicDataDir, validateCards } = params
 
   if (password === TEST_PASSWORD) {
     throw new Error('テスト用パスワードでは本物のデータを暗号化できません。別のパスワードを使ってください。')
@@ -106,7 +108,10 @@ export async function encryptAllProducts(params: {
   const summary: EncryptAllResult['products'] = []
 
   for (const productId of productIds) {
-    const { meta, cards, images, cover } = await loadProduct(path.join(privateDataProductsDir, productId))
+    const { meta, cards, images, cover } = await loadProduct(
+      path.join(privateDataProductsDir, productId),
+      validateCards && ((cards) => validateCards(productId, cards)),
+    )
     const { cardsEncrypted, imagesEncrypted } = await encryptProduct(key, productId, cards, images, cover)
 
     const cardsFile = `products/${productId}-cards.enc`

@@ -20,6 +20,7 @@ import type {
   ProductSummary,
 } from '../src/types'
 import { isCardEntered } from '../src/lib/cardStatus.ts'
+import { validateCardNumber } from '../src/lib/cardNumber.ts'
 
 const HERE = fileURLToPath(new URL('.', import.meta.url))
 export const REPO_ROOT = path.resolve(HERE, '..', '..', '..')
@@ -296,12 +297,8 @@ export async function addCardImage(
 ): Promise<{ cardId: string; created: boolean }> {
   assertSafeSegment(code)
   assertSafeSegment(params.cardId)
-  if (!/^NJ-[A-Za-z0-9]+-\d{3}$/.test(params.cardId)) {
-    throw new Error(`カード番号の形式が正しくありません（例: NJ-BP01-045）: ${params.cardId}`)
-  }
-  if (!params.cardId.includes(code)) {
-    throw new Error(`商品コードとカード番号が食い違っています: ${code} / ${params.cardId}`)
-  }
+  const cardNumberError = validateCardNumber(params.cardId, code, params.type)
+  if (cardNumberError) throw new Error(`${cardNumberError}: ${code} / ${params.cardId}`)
 
   const suffix = PRINTING_KIND_SUFFIX[params.printingKind]
   const printingId = suffix ? `${params.cardId}-${suffix}` : params.cardId
@@ -378,12 +375,8 @@ export async function addColorCardImage(
 ): Promise<{ cardId: string; printingId: string; created: boolean }> {
   assertSafeSegment(code)
   assertSafeSegment(params.cardId)
-  if (!/^NJ-[A-Za-z0-9]+-\d{3}$/.test(params.cardId)) {
-    throw new Error(`カード番号の形式が正しくありません（例: NJ-BP01-045）: ${params.cardId}`)
-  }
-  if (!params.cardId.includes(code)) {
-    throw new Error(`商品コードとカード番号が食い違っています: ${code} / ${params.cardId}`)
-  }
+  const cardNumberError = validateCardNumber(params.cardId, code, 'color')
+  if (cardNumberError) throw new Error(`${cardNumberError}: ${code} / ${params.cardId}`)
 
   const file = cardsFile(code)
   const cards = await readJson<Card[]>(file, [])

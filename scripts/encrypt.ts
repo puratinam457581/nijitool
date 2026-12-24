@@ -2,9 +2,12 @@
 // public/data/ に出力する（docs/仕様_暗号化.md が正）。
 // 本体の処理は scripts/lib/encrypt-all.ts（カード入力ツールの「本番に反映」画面と共通）
 import path from 'node:path'
+import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { encryptAllProducts } from './lib/encrypt-all.ts'
 import { promptPassword } from './lib/prompt-password.ts'
+import { decryptText, deriveKey, KEY_CHECK_PLAINTEXT } from './lib/crypto.ts'
+import type { Manifest } from '../src/types/manifest.ts'
 
 const ROOT = path.dirname(fileURLToPath(new URL('.', import.meta.url)))
 const PRIVATE_DATA_PRODUCTS_DIR = path.join(ROOT, 'private-data', 'products')
@@ -14,6 +17,13 @@ async function main() {
   const password = await promptPassword('パスワードを入力してください: ')
 
   try {
+    if (process.argv.includes('--keep-password')) {
+      const manifest: Manifest = JSON.parse(await readFile(path.join(DATA_DIR, 'manifest.json'), 'utf8'))
+      const key = await deriveKey(password, Buffer.from(manifest.salt, 'base64'))
+      const encrypted = Buffer.concat([Buffer.from(manifest.keyCheck.iv, 'base64'), Buffer.from(manifest.keyCheck.ciphertext, 'base64')])
+      const check = await decryptText(key, encrypted).catch(() => undefined)
+      if (check !== KEY_CHECK_PLAINTEXT) throw new Error('現在公開中のパスワードと一致しません。ファイルは更新していません。')
+    }
     const result = await encryptAllProducts({
       password,
       privateDataProductsDir: PRIVATE_DATA_PRODUCTS_DIR,

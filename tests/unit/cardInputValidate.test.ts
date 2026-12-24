@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { normalizeCard, parseNumberInput } from '../../tools/card-input/src/lib/normalizeCard'
 import { validateCard, type ValidationContext } from '../../tools/card-input/src/lib/validateCard'
+import { cardStatus, isCardEntered } from '../../tools/card-input/src/lib/cardStatus'
 import type { Card } from '../../src/types/card'
 
 function makeCard(overrides: Partial<Card> & { id: string }): Card {
@@ -31,6 +32,29 @@ const context: ValidationContext = {
   knownTags: new Set(['ゲーマー']),
   knownBracketLabels: new Set(['登場時', '起動メイン', '常時', 'ブロッカー', 'カラーコール成功時', 'バトル勝利時', '1ターンに1回']),
 }
+
+describe('カラーカードの入力状態', () => {
+  const card = makeCard({
+    id: 'NJ-BP01-C01',
+    type: 'color',
+    name: '赤',
+    nameKana: 'あか',
+    classes: [],
+    level: undefined,
+    power: undefined,
+    printings: [{ printingId: 'NJ-BP01-C01', image: 'NJ-BP01-C01', rarity: 'C★' }],
+  })
+
+  it('色とレアリティが入っていれば、Lv・パワーがなくても入力済み', () => {
+    expect(cardStatus(card, undefined)).toBe('entered')
+  })
+
+  it('色、印刷情報、またはレアリティが欠けていれば未入力', () => {
+    expect(isCardEntered({ ...card, colors: [] })).toBe(false)
+    expect(isCardEntered({ ...card, printings: [] })).toBe(false)
+    expect(isCardEntered({ ...card, printings: [{ ...card.printings[0], rarity: undefined }] })).toBe(false)
+  })
+})
 
 describe('normalizeCard', () => {
   it('名前・読み仮名・タグなどの前後の空白を取り除く', () => {
@@ -120,8 +144,8 @@ describe('validateCard', () => {
     expect(result.errors).toEqual([])
   })
 
-  it('Lvが範囲外ならエラー', () => {
-    const card = makeCard({ id: 'A', level: 8 })
+  it.each([-1, 1.5, Number.MAX_SAFE_INTEGER + 1])('Lvが %s ならエラー', (level) => {
+    const card = makeCard({ id: 'A', level })
     const result = validateCard(card, context)
     expect(result.errors.some((e) => e.field === 'level')).toBe(true)
   })
@@ -137,6 +161,11 @@ describe('validateCard', () => {
     const stage = makeCard({ id: 'A', type: 'stage', level: undefined, power: undefined, colors: [] })
     expect(validateCard(event, context).errors.some((e) => e.field === 'level')).toBe(true)
     expect(validateCard(stage, context).errors.some((e) => e.field === 'level')).toBe(true)
+  })
+
+  it('ライバーのLvに7の上限はない', () => {
+    const card = makeCard({ id: 'A', level: 9 })
+    expect(validateCard(card, context).errors).toEqual([])
   })
 
   it('カラーカードはLv・パワーが無くてもエラーにならない', () => {

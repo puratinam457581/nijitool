@@ -21,6 +21,7 @@ const basicRefs = { '@self': 'このカード', '@event': 'きっかけになっ
 const initialConditions: Record<Condition['kind'], string> = {
   count: '条件に合うカードが指定枚数以上', sameLevel: '見たカードのLvが同じ',
   enteredThisTurn: 'このカードが登場したターン', did: '指定した手順が実際に処理された',
+  declaredColor: '表にしたカラーカードが宣言した色と一致',
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -57,6 +58,8 @@ function FilterFields({ filter, onChange }: { filter: Filter; onChange: (value: 
     <Input label="除外するカード名" value={filter.exceptName} onChange={(exceptName) => onChange({ ...filter, exceptName })} />
     <Input label="タグ（#を除く）" value={filter.tag} onChange={(tag) => onChange({ ...filter, tag })} />
     <Dropdown label="色" items={{ '': '指定なし', ...colorOptions }} value={filter.color ?? ''} onChange={(color) => onChange({ ...filter, color: color || undefined })} />
+    <Dropdown label="持たない色" items={{ '': '指定なし', ...colorOptions }} value={filter.exceptColor ?? ''}
+      onChange={exceptColor => onChange({ ...filter, exceptColor: exceptColor || undefined })} />
     <Dropdown label="向き" items={{ '': '指定なし', ...directions }} value={filter.facing ?? ''} onChange={(facing) => onChange({ ...filter, facing: facing || undefined })} />
     <Dropdown label="公開状態" items={{ '': '指定なし', up: '表', down: '裏' }} value={filter.face ?? ''} onChange={(face) => onChange({ ...filter, face: face || undefined })} />
     <NumberInput label="最小Lv" value={filter.minLevel} onChange={(minLevel) => onChange({ ...filter, minLevel })} />
@@ -76,6 +79,12 @@ function SelectionFields({ query, refs, onChange }: { query: Selection; refs: Re
       <Dropdown label="どちらのカードか" items={ownOther} value={query.side} onChange={(side) => onChange({ ...query, side })} />
       <Dropdown label="前の手順のカードに限定" items={{ '': '指定なし', ...refs }} value={query.from ?? ''} onChange={(from) => onChange({ ...query, from: from || undefined })} />
       <Dropdown label="前の手順で選んだカードを除外" items={{ '': '指定なし', ...refs }} value={query.exclude ?? ''} onChange={(exclude) => onChange({ ...query, exclude: exclude || undefined })} />
+      <Dropdown label="Lvの基準にするカード" items={{ '': '指定なし', ...refs }} value={query.levelFrom ?? ''}
+        onChange={levelFrom => onChange({ ...query, levelFrom: levelFrom || undefined, levelOffset: levelFrom ? query.levelOffset : undefined })} />
+      {query.levelFrom && <NumberInput label="基準のカードとのLvの差" value={query.levelOffset ?? 0}
+        onChange={levelOffset => onChange({ ...query, levelOffset })} />}
+      <Dropdown label="同じタグを持つ基準のカード" items={{ '': '指定なし', ...refs }} value={query.sharedTagFrom ?? ''}
+        onChange={sharedTagFrom => onChange({ ...query, sharedTagFrom: sharedTagFrom || undefined })} />
       <NumberInput label="合計Lvの上限" value={query.levelBudget} onChange={levelBudget => onChange({ ...query, levelBudget })} />
       <Dropdown label="Lvを合計する選択" items={{ '': '指定なし', ...refs }} value={query.combinedWith ?? ''} onChange={combinedWith => onChange({ ...query, combinedWith: combinedWith || undefined })} />
     </div>
@@ -97,6 +106,7 @@ function newCondition(kind: Condition['kind'], refs: Record<string, string>): Co
     case 'sameLevel': return { kind, minimum: 3, from: Object.keys(refs).at(-1) ?? '@self' }
     case 'did': return { kind, minimum: 1, step: '' }
     case 'enteredThisTurn': return { kind }
+    case 'declaredColor': return { kind, from: Object.keys(refs).at(-1) ?? '@self' }
   }
 }
 
@@ -108,6 +118,8 @@ function ConditionFields({ item, refs, results, onChange }: {
     {'minimum' in item && <NumberInput label="最低枚数" value={item.minimum} onChange={(minimum) => onChange({ ...item, minimum: minimum ?? 1 })} />}
     {item.kind === 'count' && <SelectionFields query={item.query} refs={refs} onChange={(query) => onChange({ ...item, query })} />}
     {item.kind === 'sameLevel' && <Dropdown label="Lvを比較する選択" items={refs} value={item.from} onChange={(from) => onChange({ ...item, from })} />}
+    {item.kind === 'declaredColor' && <Dropdown label="宣言した色と比較するカード" items={refs}
+      value={item.from} onChange={from => onChange({ ...item, from })} />}
     {item.kind === 'sameLevel' && <NumberInput label="全員の指定Lv（空欄なら同じLv）" value={item.level} onChange={level => onChange({ ...item, level })} />}
     {item.kind === 'did' && <Dropdown label="結果の名前" items={{ '': '選択してください', ...results }} value={item.step} onChange={(step) => onChange({ ...item, step })} />}
   </div>
@@ -119,6 +131,8 @@ function newStep(kind: Step['kind'], index: number): Step {
     case 'draw': return { kind, side: 'own', count: 1 }
     case 'look': return { kind, key: '見たカード ' + index, side: 'own', count: 3, viewer: 'own' }
     case 'pick': return { kind, key: 'カードを選ぶ ' + index, chooser: 'own', query: emptyQuery(), count: 1 }
+    case 'selectAll': return { kind, key: '条件に合うカード ' + index, query: emptyQuery() }
+    case 'declareColor': return { kind }
     case 'show': return { kind, from, viewer: 'both' }
     case 'move': return { kind, from, to: 'log' }
     case 'turn': return { kind, from, facing: 'ready' }
@@ -193,7 +207,7 @@ function StepList({ steps, previous = [], update, cost = false }: {
           </fieldset>}
           {step.kind === 'specialCall' && <Check label="裏向きのカラーに限定" checked={step.faceDownOnly} onChange={(faceDownOnly) => change({ ...step, faceDownOnly })} />}
         </div>
-        {step.kind === 'pick' && <SelectionFields query={step.query} refs={refs} onChange={(query) => change({ ...step, query })} />}
+        {(step.kind === 'pick' || step.kind === 'selectAll') && <SelectionFields query={step.query} refs={refs} onChange={(query) => change({ ...step, query })} />}
         {step.kind === 'if' && <>
           <ConditionFields item={step.condition} refs={refs} results={results} onChange={(condition) => change({ ...step, condition })} />
           <Check label="この条件を満たさないときに処理する" checked={step.negate} onChange={(negate) => change({ ...step, negate })} />
@@ -217,11 +231,13 @@ function describeSteps(steps: Step[], level = 0): string[] {
       'viewer' in step ? '見る側 ' + viewers[step.viewer] : '',
       'chooser' in step && step.chooser ? '選ぶ側 ' + ownOther[step.chooser] : '',
       'query' in step ? step.query.zones.map((zone) => zones[zone]).join('／') + (step.query.tag ? ' #' + step.query.tag : '') : '',
+      'query' in step && step.query.sharedTagFrom ? '「' + step.query.sharedTagFrom + '」と共通のタグ' : '',
       'to' in step ? '移動先 ' + zones[step.to] : '',
       'position' in step && step.position ? ({ top: '上', bottom: '下', ask: 'まとめて上か下', separate: '1枚ずつ上か下' })[step.position] : '',
       'optional' in step && step.optional ? '見送り可' : '',
       'key' in step ? '「' + step.key + '」に記録' : '',
       'condition' in step ? initialConditions[step.condition.kind] : '',
+      'amount' in step ? step.amount.toLocaleString('ja-JP') : '',
     ].filter(Boolean)
     return ['　'.repeat(level) + stepLabels[step.kind] + (fields.length ? '（' + fields.join('、') + '）' : ''),
       ...(step.kind === 'if' ? describeSteps(step.steps, level + 1) : [])]
@@ -266,8 +282,10 @@ export function BattleEffectEditor({ card, onChange }: { card: Card; onChange: (
         <NumberInput label="山札にある間のLv（変わる場合）" value={value.deckLevel} onChange={(deckLevel) => patch({ deckLevel })} />
       </div>
       <Check label="ブロッカーを持つ" checked={value.blocker} onChange={(blocker) => patch({ blocker })} />
-      <details open={!!(value.passive || value.doubleEventCost || value.replaceLossTag)}>
+      <details open={!!(value.passive || value.doubleEventCost || value.replaceLossTag || value.ownTurnAllyPower !== undefined)}>
         <summary>常時能力・置換・コスト</summary>
+        <NumberInput label="自分のターン中、ほかの味方ライバーのパワー増減" value={value.ownTurnAllyPower}
+          onChange={ownTurnAllyPower => patch({ ownTurnAllyPower })} />
         <Check label="同じタグのイベントで2枚分のコストにできる" checked={value.doubleEventCost} onChange={doubleEventCost => patch({ doubleEventCost })} />
         <Input label="各ターン初回の攻撃によるログ移動を手札で置き換えるタグ" value={value.replaceLossTag} onChange={replaceLossTag => patch({ replaceLossTag })} />
         <Dropdown label="常時パワー" items={{ none: 'なし', self: '指定Lv以上の味方がいる間に自身を強化', allies: '相手ターンにヨコなら味方を強化' }}

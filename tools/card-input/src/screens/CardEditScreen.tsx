@@ -534,7 +534,7 @@ export function CardEditScreen({
         </Field>
 
         {card.type !== 'channel' && card.type !== 'color' && (
-          <Field label="Lv（0〜7）">
+          <Field label="Lv">
             <input
               value={card.level ?? ''}
               onChange={(e) => update({ level: parseNumberInput(e.target.value) })}

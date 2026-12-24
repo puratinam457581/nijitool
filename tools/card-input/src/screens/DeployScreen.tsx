@@ -36,7 +36,7 @@ export function DeployScreen({ onBack }: { onBack: () => void }) {
       </div>
 
       <p className="mb-4 text-sm text-gray-600">
-        private-data/products/ の内容を暗号化してpublic/data/に書き出し、その変更をコミット・pushまで自動で行います。本物のパスワードを入力してください。
+        カードデータと画像を暗号化し、Cloudflare公開版に送ります。公開版でカードデータを開くときのパスワードを入力してください。
       </p>
 
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -64,10 +64,13 @@ export function DeployScreen({ onBack }: { onBack: () => void }) {
           <div>版: {result.version}</div>
           <div>弾: {result.products.map((p) => `${p.id}(${p.cardCount}枚)`).join('・')}</div>
           <div className="mt-1">
-            {result.committed
-              ? 'コミット・pushしました。GitHub Actionsのデプロイが終わると本番サイトに反映されます。'
-              : '変更がありませんでした（データは既に最新です）。'}
+            {result.pushed
+              ? 'Cloudflareの配信ブランチに送信しました。Cloudflareのビルドが終わると公開版に反映されます。'
+              : '配信ブランチのデータはすでに最新です。'}
           </div>
+          <a href="https://nijitool.pages.dev/" target="_blank" rel="noreferrer" className="mt-2 inline-block underline">
+            公開版を開く
+          </a>
         </div>
       )}
     </div>

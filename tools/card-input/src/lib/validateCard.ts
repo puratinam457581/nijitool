@@ -46,8 +46,8 @@ export function validateCard(card: Card, context: ValidationContext): Validation
   if (card.type !== 'channel' && card.type !== 'color') {
     if (card.level === undefined) {
       errors.push({ field: 'level', message: 'Lvを入力してください' })
-    } else if (!Number.isInteger(card.level) || card.level < 0 || card.level > 7) {
-      errors.push({ field: 'level', message: 'Lvは0〜7の整数で入力してください' })
+    } else if (!Number.isSafeInteger(card.level) || card.level < 0) {
+      errors.push({ field: 'level', message: 'Lvは0以上の正確に扱える整数で入力してください' })
     }
   }
 

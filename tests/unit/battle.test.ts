@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { advance, beginBattle, cardActions, dispatch, startPractice, type ActionKind } from '../../src/lib/battle/engine'
 import type { Effect } from '../../src/lib/battle/definition'
-import { draw, emit, movePiece } from '../../src/lib/battle/rules'
-import { addPiece, deckProblems, makeState, type BattleState, type Session, type Side } from '../../src/lib/battle/state'
+import { canMove, draw, emit, movePiece } from '../../src/lib/battle/rules'
+import { addPiece, deckProblems, makeState, powerOf, type BattleState, type Session, type Side } from '../../src/lib/battle/state'
 import { dummyCard, dummyMatch } from '../fixtures/battle'
 
 const tick = (state: BattleState) => { advance(state); return { state, history: [] } as Session }
@@ -33,6 +33,98 @@ function drawEffect(label: string, timing: Effect['timing'], extra: Partial<Effe
 }
 
 describe('一人回し', () => {
+  it('追加コストとして移動したカードのタグとLvを参照できる', () => {
+    const { state, source, plain } = fixture([{
+      id: 'tag-reference', label: '追加コストとの比較', timing: 'main',
+      costs: [
+        { kind: 'pick', key: '支払うカード', chooser: 'own', query: { side: 'own', zones: ['field'], type: 'liver', otherThanSource: true }, count: 1 },
+        { kind: 'move', from: '支払うカード', to: 'deck', position: 'bottom' },
+      ],
+      steps: [
+        { kind: 'selectAll', key: '登場するカード', query: { side: 'own', zones: ['log'], sharedTagFrom: '支払うカード', levelFrom: '支払うカード', levelOffset: 1 } },
+        { kind: 'move', from: '登場するカード', to: 'field' },
+      ],
+    }])
+    source.tags = ['発動元']
+    plain.tags = ['支払い側']
+    plain.level = 1
+    plain.battle = { version: 1, status: 'ready', deckLevel: 0, effects: [] }
+    const matching = { ...dummyCard(10), level: 2, tags: ['支払い側'] }
+    const mismatching = { ...dummyCard(11), level: 2, tags: ['発動元'] }
+    state.cards[matching.id] = matching
+    state.cards[mismatching.id] = mismatching
+    const actor = addPiece(state, 0, 'field', { cardId: source.id })
+    const cost = addPiece(state, 0, 'field', { cardId: plain.id })
+    const a = addPiece(state, 0, 'log', { cardId: matching.id })
+    const b = addPiece(state, 0, 'log', { cardId: mismatching.id })
+    const result = answer(act(tick(state), actor.id, 'activate'), cost.id).state
+    expect(result.pieces[cost.id].zone).toBe('deck')
+    expect(result.pieces[a.id].zone).toBe('field')
+    expect(result.pieces[b.id].zone).toBe('log')
+  })
+
+  it('相手の色を表にして、宣言した色と一致した場合のみ処理を続ける', () => {
+    const { state, source } = fixture([{
+      id: 'declare', label: '色の確認', timing: 'enter',
+      steps: [
+        { kind: 'declareColor' },
+        { kind: 'selectAll', key: '裏の色', query: { side: 'other', zones: ['line'], face: 'down' } },
+        { kind: 'face', from: '裏の色' },
+        { kind: 'if', condition: { kind: 'declaredColor', from: '裏の色' },
+          steps: [{ kind: 'power', from: '@self', amount: 500 }] },
+      ],
+    }])
+    const actor = addPiece(state, 0, 'field', { cardId: source.id })
+    emit(state, { timing: 'enter', piece: actor.id, side: 0 })
+    const game = tick(state)
+    expect(game.state.pending?.resume.kind).toBe('declareColor')
+    expect(answer(game, 'R').state.pieces[actor.id].power).toBe(0)
+    expect(answer(game, 'V').state.pieces[actor.id].power).toBe(500)
+  })
+
+  it('相手効果からのログ移動だけを防ぎ、ターン交代で解除する', () => {
+    const { state, source, plain } = fixture([{
+      id: 'protect', label: '保護の確認', timing: 'main',
+      steps: [{ kind: 'protectFromEffectLog', from: '@self' }],
+    }])
+    const actor = addPiece(state, 0, 'field', { cardId: source.id })
+    const normal = addPiece(state, 0, 'field', { cardId: plain.id })
+    const game = act(tick(state), actor.id, 'activate')
+    const protectedPiece = game.state.pieces[actor.id]
+    expect(movePiece(game.state, actor.id, 'log', 'bottom', false, [], true, 1)).toBe(false)
+    expect(movePiece(game.state, normal.id, 'log', 'bottom', false, [], true, 1)).toBe(true)
+    expect(canMove(game.state, protectedPiece, 'hand', 1)).toBe(true)
+    expect(canMove(game.state, protectedPiece, 'log', 0)).toBe(true)
+    expect(canMove(game.state, protectedPiece, 'log')).toBe(true)
+    game.state.tasks.push({ kind: 'passTurn' })
+    advance(game.state)
+    expect(canMove(game.state, protectedPiece, 'log', 1)).toBe(true)
+  })
+
+  it('Lv9のライバーをデッキに登録でき、3兆の加算を次のターンに持ち越さない', () => {
+    const match = dummyMatch()
+    const highLevelCard = match.cards.find(card => card.id === match.decks[0].cards[0].cardId)!
+    highLevelCard.level = 9
+    expect(deckProblems(match.decks[0], match.cards)).toEqual([])
+
+    const amount = 3_000_000_000_000
+    const { state, source } = fixture([{
+      id: 'large-power',
+      label: 'パワー加算の確認',
+      timing: 'main',
+      steps: [{ kind: 'power', from: '@self', amount }],
+    }])
+    source.level = 9
+    source.power = 0
+    const piece = addPiece(state, 0, 'field', { cardId: source.id })
+    let game = act(tick(state), piece.id, 'activate')
+    expect(powerOf(game.state, game.state.pieces[piece.id])).toBe(amount)
+
+    for (let phase = 0; phase < 4 && game.state.turn === 0; phase++) game = end(game)
+    expect(game.state.turn).toBe(1)
+    expect(powerOf(game.state, game.state.pieces[piece.id])).toBe(0)
+  })
+
   it('両側の引き直しと先攻・後攻のフェイズを進め、引き直しを再現する', () => {
     const { cards, decks } = dummyMatch()
     const match = beginBattle(decks, cards, 1, 48)

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent, ReactNode } from 'react'
 import { CLASS_LABEL, COLOR_LABEL, PRINTING_KIND_LABEL, TYPE_LABEL } from '../../../../src/lib/cardLabels.ts'
 import { addCardImage, addColorCardImage } from '../api.ts'
+import { cardNumberExample, validateCardNumber } from '../lib/cardNumber.ts'
 import type { CardClass, CardType, Color, PrintingKind } from '../types'
 
 const ALL_TYPES: CardType[] = ['liver', 'event', 'stage', 'channel', 'color']
@@ -50,12 +51,7 @@ export function NewCardScreen({
 
   const normalizedCode = code.trim()
   const normalizedCardId = cardId.trim()
-  const cardIdError =
-    normalizedCardId && !/^NJ-[A-Za-z0-9]+-\d{3}$/.test(normalizedCardId)
-      ? '形式が正しくありません（例: NJ-BP01-045）'
-      : normalizedCardId && normalizedCode && !normalizedCardId.includes(normalizedCode)
-        ? '商品コードとカード番号が食い違っています'
-        : null
+  const cardIdError = normalizedCardId ? validateCardNumber(normalizedCardId, normalizedCode, type) : null
 
   const canSubmit =
     !!normalizedCode &&
@@ -171,7 +167,7 @@ export function NewCardScreen({
           <input
             value={cardId}
             onChange={(e) => setCardId(e.target.value)}
-            placeholder="例: NJ-BP01-045"
+            placeholder={`例: ${cardNumberExample(type)}`}
             className="w-56 rounded border border-gray-300 px-2 py-1 font-mono"
           />
           {cardIdError && <p className="mt-1 text-xs text-red-600">{cardIdError}</p>}

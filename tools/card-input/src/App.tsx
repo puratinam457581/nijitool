@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ScreenSkeleton } from '../../../src/components/ScreenSkeleton'
 import {
   deleteCard as deleteCardApi,
   fetchCandidates,
@@ -7,7 +8,7 @@ import {
   saveCard,
   saveStatus as saveStatusApi,
 } from './api.ts'
-import { CardListScreen } from './screens/CardListScreen.tsx'
+import { CardListScreen, INITIAL_CARD_LIST_STATE, type CardListState } from './screens/CardListScreen.tsx'
 import { CardEditScreen } from './screens/CardEditScreen.tsx'
 import { DeployScreen } from './screens/DeployScreen.tsx'
 import { NewCardScreen } from './screens/NewCardScreen.tsx'
@@ -34,6 +35,7 @@ export default function App() {
   const [products, setProducts] = useState<ProductDetail[] | null>(null)
   const [candidates, setCandidates] = useState<Candidates | null>(null)
   const [screen, setScreen] = useState<Screen>({ view: 'list' })
+  const [cardListState, setCardListState] = useState<CardListState>(INITIAL_CARD_LIST_STATE)
   const [loadError, setLoadError] = useState<string | null>(null)
 
   const loadAll = useCallback(async () => {
@@ -119,7 +121,7 @@ export default function App() {
   }
 
   if (!products || !candidates) {
-    return <div className="p-6 text-gray-500">読み込み中…</div>
+    return <ScreenSkeleton />
   }
 
   if (screen.view === 'new') {
@@ -197,6 +199,8 @@ export default function App() {
 
   return (
     <CardListScreen
+      state={cardListState}
+      setState={setCardListState}
       products={products}
       onOpenCard={(code, cardId) => setScreen({ view: 'edit', code, cardId })}
       onNewCard={() => setScreen({ view: 'new' })}

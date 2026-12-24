@@ -1,9 +1,43 @@
 @import "tailwindcss";
 @import "../../../src/theme.css";
+@import "../../../src/interface.css";
+@source "../../../src/components/ScreenSkeleton.tsx";
+@source "../../../src/components/FilterDialog.tsx";
+@source "../../../src/components/Dialog.tsx";
+@source "../../../src/components/DualRangeSlider.tsx";
+@source "../../../src/components/ColorDots.tsx";
+@source "../../../src/components/MultiSelectPicker.tsx";
+@source "../../../src/components/OptionButton.tsx";
+@source "../../../src/components/Segmented.tsx";
 @source "../../../src/components/BattleBoard.tsx";
+@source "../../../src/components/BattleBgm.tsx";
 @source "../../../src/components/BattleCardImage.tsx";
 @source "../../../src/components/BattleChoices.tsx";
 @source "../../../src/components/BattleLog.tsx";
 @source "../../../src/components/BattleLogPileDialog.tsx";
 @source "../../../src/lib/cardLabels.ts";
 @source "../../../src/screens/BattleScreen.tsx";
+
+#root > .mx-auto {
+  --color-indigo-600: var(--color-primary);
+  --color-indigo-700: var(--color-secondary);
+  --color-gray-300: #c4d3e4;
+  --color-gray-500: #526880;
+  accent-color:var(--color-secondary);
+  animation: appear .2s ease-out;
+}
+#root > .mx-auto :is(input:not([type=checkbox],[type=radio]),textarea,select) {
+  border-radius:7px; background-color:white;
+}
+#root > .mx-auto button.rounded { border-radius:8px; font-weight:600; }
+#root > .mx-auto > .fixed.bottom-0 { box-shadow:0 -4px 18px #182e5009; }
+.input-library h1 { font-size:1.3rem; color:var(--color-primary); }
+.input-library > section, .input-library > div:nth-child(2) {
+  padding:16px 20px; background:white; box-shadow:var(--lift); border:1px solid var(--color-border); border-radius:14px;
+}
+.input-library > section { padding-block:6px; }
+.input-library > section > div:first-child { flex-wrap:wrap; }
+.input-library td { padding:8px 4px; }
+.input-library tr:hover { background:var(--color-sky-light); }
+.input-library h2 { color:var(--color-primary); }
+.input-library code { color:var(--color-secondary); }

@@ -11,6 +11,7 @@ import type { Deck } from '../../src/types/deck'
 import { dummyMatch, product } from '../fixtures/battle'
 
 async function loadApp(page: Page, cards: Card[]) {
+  await page.route('https://fonts.googleapis.com/**', route => route.abort())
   const salt = randomSalt()
   const key = await deriveKey(TEST_PASSWORD, salt)
   const image = Buffer.from('UklGRj4AAABXRUJQVlA4IDIAAADwAgCdASocACgAPm02l0ikIyIhJWgAgA2JaQAAKUNt8AD++PeAoQn3N4OMCRfhAAAAAA==', 'base64')
@@ -88,6 +89,16 @@ test('カード入力で登録したダミー効果を復号した対戦で実�
   await writeFile(path.join(fixtureRoot, 'product.json'), JSON.stringify(product))
   await writeFile(path.join(fixtureRoot, 'cards.json'), JSON.stringify(cards))
   await page.goto('http://localhost:' + (process.env.NIJITOOL_TEST_INPUT_PORT ?? '5184') + '/')
+  const inputProduct = page.getByRole('button', { name: /一人回し確認用ダミー（DM91）/ })
+  await expect(inputProduct).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByRole('row')).toHaveCount(0)
+  await page.getByRole('button', { name: '絞り込み', exact: true }).click()
+  const filterDialog = page.getByRole('dialog', { name: '絞り込み' })
+  await filterDialog.getByRole('button', { name: 'チャンネル', exact: true }).click()
+  await filterDialog.getByRole('button', { name: '2件を表示' }).click()
+  await expect(page.getByRole('row')).toHaveCount(2)
+  await page.getByRole('textbox', { name: 'カードを検索' }).fill(cards[0].id)
+  await expect(page.getByRole('row')).toHaveCount(1)
   await page.getByRole('row').filter({ hasText: cards[0].id }).click()
   const editor = page.getByRole('region', { name: '対戦用の効果' })
   await editor.getByRole('button', { name: /ひな形を追加/ }).click()
@@ -171,13 +182,30 @@ test('カード入力で登録したダミー効果を復号した対戦で実�
   await page.setViewportSize({ width: 1800, height: 1440 })
   await expect.poll(async () => (await playFields.first().boundingBox())!.height).toBeGreaterThan(firstFieldHeight + 35)
   const fullBoard = (await playArea.boundingBox())!
-  expect(fullBoard.y + fullBoard.height).toBeGreaterThan(1420)
+  const bgmButton = page.getByRole('button', { name: 'BGM', exact: true })
+  const bgmBounds = (await bgmButton.boundingBox())!
+  expect(bgmBounds.y + bgmBounds.height).toBeGreaterThan(1400)
+  expect(fullBoard.y + fullBoard.height).toBeGreaterThan(bgmBounds.y - 16)
   await expect(playFields.first().locator('[data-empty-field-slot]')).toHaveCount(5)
-  expect((await playFields.first().locator('[data-empty-field-slot]').first().boundingBox())!.height).toBeGreaterThan(165)
+  // 盤面の行の変更後、ResizeObserver がカード枠の高さを更新する。
+  await expect.poll(async () => (await playFields.first().locator('[data-empty-field-slot]').first().boundingBox())!.height).toBeGreaterThan(165)
   await choice(page).getByRole('button', { name: '盤面を確認' }).click()
   await page.screenshot({ path: testInfo.outputPath('battle-fullscreen.png') })
   await page.getByRole('button', { name: '選択画面に戻る' }).click()
   await page.setViewportSize({ width: 1440, height: 900 })
+  await page.locator('input[aria-label="BGMファイル"]').setInputFiles([
+    { name: '01-opening.wav', mimeType: 'audio/wav', buffer: testWave() },
+    { name: '02-late.wav', mimeType: 'audio/wav', buffer: testWave() },
+  ])
+  await bgmButton.click()
+  const bgm = page.getByRole('dialog', { name: '対戦のBGM' })
+  await bgm.getByRole('combobox', { name: '終盤の曲（任意）', exact: true }).selectOption({ label: '02-late.wav' })
+  await bgm.getByRole('button', { name: '再生', exact: true }).click()
+  await expect(bgm.getByRole('button', { name: '一時停止' })).toBeVisible()
+  await bgm.getByRole('button', { name: '閉じる' }).click()
+  const battleAudio = page.locator('audio')
+  await expect(battleAudio).toHaveAttribute('data-bgm-track', 'opening')
+  const openingSrc = await battleAudio.evaluate(player => player.currentSrc)
   const visibleHands = playArea.getByRole('region', { name: /^手札/ })
   const cropped = visibleHands.last().locator('[data-cropped-hand]')
   await expect(cropped).toHaveCount(1)
@@ -357,17 +385,27 @@ test('カード入力で登録したダミー効果を復号した対戦で実�
   await expect(restedOnFarSide).toHaveAttribute('data-facing', 'rested')
   await expect(restedOnFarSide.locator('img')).toHaveCSS('transform', 'matrix(0, 1, -1, 0, 0, 0)')
 
+  const bgmThresholds = new Set<number>()
   for (let round = 0; round < 13; round++) {
     const name = decks[round % 2 === 0 ? 1 : 0].name
     await end.click()
     await field(name).getByRole('button').first().click()
     await page.getByRole('button', { name: 'カラーコールする' }).click()
     await choice(page).getByRole('button').first().click()
+    const collected = await page.locator('[data-battle-zone="rainbow"]').evaluateAll(zones =>
+      Math.max(...zones.map(zone => Number(zone.getAttribute('aria-label')?.match(/にじエリア (\d+)/)?.[1] ?? 0))))
+    if (collected === 4 || collected === 5) {
+      bgmThresholds.add(collected)
+      await expect(battleAudio).toHaveAttribute('data-bgm-track', collected === 5 ? 'late' : 'opening')
+    }
     if (await page.getByRole('status').filter({ hasText: 'の勝利' }).count()) break
     await end.click()
     await end.click()
   }
   await expect(page.getByRole('status').filter({ hasText: 'の勝利' })).toHaveText(/^(先攻|後攻) · 練習デッキ[AB]の勝利$/)
+  await expect(battleAudio).toHaveAttribute('data-bgm-track', 'late')
+  expect([...bgmThresholds]).toEqual([4, 5])
+  await expect.poll(() => battleAudio.evaluate((player, original) => !player.paused && player.currentSrc !== original, openingSrc)).toBe(true)
   await expect(log.getByText(/のにじエリアが7枚/)).toBeVisible()
   await page.getByRole('button', { name: '一手戻る' }).click()
   await expect(choice(page)).toContainText('カラーラインから1枚')
@@ -376,6 +414,7 @@ test('カード入力で登録したダミー効果を復号した対戦で実�
   page.once('dialog', (dialog) => dialog.accept())
   await page.getByRole('button', { name: '準備に戻る' }).click()
   await expect(page.getByRole('heading', { name: '対戦準備' })).toBeVisible()
+  await expect(battleAudio).toHaveAttribute('data-bgm-track', 'opening')
   await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false)
 })
 
@@ -554,6 +593,125 @@ test('ログが60枚あっても見出しを残して最後までスクロール
   await cards.last().focus()
   await expect(pile.getByRole('tooltip').locator('img')).toBeInViewport()
   await page.screenshot({ path: testInfo.outputPath('battle-log-60.png') })
+})
+
+test('動きを減らす設定でもカードを追加でき、枚数が反映される', async ({ page }, info) => {
+  if (info.project.name === 'pc') await page.setViewportSize({ width: 1920, height: 900 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await loadApp(page, dummyMatch().cards)
+  await expect(page.locator('.phone-demo')).toHaveCSS('animation-name', 'none')
+  await page.getByRole('button', { name: '新しいデッキ' }).click()
+  const channel = page.getByRole('button', { name: '練習チャンネル1を選ぶ' })
+  await expect(channel).toBeVisible()
+  const { width } = (await channel.boundingBox())!
+  expect(width).toBeLessThanOrEqual(316)
+  if (info.project.name === 'mobile') expect(width).toBeLessThan(195)
+  await channel.click()
+  await page.getByRole('button', { name: /右クリックで1枚追加/ }).first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: '1枚増やす' }).click()
+  await expect(page.locator('.deck-number')).toHaveText('1')
+  await dialog.getByRole('button', { name: '1枚減らす' }).click()
+  await expect(page.locator('.deck-number')).toHaveText('0')
+})
+
+test('主要画面を巡回しデッキを作成してホームから再開する', async ({ page }, info) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true }).first()
+  const capture = async (name: string) => {
+    if (process.env.NIJI_REVIEW) {
+      await page.waitForTimeout(450)
+      await page.screenshot({ path: 'test-results/' + info.project.name + '-' + name + '.png' })
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  }
+  await loadApp(page, dummyMatch().cards)
+  await expect(button('HOME')).toBeVisible()
+  await capture('home')
+  await expect(page.locator('.demo-grid .sample-card')).toHaveCount(50)
+  await page.getByRole('button', { name: /所持枚数の管理/ }).click()
+  await expect(page.getByRole('button', { name: /すべてのカードを見る/ })).toBeVisible()
+  await button('HOME').click()
+  await page.getByRole('button', { name: /デッキ制作.*デッキ一覧へ/ }).click()
+  await expect(page.getByRole('heading', { name: 'デッキ一覧' })).toBeVisible()
+  await button('HOME').click()
+  await button('ガイドを読む').click()
+  await expect(page.getByRole('heading', { name: '使い方', exact: true })).toBeVisible()
+  for (const tab of ['GUIDE', 'SETTINGS', 'CARDS']) {
+    await button(tab).click()
+    await capture(tab)
+  }
+  await page.getByRole('button', { name: /すべてのカードを見る/ }).click()
+  await page.getByPlaceholder('名前・効果・タグで検索').fill('練習')
+  await capture('list')
+  await button('DECKS').click()
+  await button('新しいデッキ').click()
+  await capture('select')
+  await button('チャンネルを指定せずに作る').click()
+  await expect(button('チャンネルを指定せずに作る')).toHaveCount(0)
+  await capture('edit')
+  await button('DECKS').click()
+  await expect(page.getByRole('heading', { name: /無題/ })).toBeVisible()
+  await capture('decks')
+  await button('HOME').click()
+  await capture('recent')
+  await button('前回のデッキを開く').click()
+  await expect(button('デッキ一覧に戻る')).toBeVisible()
+  await button('HOME').click()
+  await page.getByRole('button', { name: /無題/ }).first().click()
+  await expect(button('デッキ一覧に戻る')).toBeVisible()
+})
+
+function testWave() {
+  const samples = 8000
+  const wave = Buffer.alloc(44 + samples * 2)
+  wave.write('RIFF', 0)
+  wave.writeUInt32LE(wave.length - 8, 4)
+  wave.write('WAVEfmt ', 8)
+  wave.writeUInt32LE(16, 16)
+  wave.writeUInt16LE(1, 20)
+  wave.writeUInt16LE(1, 22)
+  wave.writeUInt32LE(8000, 24)
+  wave.writeUInt32LE(16000, 28)
+  wave.writeUInt16LE(2, 32)
+  wave.writeUInt16LE(16, 34)
+  wave.write('data', 36)
+  wave.writeUInt32LE(samples * 2, 40)
+  return wave
+}
+
+test('PCの一人回しでフォルダ内のBGMを選び、端末内で再生・停止できる', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'pc')
+  const folder = testInfo.outputPath('bgm')
+  await mkdir(folder, { recursive: true })
+  await writeFile(path.join(folder, '練習用.wav'), testWave())
+  await writeFile(path.join(folder, '関係ない.txt'), 'test')
+
+  await loadApp(page, dummyMatch().cards)
+  await page.getByRole('button', { name: 'BATTLE', exact: true }).click()
+  const preparation = page.locator('section').filter({ has: page.getByRole('heading', { name: '対戦準備', exact: true }) })
+  const bgm = preparation.getByRole('button', { name: 'BGM', exact: true })
+  await expect(bgm).toBeVisible()
+  const startBox = (await preparation.getByRole('button', { name: '対戦を開始' }).boundingBox())!
+  const bgmBox = (await bgm.boundingBox())!
+  expect(bgmBox.x).toBeGreaterThan(startBox.x + startBox.width)
+  expect(Math.abs(bgmBox.y + bgmBox.height / 2 - startBox.y - startBox.height / 2)).toBeLessThan(2)
+  await bgm.click()
+  const dialog = page.getByRole('dialog', { name: '対戦のBGM' })
+  const picker = page.waitForEvent('filechooser')
+  await dialog.getByRole('button', { name: 'フォルダを選ぶ' }).click()
+  await (await picker).setFiles(folder)
+  const opening = dialog.getByRole('combobox', { name: '通常の曲', exact: true })
+  await expect(opening.getByRole('option')).toHaveCount(1)
+  await expect(opening.getByRole('option')).toContainText('練習用.wav')
+  await expect(dialog.getByRole('combobox', { name: '終盤の曲（任意）', exact: true })).toHaveValue('-1')
+  await dialog.getByRole('button', { name: '再生', exact: true }).click()
+  await expect(dialog.getByRole('button', { name: '一時停止' })).toBeVisible()
+  const audio = page.locator('audio')
+  expect(await audio.evaluate(player => ({
+    local: player.currentSrc.startsWith('blob:'), loop: player.loop, volume: player.volume,
+  }))).toEqual({ local: true, loop: true, volume: 0.35 })
+  await dialog.getByRole('button', { name: '一時停止' }).click()
+  await expect(dialog.getByRole('button', { name: '再生', exact: true })).toBeVisible()
 })
 
 test('スマホ幅では一人回しの案内を表示し横にはみ出さない', async ({ page }, testInfo) => {

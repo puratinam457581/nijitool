@@ -32,6 +32,12 @@ function entry(cardId: string, count: number): DeckCardEntry {
 }
 
 describe('levelDistribution', () => {
+  it('Lv9以上も実際のLvで集計する', () => {
+    const card = makeCard({ id: 'LV9', level: 9 })
+    expect(levelDistribution([entry(card.id, 3)], new Map([[card.id, card]])).at(-1))
+      .toEqual({ level: 9, count: 3 })
+  })
+
   it('Lvごとの枚数を集計する（枚数は合計で数える）', () => {
     const lv1 = makeCard({ id: 'LV1', level: 1 })
     const lv1b = makeCard({ id: 'LV1B', level: 1 })
