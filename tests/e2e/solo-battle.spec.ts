@@ -44,6 +44,15 @@ async function startNamedMatch(page: Page, decks: [Deck, Deck]) {
 
 function choice(page: Page) { return page.getByRole('region', { name: '選択待ち' }) }
 
+// 全画面のままでは窓の大きさを変えられない環境があるため、一度解除して変更後に戻す。
+async function resizeFullscreen(page: Page, size: { width: number; height: number }) {
+  const element = await page.evaluateHandle(() => document.fullscreenElement!)
+  await page.evaluate(() => document.exitFullscreen())
+  await page.setViewportSize(size)
+  await element.evaluate(node => node.requestFullscreen())
+  await element.dispose()
+}
+
 async function resolveLook(page: Page, screenshot?: string) {
   const pending = choice(page)
   const candidates = pending.locator('button[data-option-key]')
@@ -175,11 +184,11 @@ test('カード入力で登録したダミー効果を復号した対戦で実�
   await startNamedMatch(page, decks)
   await expect(page.getByRole('button', { name: '全画面を解除' })).toBeVisible()
   expect(await page.evaluate(() => !!document.fullscreenElement?.querySelector('main'))).toBe(true)
-  await page.setViewportSize({ width: 1800, height: 1260 })
+  await resizeFullscreen(page, { width: 1800, height: 1260 })
   const playArea = page.getByRole('main', { name: '対戦盤面' })
   const playFields = playArea.getByRole('region', { name: /^フィールド/ })
   const firstFieldHeight = (await playFields.first().boundingBox())!.height
-  await page.setViewportSize({ width: 1800, height: 1440 })
+  await resizeFullscreen(page, { width: 1800, height: 1440 })
   await expect.poll(async () => (await playFields.first().boundingBox())!.height).toBeGreaterThan(firstFieldHeight + 35)
   const fullBoard = (await playArea.boundingBox())!
   const bgmButton = page.getByRole('button', { name: 'BGM', exact: true })
@@ -192,7 +201,7 @@ test('カード入力で登録したダミー効果を復号した対戦で実�
   await choice(page).getByRole('button', { name: '盤面を確認' }).click()
   await page.screenshot({ path: testInfo.outputPath('battle-fullscreen.png') })
   await page.getByRole('button', { name: '選択画面に戻る' }).click()
-  await page.setViewportSize({ width: 1440, height: 900 })
+  await resizeFullscreen(page, { width: 1440, height: 900 })
   await page.locator('input[aria-label="BGMファイル"]').setInputFiles([
     { name: '01-opening.wav', mimeType: 'audio/wav', buffer: testWave() },
     { name: '02-late.wav', mimeType: 'audio/wav', buffer: testWave() },
