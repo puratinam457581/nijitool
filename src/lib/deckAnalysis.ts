@@ -8,7 +8,16 @@ export const DECK_TYPE_ORDER: CardType[] = ['liver', 'event', 'stage']
 /** 色の表示順（部品06 色の丸と同じ順） */
 export const COLOR_ORDER: Color[] = ['R', 'O', 'Y', 'G', 'B', 'I', 'V']
 
-const DEFAULT_LEVEL_COUNT = 8
+/** グラフに必ず並べるLvの数（Lv0〜10） */
+const DEFAULT_LEVEL_COUNT = 11
+
+/** グラフの棒がいっぱいになる枚数（デッキの枚数） */
+const CHART_FULL_COUNT = 50
+
+/** 棒の高さの割合（0〜1） */
+export function chartRatio(count: number): number {
+  return Math.min(1, count / CHART_FULL_COUNT)
+}
 
 export interface LevelCount {
   level: number
@@ -36,7 +45,7 @@ export function typeDistribution(cards: DeckCardEntry[], cardsById: Map<string, 
   return DECK_TYPE_ORDER.map((type) => ({ type, count: counts[type] ?? 0 }))
 }
 
-/** Lvごとの枚数。Lv8以上はデッキに含まれるものを表示する。 */
+/** Lvごとの枚数。Lv11以上はデッキに含まれるものを表示する。 */
 export function levelDistribution(cards: DeckCardEntry[], cardsById: Map<string, Card>): LevelCount[] {
   const counts = new Map<number, number>()
   for (let level = 0; level < DEFAULT_LEVEL_COUNT; level++) counts.set(level, 0)

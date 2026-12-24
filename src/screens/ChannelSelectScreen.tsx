@@ -4,23 +4,14 @@
 // 既存デッキの「チャンネルカードを変更」は、今まで通り軽量な ChannelSelectDialog（モーダル）のまま
 import { useEffect, useMemo, useState } from 'react'
 import { ScreenSkeleton } from '../components/ScreenSkeleton'
-import { COLOR_LABEL, TYPE_LABEL } from '../lib/cardLabels'
+import { TYPE_LABEL } from '../lib/cardLabels'
 import { colorDistribution, levelDistribution, typeDistribution } from '../lib/deckAnalysis'
 import { db, type OwnedCountRow, type ProductMetaRow } from '../lib/db'
 import { createDeck } from '../lib/decks'
-import type { Card, Color } from '../types/card'
+import type { Card } from '../types/card'
 import { CardDetailDialog } from '../components/CardDetailDialog'
 import { ChannelGrid } from '../components/ChannelGrid'
-
-const COLOR_CLASS: Record<Color, string> = {
-  R: 'bg-nj-r',
-  O: 'bg-nj-o',
-  Y: 'bg-nj-y',
-  G: 'bg-nj-g',
-  B: 'bg-nj-b',
-  I: 'bg-nj-i',
-  V: 'bg-nj-v',
-}
+import { DeckCharts } from '../components/DeckCharts'
 
 interface ChannelSelectScreenProps {
   onCreated: (deckId: string) => void
@@ -74,7 +65,7 @@ export function ChannelSelectScreen({ onCreated, onCancel }: ChannelSelectScreen
   const channels = useMemo(() => (cards ?? []).filter((card) => card.type === 'channel'), [cards])
   const selectedChannelCard = selectedChannelCardId ? (cardsById.get(selectedChannelCardId) ?? null) : null
 
-  // まだデッキが無い（0枚の）状態のLv分布・カード種別の枚数・持つ色。デッキ編成画面（AnalysisPanel）と同じ関数で計算し、見た目を揃える
+  // まだデッキが無い（0枚の）状態のCOLOR・LEVELのグラフとカード種別の枚数。デッキ編成画面（AnalysisPanel）と同じ関数で計算し、見た目を揃える
   const levels = useMemo(() => levelDistribution([], cardsById), [cardsById])
   const types = useMemo(() => typeDistribution([], cardsById), [cardsById])
   const colors = useMemo(() => colorDistribution([], cardsById), [cardsById])
@@ -148,21 +139,7 @@ export function ChannelSelectScreen({ onCreated, onCancel }: ChannelSelectScreen
           <p className="text-sm text-text-muted">未選択</p>
         </div>
 
-        <div>
-          <p className="mb-1 text-xs font-bold text-text-muted">Lv分布</p>
-          <div className="grid grid-cols-8 gap-1 text-center">
-            {levels.map(({ level, count }) => (
-              <span key={level} className="font-display text-sm font-bold text-text-main">
-                {count}
-              </span>
-            ))}
-          </div>
-          <div className="mt-1 grid grid-cols-8 gap-1 text-center text-[10px] text-text-muted">
-            {levels.map(({ level }) => (
-              <span key={level}>{level}</span>
-            ))}
-          </div>
-        </div>
+        <DeckCharts colors={colors} levels={levels} />
 
         <div>
           <p className="mb-1 text-xs font-bold text-text-muted">カード種別の枚数</p>
@@ -171,21 +148,6 @@ export function ChannelSelectScreen({ onCreated, onCancel }: ChannelSelectScreen
               <div key={type} className="rounded-md border border-border px-2 py-1.5 text-center">
                 <p className="text-[10px] text-text-muted">{TYPE_LABEL[type]}</p>
                 <p className="font-display text-sm font-bold text-text-main">{count}枚</p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <p className="mb-1 text-xs font-bold text-text-muted">持つ色</p>
-          <div className="flex gap-2">
-            {colors.map(({ color, count }) => (
-              <div key={color} className="flex flex-col items-center gap-1">
-                <span
-                  title={COLOR_LABEL[color]}
-                  className={`size-5 rounded-full ${count === 0 ? 'opacity-30' : ''} ${COLOR_CLASS[color]} ${color === 'Y' ? 'border border-nj-y-border' : ''}`}
-                />
-                <span className="text-[10px] text-text-muted">{count}</span>
               </div>
             ))}
           </div>

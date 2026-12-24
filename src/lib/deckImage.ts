@@ -7,11 +7,10 @@
 // 左列＝デッキ名・メモ・チャンネルカード（大きめ）を縦に並べる（以前はデッキ名・メモの下が空白になっていたため、
 // その空いたスペースにチャンネルカードを移した。チャンネルカードは独立した列ではなくなった）。
 // 右列＝QRコード（右上）＋ライバー/イベント/ステージの枚数（同じ行、QRの左側に幅いっぱい）、
-// その下にLv分布・色別の枚数の2種類のグラフを縦ではなく横に並べる（色別の枚数は数字表示ではなく、
-// Lv分布と同じ縦棒グラフのスタイルのまま。2026-12-07の指示を継続）。
+// その下に色分布（COLOR）とLv分布（LEVEL）のグラフを横に並べる（2026-12-24、公式のデッキ作成画面の見た目）。
 // 左右で高さが余った方は、上下に均等に余白を振り分けて中央寄せする（片側だけ余白が偏らないように）。
-import { COLOR_LABEL, TYPE_LABEL } from './cardLabels'
-import { colorDistribution, levelDistribution, typeDistribution } from './deckAnalysis'
+import { TYPE_LABEL } from './cardLabels'
+import { chartRatio, colorDistribution, levelDistribution, typeDistribution } from './deckAnalysis'
 import { getImageUrl } from './images'
 import type { Card, Color } from '../types/card'
 import type { Deck, DeckCardEntry } from '../types/deck'
@@ -41,29 +40,31 @@ const TYPE_BOX_H = 70
 const TYPE_ROW_GAP = 20
 const TYPE_ROW_H = Math.max(QR_CONTENT_H, TYPE_BOX_H)
 
-// 右列・2行目（Lv分布・色別の枚数を横に並べる。同じ縦棒グラフのスタイル）
-const CHART_GAP = 28
-const CHART_W = (RIGHT_COL_W - CHART_GAP) / 2
-const CHART_SECTION_H = 190
+// 右列・2行目（色分布とLv分布のグラフを横に並べる）
+const CHART_GAP = 36
+const CHART_TRACK_H = 140
+const CHART_SECTION_H = 270
 
 const SECTION_GAP = 24
 const RIGHT_COL_H = TYPE_ROW_H + SECTION_GAP + CHART_SECTION_H
 
 const HEADER_TO_GRID_GAP = 40
 
-const COLOR_HEX: Record<Color, string> = {
-  R: '#e5333a',
-  O: '#f08a24',
-  Y: '#f5c518',
-  G: '#1ea86b',
-  B: '#1e88e5',
-  I: '#2f3c9e',
-  V: '#8e44ad',
+// グラフの色（src/theme.css の --color-chart-* と同じ値）
+const CHART_COLOR_HEX: Record<Color, string> = {
+  R: '#e5004f',
+  O: '#ed6d46',
+  Y: '#fabe00',
+  G: '#00aa71',
+  B: '#0088cb',
+  I: '#3551a2',
+  V: '#924898',
 }
+const CHART_INK = '#002a43'
+const CHART_TRACK = '#d9e2e9'
 
 const TEXT_MAIN = '#0f2238'
 const TEXT_MUTED = '#5e6e82'
-const SECONDARY = '#1e88e5'
 const BORDER = '#d5e1ee'
 const BOX_FILL = '#f7fafd'
 const EMPTY_SLOT = '#e3eaf2'
@@ -164,14 +165,12 @@ function formatDate(date: Date): string {
 }
 
 interface BarItem {
-  label: string
+  badge: string
   count: number
   color: string
-  /** 白背景で見づらい色（黄）だけ、棒に枠を付ける */
-  outline?: boolean
 }
 
-/** Lv分布・色別の枚数で共通の縦棒グラフ（タイトル→棒→ラベル→枚数の順） */
+/** 画面の DeckCharts.tsx と同じ見た目の縦棒グラフ（見出し→線とひし形→枚数→棒→印） */
 function drawBarChart(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -179,37 +178,50 @@ function drawBarChart(
   width: number,
   title: string,
   bars: BarItem[],
+  badgeShape: 'circle' | 'square',
 ) {
-  ctx.fillStyle = TEXT_MUTED
-  ctx.font = `700 18px "${SANS}"`
+  ctx.fillStyle = CHART_INK
   ctx.textAlign = 'left'
-  ctx.fillText(title, x, y + 18)
+  ctx.font = `800 24px "${DISPLAY}", sans-serif`
+  ctx.fillText(title, x, y + 22)
 
-  const maxCount = Math.max(1, ...bars.map((b) => b.count))
-  const gap = 12
-  const barW = (width - gap * (bars.length - 1)) / bars.length
-  const barMaxH = 100
-  const baseY = y + 40 + barMaxH
+  const lineY = y + 34
+  ctx.fillRect(x, lineY, width, 2)
+  ctx.beginPath()
+  ctx.moveTo(x + width - 6, lineY + 1)
+  ctx.lineTo(x + width, lineY - 5)
+  ctx.lineTo(x + width + 6, lineY + 1)
+  ctx.lineTo(x + width, lineY + 7)
+  ctx.closePath()
+  ctx.fill()
 
+  const gap = 10
+  const columnW = (width - gap * (bars.length - 1)) / bars.length
+  const trackW = columnW * 0.72
+  const trackY = y + 82
+  const badge = Math.min(34, columnW)
+  const badgeY = trackY + CHART_TRACK_H + 12
+
+  ctx.textAlign = 'center'
   bars.forEach((bar, index) => {
-    const barX = x + index * (barW + gap)
-    const barH = bar.count === 0 ? 2 : (bar.count / maxCount) * barMaxH
+    const centerX = x + index * (columnW + gap) + columnW / 2
+    ctx.fillStyle = CHART_INK
+    ctx.font = `700 20px "${DISPLAY}", sans-serif`
+    ctx.fillText(String(bar.count), centerX, y + 68)
+
+    ctx.fillStyle = CHART_TRACK
+    ctx.fillRect(centerX - trackW / 2, trackY, trackW, CHART_TRACK_H)
+    const barH = chartRatio(bar.count) * CHART_TRACK_H
     ctx.fillStyle = bar.color
-    ctx.fillRect(barX, baseY - barH, barW, barH)
-    if (bar.outline) {
-      ctx.strokeStyle = '#c99a00'
-      ctx.lineWidth = 1
-      ctx.strokeRect(barX + 0.5, baseY - barH + 0.5, barW - 1, Math.max(1, barH - 1))
-    }
-    ctx.textAlign = 'center'
-    ctx.fillStyle = TEXT_MUTED
-    ctx.font = `500 13px "${SANS}"`
-    ctx.fillText(bar.label, barX + barW / 2, baseY + 20)
-    ctx.fillStyle = TEXT_MAIN
-    ctx.font = `700 15px "${DISPLAY}"`
-    ctx.fillText(String(bar.count), barX + barW / 2, baseY + 40)
-    ctx.textAlign = 'left'
+    ctx.fillRect(centerX - trackW / 2, trackY + CHART_TRACK_H - barH, trackW, barH)
+
+    roundRectPath(ctx, centerX - badge / 2, badgeY, badge, badge, badgeShape === 'circle' ? badge / 2 : 7)
+    ctx.fill()
+    ctx.fillStyle = '#ffffff'
+    ctx.font = `800 19px "${DISPLAY}", sans-serif`
+    ctx.fillText(bar.badge, centerX, badgeY + badge / 2 + 7)
   })
+  ctx.textAlign = 'left'
 }
 
 /**
@@ -222,6 +234,8 @@ export async function renderDeckImage(
   cardsById: Map<string, Card>,
   qrDataUrl: string | null,
 ): Promise<Blob> {
+  // グラフの英字は、画面でまだ使っていない太さがあるので先に読み込む（失敗しても代わりの字で描く）
+  await Promise.all(['700', '800'].map((weight) => document.fonts.load(`${weight} 20px "${DISPLAY}"`))).catch(() => {})
   await document.fonts.ready
 
   const flat = flattenCards(deck.cards).slice(0, GRID_COLS * GRID_ROWS)
@@ -380,31 +394,30 @@ export async function renderDeckImage(
     ctx.textAlign = 'left'
   })
 
-  // 右列・2行目: Lv分布・色別の枚数を横に並べる（縦ではなく。2026-12-08、同じ縦棒グラフのスタイルは維持）
+  // 右列・2行目: 色分布（COLOR）とLv分布（LEVEL）を横に並べる。幅は列の数に合わせて分ける
   const chartY = rightTop + TYPE_ROW_H + SECTION_GAP
+  const colors = colorDistribution(deck.cards, cardsById)
   const levels = levelDistribution(deck.cards, cardsById)
+  // 右端のひし形のぶんを空ける
+  const chartsW = RIGHT_COL_W - CHART_GAP - 6
+  const colorW = (chartsW * colors.length) / (colors.length + levels.length)
   drawBarChart(
     ctx,
     rightColX,
     chartY,
-    CHART_W,
-    'Lv分布',
-    levels.map(({ level, count }) => ({ label: `Lv${level}`, count, color: SECONDARY })),
+    colorW,
+    'COLOR',
+    colors.map(({ color, count }) => ({ badge: color, count, color: CHART_COLOR_HEX[color] })),
+    'circle',
   )
-
-  const colors = colorDistribution(deck.cards, cardsById)
   drawBarChart(
     ctx,
-    rightColX + CHART_W + CHART_GAP,
+    rightColX + colorW + CHART_GAP,
     chartY,
-    CHART_W,
-    '色別の枚数',
-    colors.map(({ color, count }) => ({
-      label: COLOR_LABEL[color],
-      count,
-      color: COLOR_HEX[color],
-      outline: color === 'Y',
-    })),
+    chartsW - colorW,
+    'LEVEL',
+    levels.map(({ level, count }) => ({ badge: String(level), count, color: CHART_INK })),
+    'square',
   )
 
   // 下段: 50枚のカード（10×5、全幅）

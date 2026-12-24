@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { colorDistribution, levelDistribution, missingCards, typeDistribution } from '../../src/lib/deckAnalysis'
+import { chartRatio, colorDistribution, levelDistribution, missingCards, typeDistribution } from '../../src/lib/deckAnalysis'
 import type { Card } from '../../src/types/card'
 import type { DeckCardEntry } from '../../src/types/deck'
 
@@ -32,10 +32,10 @@ function entry(cardId: string, count: number): DeckCardEntry {
 }
 
 describe('levelDistribution', () => {
-  it('Lv9以上も実際のLvで集計する', () => {
-    const card = makeCard({ id: 'LV9', level: 9 })
+  it('Lv11以上も実際のLvで集計する', () => {
+    const card = makeCard({ id: 'LV12', level: 12 })
     expect(levelDistribution([entry(card.id, 3)], new Map([[card.id, card]])).at(-1))
-      .toEqual({ level: 9, count: 3 })
+      .toEqual({ level: 12, count: 3 })
   })
 
   it('Lvごとの枚数を集計する（枚数は合計で数える）', () => {
@@ -47,7 +47,7 @@ describe('levelDistribution', () => {
 
     const result = levelDistribution(cards, cardsById)
 
-    expect(result).toHaveLength(8)
+    expect(result).toHaveLength(11)
     expect(result[1]).toEqual({ level: 1, count: 6 })
     expect(result[7]).toEqual({ level: 7, count: 1 })
     expect(result[0]).toEqual({ level: 0, count: 0 })
@@ -61,6 +61,14 @@ describe('levelDistribution', () => {
     const result = levelDistribution(cards, cardsById)
 
     expect(result.reduce((sum, row) => sum + row.count, 0)).toBe(0)
+  })
+})
+
+describe('chartRatio', () => {
+  it('50枚を満杯とし、超えた分は満杯のままにする', () => {
+    expect(chartRatio(0)).toBe(0)
+    expect(chartRatio(20)).toBe(0.4)
+    expect(chartRatio(60)).toBe(1)
   })
 })
 

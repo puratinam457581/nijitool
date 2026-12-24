@@ -34,6 +34,17 @@
   --color-nj-i: #2f3c9e;
   --color-nj-v: #8e44ad;
 
+  /* デッキのCOLOR・LEVELグラフ専用（公式のデッキ作成画面の色。DESIGN.md 5-6） */
+  --color-chart-r: #e5004f;
+  --color-chart-o: #ed6d46;
+  --color-chart-y: #fabe00;
+  --color-chart-g: #00aa71;
+  --color-chart-b: #0088cb;
+  --color-chart-i: #3551a2;
+  --color-chart-v: #924898;
+  --color-chart-ink: #002a43;
+  --color-chart-track: #d9e2e9;
+
   /* 2-3. クラス色 */
   --color-class-sol: #e8457a;
   --color-class-luna: #2f6fdb;

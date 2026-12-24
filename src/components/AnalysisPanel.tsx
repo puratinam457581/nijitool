@@ -3,22 +3,13 @@
 // メインデッキの並べ替え（種別順／Lv昇順／Lv降順）をここに置き、新規デッキ作成画面（ChannelSelectScreen）の
 // 右パネルと同じ項目を、デッキ編成に移っても引き続き見られるようにした）
 import { useEffect, useState } from 'react'
-import { cardAspectRatio, COLOR_LABEL, TYPE_LABEL } from '../lib/cardLabels'
+import { cardAspectRatio, TYPE_LABEL } from '../lib/cardLabels'
 import { colorDistribution, levelDistribution, typeDistribution } from '../lib/deckAnalysis'
 import { getImageUrl } from '../lib/images'
-import type { Card, Color } from '../types/card'
+import type { Card } from '../types/card'
 import type { DeckCardEntry } from '../types/deck'
+import { DeckCharts } from './DeckCharts'
 import { Segmented } from './Segmented'
-
-const COLOR_CLASS: Record<Color, string> = {
-  R: 'bg-nj-r',
-  O: 'bg-nj-o',
-  Y: 'bg-nj-y',
-  G: 'bg-nj-g',
-  B: 'bg-nj-b',
-  I: 'bg-nj-i',
-  V: 'bg-nj-v',
-}
 
 export type DeckSortOrder = 'type' | 'levelAsc' | 'levelDesc'
 
@@ -72,8 +63,6 @@ export function AnalysisPanel({
   const levels = levelDistribution(cards, cardsById)
   const types = typeDistribution(cards, cardsById)
   const colors = colorDistribution(cards, cardsById)
-  const maxLevelCount = Math.max(1, ...levels.map((l) => l.count))
-  const maxColorCount = Math.max(1, ...colors.map((c) => c.count))
 
   return (
     <div className="flex flex-col gap-4">
@@ -115,46 +104,7 @@ export function AnalysisPanel({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div>
-          <h4 className="mb-2 text-xs font-bold text-text-muted">Lv分布</h4>
-          <div className="flex items-end gap-1.5">
-            {levels.map(({ level, count }) => (
-              <div key={level} className="flex flex-1 flex-col items-center gap-1">
-                <div className="flex h-16 w-full items-end sm:h-40">
-                  <div
-                    className="w-full rounded-sm bg-secondary"
-                    style={{ height: count === 0 ? '2px' : `${(count / maxLevelCount) * 100}%` }}
-                  />
-                </div>
-                <span className="text-[10px] text-text-muted">Lv{level}</span>
-                <span className="font-display text-xs font-bold tabular-nums text-text-main">{count}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <h4 className="mb-2 text-xs font-bold text-text-muted">色分布</h4>
-          <div className="flex items-end gap-2">
-            {colors.map(({ color, count }) => (
-              <div key={color} className="flex flex-1 flex-col items-center gap-1">
-                <div className="flex h-16 w-full items-end sm:h-40">
-                  <div
-                    className={`w-full rounded-sm ${COLOR_CLASS[color]}`}
-                    style={{ height: count === 0 ? '2px' : `${(count / maxColorCount) * 100}%` }}
-                  />
-                </div>
-                <span
-                  title={COLOR_LABEL[color]}
-                  className={`size-4 rounded-full ${COLOR_CLASS[color]} ${color === 'Y' ? 'border border-nj-y-border' : ''}`}
-                />
-                <span className="font-display text-xs font-bold tabular-nums text-text-main">{count}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
+      <DeckCharts colors={colors} levels={levels} />
 
       <div>
         <h4 className="mb-2 text-xs font-bold text-text-muted">メインデッキの並べ替え</h4>
