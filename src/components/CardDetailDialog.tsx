@@ -18,6 +18,7 @@ import { ColorDots } from './ColorDots'
 import { Dialog } from './Dialog'
 import { EffectText } from './EffectText'
 import { Rarity } from './Rarity'
+import { SellAddForm } from './SellAddForm'
 import { ShoppingAddForm } from './ShoppingAddForm'
 import { Stepper } from './Stepper'
 
@@ -340,6 +341,13 @@ export function CardDetailDialog({
             <div className="mt-6 border-t border-border pt-4">
               <h3 className="mb-2 text-sm font-bold text-text-muted">買い物メモ</h3>
               <ShoppingAddForm key={selectedPrinting.printingId} card={card} initialPrintingId={selectedPrinting.printingId} />
+            </div>
+          )}
+
+          {card.type !== 'color' && (
+            <div className="mt-6 border-t border-border pt-4">
+              <h3 className="mb-2 text-sm font-bold text-text-muted">買取メモ</h3>
+              <SellAddForm key={selectedPrinting.printingId} card={card} initialPrintingId={selectedPrinting.printingId} />
             </div>
           )}
 

@@ -1,6 +1,7 @@
 // バックアップファイルの作成・検証・復元（CONTENTS.md 5-11 要素04・7-4、CLAUDE.md 6-7）
 // 内容はデッキ・所持枚数・設定・誤りメモ・カードのお気に入り（デッキのお気に入りはデッキに含まれる）
-import { type CardPriceRow, type ShoppingItem, type ShoppingMemo, db, type CardFavoriteRow, type MistakeNoteRow, type OwnedCountRow, type SettingsRow } from './db'
+import { isSellRow } from './listSync'
+import { type SellRow, type CardPriceRow, type ShoppingItem, type ShoppingMemo, db, type CardFavoriteRow, type MistakeNoteRow, type OwnedCountRow, type SettingsRow } from './db'
 import type { Deck } from '../types/deck'
 import { SORT_CRITERION_LABEL } from './sort'
 
@@ -21,11 +22,12 @@ export interface BackupFile {
   shoppingItems?: ShoppingItem[]
   shoppingMemos?: ShoppingMemo[]
   cardPrices?: CardPriceRow[]
+  sellRows?: SellRow[]
 }
 
 /** 端末内の保存内容から、バックアップの中身を組み立てる */
 export async function buildBackup(): Promise<BackupFile> {
-  const [decks, ownedCounts, settings, mistakeNotes, cardFavorites, shoppingItems, shoppingMemos, cardPrices] = await Promise.all([
+  const [decks, ownedCounts, settings, mistakeNotes, cardFavorites, shoppingItems, shoppingMemos, cardPrices, sellRows] = await Promise.all([
     db.decks.toArray(),
     db.ownedCounts.toArray(),
     db.settings.get('main'),
@@ -34,6 +36,7 @@ export async function buildBackup(): Promise<BackupFile> {
     db.shoppingItems.toArray(),
     db.shoppingMemos.toArray(),
     db.cardPrices.toArray(),
+    db.sellRows.toArray(),
   ])
   return {
     format: BACKUP_FORMAT,
@@ -47,6 +50,7 @@ export async function buildBackup(): Promise<BackupFile> {
     shoppingItems,
     shoppingMemos,
     cardPrices,
+    sellRows,
   }
 }
 
@@ -133,7 +137,8 @@ function validateBackup(data: unknown): asserts data is BackupFile {
     typeof row.name === 'string' && typeof row.createdAt === 'string' && isDate(row.updatedAt))
   const pricesValid = data.cardPrices === undefined || uniqueRows(data.cardPrices, 'printingId', row =>
     typeof row.price === 'number' && Number.isInteger(row.price) && row.price >= 0)
-  if (!memosValid || !pricesValid || !shoppingValid || !favoritesValid || !isDate(data.exportedAt) || !decksValid || !ownedValid || !validSettings(data.settings) || !notesValid) {
+  const sellValid = data.sellRows === undefined || uniqueRows(data.sellRows, 'id', row => isSellRow(row))
+  if (!sellValid || !memosValid || !pricesValid || !shoppingValid || !favoritesValid || !isDate(data.exportedAt) || !decksValid || !ownedValid || !validSettings(data.settings) || !notesValid) {
     throw new Error('バックアップに不足または不正な項目があるため、復元できません')
   }
 }
@@ -153,7 +158,7 @@ export function parseBackupFile(text: string): BackupFile {
 /** 今のデッキ・所持枚数・設定・誤りメモを、バックアップの内容で置き換える */
 export async function restoreBackup(backup: BackupFile): Promise<void> {
   validateBackup(backup)
-  await db.transaction('rw', [db.decks, db.ownedCounts, db.settings, db.mistakeNotes, db.deckSync, db.cardFavorites, db.favoriteSync, db.ownedSync, db.shoppingItems, db.shoppingSync, db.shoppingMemos, db.memoSync, db.cardPrices, db.priceSync], async () => {
+  await db.transaction('rw', [db.decks, db.ownedCounts, db.settings, db.mistakeNotes, db.deckSync, db.cardFavorites, db.favoriteSync, db.ownedSync, db.shoppingItems, db.shoppingSync, db.shoppingMemos, db.memoSync, db.cardPrices, db.priceSync, db.sellRows, db.sellSync], async () => {
     await db.decks.clear()
     await db.decks.bulkPut(backup.decks)
     // 復元ファイルに含まれないデッキをクラウドから削除しない。
@@ -173,6 +178,11 @@ export async function restoreBackup(backup: BackupFile): Promise<void> {
     await db.shoppingSync.delete('main')
     await db.memoSync.delete('main')
     await db.priceSync.delete('main')
+    await db.sellSync.delete('main')
+    if (backup.sellRows) {
+      await db.sellRows.clear()
+      await db.sellRows.bulkPut(backup.sellRows)
+    }
     if (backup.shoppingMemos) {
       await db.shoppingMemos.clear()
       await db.shoppingMemos.bulkPut(backup.shoppingMemos)

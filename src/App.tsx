@@ -18,6 +18,7 @@ import { LoadingErrorScreen, LoadingScreen } from './screens/LoadingScreen'
 import { MistakeNotesScreen } from './screens/MistakeNotesScreen'
 import { PasswordScreen } from './screens/PasswordScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
+import { SellMemoScreen } from './screens/SellMemoScreen'
 import { ShoppingMemoScreen } from './screens/ShoppingMemoScreen'
 
 type Tab = NavTab
@@ -127,6 +128,7 @@ function AppContent() {
             />
           )}
           {tab === 'memo' && <ShoppingMemoScreen />}
+          {tab === 'sell' && <SellMemoScreen />}
           {tab === 'battle' && <Suspense fallback={<ScreenSkeleton />}><BattleScreen /></Suspense>}
           {tab === 'guide' && <GuideScreen />}
           {tab === 'settings' && (

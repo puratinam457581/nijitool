@@ -47,7 +47,7 @@ export async function onRequest({ request, env }) {
   const id = env.GOOGLE_OWNER_SUB
   // カードのお気に入り・所持枚数・買い物メモは、同じ表の別の行にデッキと分けて保存する（版番号も別）
   const kind = new URL(request.url).searchParams.get('kind')
-  const field = ['favorites', 'owned', 'shopping', 'memos', 'prices'].includes(kind) ? kind : 'decks'
+  const field = ['favorites', 'owned', 'shopping', 'memos', 'prices', 'sell'].includes(kind) ? kind : 'decks'
   const key = field === 'decks' ? id : `${id}:${field}`
   const validItem = {
     decks: () => true,
@@ -63,6 +63,11 @@ export async function onRequest({ request, env }) {
       && typeof item.name === 'string' && item.name.length <= 50,
     prices: item => Array.isArray(item) && item.length === 2 && typeof item[0] === 'string'
       && Number.isInteger(item[1]) && item[1] >= 0 && item[1] <= 9999999,
+    sell: item => typeof item?.id === 'string' && item.id.length > 0 && item.id.length <= 200
+      && ['item', 'offer', 'shop'].includes(item.type) && typeof item.updatedAt === 'string'
+      && (item.price === undefined || (Number.isInteger(item.price) && item.price >= 0 && item.price <= 9999999))
+      && (item.quantity === undefined || (Number.isInteger(item.quantity) && item.quantity >= 1 && item.quantity <= 99))
+      && [item.shop, item.name].every(text => text === undefined || (typeof text === 'string' && text.length <= 30)),
   }[field]
   const token = sessionToken(request)
   const hash = token ? await sessionHash(token) : null

@@ -1,15 +1,16 @@
 // 部品: グローバルナビ（CONTENTS.md 1-3）。PC・スマホとも、上のバーの右端の☰から各画面へ移動する
-import { BookOpen, Home, Layers, LayoutGrid, Menu, Settings as SettingsIcon, ShoppingCart, Swords, X } from 'lucide-react'
+import { Banknote, BookOpen, Home, Layers, LayoutGrid, Menu, Settings as SettingsIcon, ShoppingCart, Swords, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Logo } from './Logo'
 
-export type NavTab = 'home' | 'cards' | 'decks' | 'memo' | 'battle' | 'guide' | 'settings'
+export type NavTab = 'home' | 'cards' | 'decks' | 'memo' | 'sell' | 'battle' | 'guide' | 'settings'
 
 const NAV_ITEMS: { value: NavTab; label: string; description: string; icon: typeof Home }[] = [
   { value: 'home', label: 'HOME', description: 'トップ', icon: Home },
   { value: 'cards', label: 'CARDS', description: 'カードを探す', icon: LayoutGrid },
   { value: 'decks', label: 'DECKS', description: 'デッキを組む', icon: Layers },
   { value: 'memo', label: 'MEMO', description: '買い物メモ', icon: ShoppingCart },
+  { value: 'sell', label: 'SELL', description: '買取メモ', icon: Banknote },
   { value: 'battle', label: 'BATTLE', description: '一人回し', icon: Swords },
   { value: 'guide', label: 'GUIDE', description: '使い方', icon: BookOpen },
   { value: 'settings', label: 'SETTINGS', description: '設定', icon: SettingsIcon },

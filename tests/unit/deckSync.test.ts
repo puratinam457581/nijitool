@@ -20,6 +20,7 @@ function connect(initial: Deck[], onWrite?: () => Promise<Response | undefined>)
     if (url.includes('kind=shopping')) return Response.json({ owner, revision: 0, shopping: [] })
     if (url.includes('kind=memos')) return Response.json({ owner, revision: 0, memos: [] })
     if (url.includes('kind=prices')) return Response.json({ owner, revision: 0, prices: [] })
+    if (url.includes('kind=sell')) return Response.json({ owner, revision: 0, sell: [] })
     if (options.method !== 'PUT') return Response.json(url.endsWith(`?knownRevision=${revision}`)
       ? { owner, revision, unchanged: true }
       : { owner, revision, decks })

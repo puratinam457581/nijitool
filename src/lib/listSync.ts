@@ -1,5 +1,5 @@
 // カードのお気に入り・所持枚数・買い物メモの同期。デッキとは別の版番号で、同じ同期先にそれぞれ1件として保存する
-import { db, type ListSyncRow, type ShoppingItem, type ShoppingMemo } from './db'
+import { db, type ListSyncRow, type SellRow, type ShoppingItem, type ShoppingMemo } from './db'
 import { deckSyncUrl } from './deckSync'
 import { markDirtySinceBackup } from './settings'
 
@@ -55,10 +55,10 @@ export function mergePrices(base: OwnedEntry[], local: OwnedEntry[], remote: Own
 }
 
 interface SyncList<T> {
-  kind: 'favorites' | 'owned' | 'shopping' | 'memos' | 'prices'
+  kind: 'favorites' | 'owned' | 'shopping' | 'memos' | 'prices' | 'sell'
   label: string
-  table: () => typeof db.favoriteSync | typeof db.ownedSync | typeof db.shoppingSync | typeof db.memoSync | typeof db.priceSync
-  local: () => typeof db.cardFavorites | typeof db.ownedCounts | typeof db.shoppingItems | typeof db.shoppingMemos | typeof db.cardPrices
+  table: () => typeof db.favoriteSync | typeof db.ownedSync | typeof db.shoppingSync | typeof db.memoSync | typeof db.priceSync | typeof db.sellSync
+  local: () => typeof db.cardFavorites | typeof db.ownedCounts | typeof db.shoppingItems | typeof db.shoppingMemos | typeof db.cardPrices | typeof db.sellRows
   read: () => Promise<T[]>
   write: (current: T[], next: T[]) => Promise<void>
   merge: (base: T[], local: T[], remote: T[]) => T[]
@@ -157,6 +157,32 @@ const priceList: SyncList<OwnedEntry> = {
     && Number.isInteger(item[1]) && item[1] >= 0 && item[1] <= 9_999_999,
 }
 
+const sellList: SyncList<SellRow> = {
+  kind: 'sell',
+  label: '買取メモ',
+  table: () => db.sellSync,
+  local: () => db.sellRows,
+  read: async () => (await db.sellRows.toArray()).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+  write: async (current, next) => {
+    const before = new Map(current.map((row) => [row.id, row]))
+    const after = new Set(next.map((row) => row.id))
+    await db.sellRows.bulkDelete(current.filter((row) => !after.has(row.id)).map((row) => row.id))
+    await db.sellRows.bulkPut(next.filter((row) => !same(before.get(row.id), row)))
+  },
+  merge: mergeShopping,
+  valid: isSellRow,
+}
+
+export function isSellRow(item: unknown): item is SellRow {
+  const row = item as Record<string, unknown> | null
+  if (typeof row?.id !== 'string' || !row.id || typeof row.updatedAt !== 'string') return false
+  if (row.type === 'shop') return typeof row.name === 'string'
+  if (typeof row.printingId !== 'string') return false
+  if (row.type === 'offer') return typeof row.shop === 'string' && Number.isInteger(row.price) && typeof row.checkedAt === 'string'
+  return row.type === 'item' && typeof row.cardId === 'string' && Number.isInteger(row.quantity)
+    && typeof row.sold === 'boolean' && typeof row.createdAt === 'string'
+}
+
 async function syncOnce<T>(list: SyncList<T>, useKnown = true) {
   const url = `${deckSyncUrl}?kind=${list.kind}`
   const known = useKnown ? await list.table().get('main') : undefined
@@ -224,3 +250,4 @@ export const syncOwned = () => syncList(ownedList)
 export const syncShopping = () => syncList(shoppingList)
 export const syncMemos = () => syncList(memoList)
 export const syncPrices = () => syncList(priceList)
+export const syncSell = () => syncList(sellList)

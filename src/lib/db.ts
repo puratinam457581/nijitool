@@ -1,5 +1,5 @@
 // 端末内の保存（IndexedDB、Dexie.js）。CLAUDE.md 6-5・6-6・docs/仕様_暗号化.md が正。
-import Dexie, { type EntityTable } from 'dexie'
+import Dexie, { type EntityTable, type Table } from 'dexie'
 import type { SecondarySortCriterion } from './sort'
 import type { Card } from '../types/card'
 import type { Deck } from '../types/deck'
@@ -85,6 +85,13 @@ export interface CardPriceRow {
   price: number
 }
 
+/** 買取メモの行。売るカード・お店ごとの金額・覚えたお店の名前を、1つの表にまとめる */
+export type SellRow = { id: string; updatedAt: string } & (
+  | { type: 'item'; cardId: string; printingId: string; quantity: number; sold: boolean; removed?: number; createdAt: string }
+  | { type: 'offer'; printingId: string; shop: string; price: number; checkedAt: string }
+  | { type: 'shop'; name: string }
+)
+
 /** 前回の同期内容（お気に入り・所持枚数・買い物メモ）。端末とクラウドのどちらが変えたかの判定に使う */
 export interface ListSyncRow<T> {
   id: 'main'
@@ -152,6 +159,9 @@ class NijitoolDB extends Dexie {
   memoSync!: EntityTable<ListSyncRow<ShoppingMemo>, 'id'>
   cardPrices!: EntityTable<CardPriceRow, 'printingId'>
   priceSync!: EntityTable<ListSyncRow<[string, number]>, 'id'>
+  // 行の種類で項目が違うので、EntityTable ではなく Table にする
+  sellRows!: Table<SellRow, string>
+  sellSync!: EntityTable<ListSyncRow<SellRow>, 'id'>
   settings!: EntityTable<SettingsRow, 'id'>
   mistakeNotes!: EntityTable<MistakeNoteRow, 'id'>
   changeNotes!: EntityTable<ChangeNoteRow, 'id'>
@@ -184,6 +194,7 @@ class NijitoolDB extends Dexie {
     this.version(8).stores({ ownedSync: 'id' })
     this.version(9).stores({ shoppingItems: 'id', shoppingSync: 'id' })
     this.version(10).stores({ shoppingMemos: 'id', memoSync: 'id', cardPrices: 'printingId', priceSync: 'id' })
+    this.version(11).stores({ sellRows: 'id', sellSync: 'id' })
   }
 }
 

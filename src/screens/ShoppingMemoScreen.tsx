@@ -2,17 +2,17 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { liveQuery } from 'dexie'
 import { useEffect, useMemo, useState } from 'react'
+import { CardSearch } from '../components/CardSearch'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Dialog } from '../components/Dialog'
+import { MemoCardImage } from '../components/MemoCardImage'
 import { PriceInput } from '../components/PriceInput'
 import { ScreenSkeleton } from '../components/ScreenSkeleton'
 import { ShoppingAddForm } from '../components/ShoppingAddForm'
 import { Stepper } from '../components/Stepper'
 import { printingDisplayLabel } from '../lib/cardLabels'
 import { db, type CardPriceRow, type ShoppingItem, type ShoppingMemo } from '../lib/db'
-import { getImageUrl } from '../lib/images'
 import { useOwnedCounts } from '../lib/ownedCounts'
-import { searchCards } from '../lib/search'
 import {
   addFreeItem, buyItem, cardPrice, clearBoughtItems, createMemo, deleteMemo, lastMemoId, listMemos, MAX_MEMO_NAME_LENGTH,
   MAX_TEXT_LENGTH, memoIdOf, rememberMemo, removeItem, renameMemo, setCardPrice, setFreePrice, setItemPrinting,
@@ -20,24 +20,9 @@ import {
 } from '../lib/shoppingList'
 import type { Card } from '../types/card'
 
-const SEARCH_LIMIT = 30
 const yen = (amount: number) => `¥${amount.toLocaleString('ja-JP')}`
 const priceClass = 'order-last flex w-full items-center justify-end gap-1.5 text-sm text-text-muted sm:order-none sm:w-auto'
 const subButtonClass = 'rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-bold text-text-main hover:border-secondary'
-
-function CardImage({ image, name }: { image?: string; name: string }) {
-  const [url, setUrl] = useState<string | null>(null)
-  useEffect(() => {
-    let cancelled = false
-    if (image) void getImageUrl(image, 'small').then((next) => { if (!cancelled) setUrl(next) })
-    return () => { cancelled = true }
-  }, [image])
-  return (
-    <div className="flex h-[78px] w-14 shrink-0 items-center justify-center overflow-hidden rounded-[4%] bg-sky-light">
-      {url && <img src={url} alt={name} className="max-h-full max-w-full object-contain" />}
-    </div>
-  )
-}
 
 const checkboxClass = 'size-6 shrink-0 accent-[var(--color-success)]'
 const sectionClass = 'rounded-md border border-border bg-surface'
@@ -52,7 +37,6 @@ export function ShoppingMemoScreen() {
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
   const [ownedCounts] = useOwnedCounts()
   const [isSearchOpen, setIsSearchOpen] = useState(false)
-  const [keyword, setKeyword] = useState('')
   const [pickedCard, setPickedCard] = useState<Card | null>(null)
   const [text, setText] = useState('')
   /** 枚数やイラストを聞いてから購入済みにする行 */
@@ -72,10 +56,6 @@ export function ShoppingMemoScreen() {
   const cardsById = useMemo(() => new Map((data?.cards ?? []).map((card) => [card.id, card])), [data])
   const owned = useMemo(() => new Map(ownedCounts.map((row) => [row.printingId, row.count])), [ownedCounts])
   const prices = useMemo(() => new Map((data?.prices ?? []).map((row) => [row.printingId, row.price])), [data])
-  const results = useMemo(
-    () => (keyword.trim() ? searchCards((data?.cards ?? []).filter((card) => card.type !== 'color'), keyword) : []),
-    [data, keyword],
-  )
 
   if (!data) return <ScreenSkeleton />
 
@@ -121,7 +101,6 @@ export function ShoppingMemoScreen() {
   function closeSearch() {
     setIsSearchOpen(false)
     setPickedCard(null)
-    setKeyword('')
   }
 
   const buyingCard = buying?.item.cardId ? cardsById.get(buying.item.cardId) : undefined
@@ -187,7 +166,7 @@ export function ShoppingMemoScreen() {
               return (
                 <li key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-3 py-2 last:border-b-0 sm:flex-nowrap">
                   <input type="checkbox" checked={false} onChange={() => check(item)} aria-label={`${name}を購入済みにする`} className={checkboxClass} />
-                  <CardImage image={printing?.image} name={name} />
+                  <MemoCardImage image={printing?.image} name={name} />
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <p className="truncate text-sm font-bold text-text-main">{name}</p>
                     <p className="text-xs text-text-muted">{item.cardId}・所持 {count}</p>
@@ -293,7 +272,7 @@ export function ShoppingMemoScreen() {
             {pickedCard ? (
               <>
                 <div className="flex items-center gap-3">
-                  <CardImage image={pickedCard.printings[0]?.image} name={pickedCard.name} />
+                  <MemoCardImage image={pickedCard.printings[0]?.image} name={pickedCard.name} />
                   <div>
                     <p className="text-sm font-bold text-text-main">{pickedCard.name}</p>
                     <p className="text-xs text-text-muted">{pickedCard.id}</p>
@@ -305,31 +284,7 @@ export function ShoppingMemoScreen() {
                 </button>
               </>
             ) : (
-              <>
-                <input
-                  autoFocus
-                  type="text"
-                  value={keyword}
-                  onChange={(event) => setKeyword(event.target.value)}
-                  placeholder="名前・効果・タグ・番号で検索"
-                  aria-label="カードを検索"
-                  className="h-11 rounded-md border border-border px-3 text-sm outline-none focus:border-secondary"
-                />
-                {keyword.trim() && <p className="text-xs text-text-muted">{results.length}件{results.length > SEARCH_LIMIT && `（先頭の${SEARCH_LIMIT}件を表示。言葉を足すと絞れます）`}</p>}
-                <ul className="flex max-h-[50dvh] flex-col overflow-y-auto">
-                  {results.slice(0, SEARCH_LIMIT).map((card) => (
-                    <li key={card.id}>
-                      <button type="button" onClick={() => setPickedCard(card)} className="flex w-full items-center gap-3 border-b border-border py-2 text-left hover:bg-sky-light">
-                        <CardImage image={card.printings[0]?.image} name={card.name} />
-                        <span className="min-w-0">
-                          <span className="block truncate text-sm font-bold text-text-main">{card.name}</span>
-                          <span className="block text-xs text-text-muted">{card.id}</span>
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </>
+              <CardSearch cards={data.cards} onPick={setPickedCard} />
             )}
           </div>
         </Dialog>
