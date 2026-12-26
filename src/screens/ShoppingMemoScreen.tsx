@@ -1,23 +1,29 @@
-// 画面：買い物メモ。上から「カード」「自由記入」「購入済み」
+// 画面：買い物メモ。上からメモの切り替え、合計金額、「カード」「自由記入」「購入済み」
 import { Plus, Trash2 } from 'lucide-react'
 import { liveQuery } from 'dexie'
 import { useEffect, useMemo, useState } from 'react'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Dialog } from '../components/Dialog'
+import { PriceInput } from '../components/PriceInput'
 import { ScreenSkeleton } from '../components/ScreenSkeleton'
 import { ShoppingAddForm } from '../components/ShoppingAddForm'
 import { Stepper } from '../components/Stepper'
 import { printingDisplayLabel } from '../lib/cardLabels'
-import { db, type ShoppingItem } from '../lib/db'
+import { db, type CardPriceRow, type ShoppingItem, type ShoppingMemo } from '../lib/db'
 import { getImageUrl } from '../lib/images'
 import { useOwnedCounts } from '../lib/ownedCounts'
 import { searchCards } from '../lib/search'
 import {
-  addFreeItem, buyItem, clearBoughtItems, MAX_TEXT_LENGTH, removeItem, setItemPrinting, setItemQuantity, unbuyItem,
+  addFreeItem, buyItem, cardPrice, clearBoughtItems, createMemo, deleteMemo, lastMemoId, listMemos, MAX_MEMO_NAME_LENGTH,
+  MAX_TEXT_LENGTH, memoIdOf, rememberMemo, removeItem, renameMemo, setCardPrice, setFreePrice, setItemPrinting,
+  setItemQuantity, shoppingTotal, unbuyItem,
 } from '../lib/shoppingList'
 import type { Card } from '../types/card'
 
 const SEARCH_LIMIT = 30
+const yen = (amount: number) => `¥${amount.toLocaleString('ja-JP')}`
+const priceClass = 'order-last flex w-full items-center justify-end gap-1.5 text-sm text-text-muted sm:order-none sm:w-auto'
+const subButtonClass = 'rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-bold text-text-main hover:border-secondary'
 
 function CardImage({ image, name }: { image?: string; name: string }) {
   const [url, setUrl] = useState<string | null>(null)
@@ -39,7 +45,11 @@ const headingClass = 'border-b border-border bg-sky-light px-3 py-2 text-sm font
 const deleteClass = 'flex size-9 shrink-0 items-center justify-center rounded-full text-text-muted hover:bg-sky-light hover:text-error'
 
 export function ShoppingMemoScreen() {
-  const [data, setData] = useState<{ items: ShoppingItem[]; cards: Card[] } | null>(null)
+  const [data, setData] = useState<{ items: ShoppingItem[]; cards: Card[]; memos: ShoppingMemo[]; prices: CardPriceRow[] } | null>(null)
+  const [selectedId, setSelectedId] = useState(lastMemoId)
+  /** 名前の入力窓（id が無ければ新しく作る） */
+  const [naming, setNaming] = useState<{ id?: string; name: string } | null>(null)
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false)
   const [ownedCounts] = useOwnedCounts()
   const [isSearchOpen, setIsSearchOpen] = useState(false)
   const [keyword, setKeyword] = useState('')
@@ -53,12 +63,15 @@ export function ShoppingMemoScreen() {
     const subscription = liveQuery(async () => ({
       items: await db.shoppingItems.toArray(),
       cards: await db.cards.toArray(),
+      memos: await db.shoppingMemos.toArray(),
+      prices: await db.cardPrices.toArray(),
     })).subscribe(setData)
     return () => subscription.unsubscribe()
   }, [])
 
   const cardsById = useMemo(() => new Map((data?.cards ?? []).map((card) => [card.id, card])), [data])
   const owned = useMemo(() => new Map(ownedCounts.map((row) => [row.printingId, row.count])), [ownedCounts])
+  const prices = useMemo(() => new Map((data?.prices ?? []).map((row) => [row.printingId, row.price])), [data])
   const results = useMemo(
     () => (keyword.trim() ? searchCards((data?.cards ?? []).filter((card) => card.type !== 'color'), keyword) : []),
     [data, keyword],
@@ -66,7 +79,12 @@ export function ShoppingMemoScreen() {
 
   if (!data) return <ScreenSkeleton />
 
-  const items = [...data.items].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+  const memos = listMemos(data.memos, data.items)
+  const memo = memos.find((m) => m.id === selectedId) ?? memos[0]
+  const totals = memos.map((m) => ({ memo: m, ...shoppingTotal(data.items.filter((item) => memoIdOf(item, data.memos) === m.id), cardsById, prices) }))
+  const current = totals.find((t) => t.memo.id === memo.id)!
+  const grandTotal = totals.reduce((sum, t) => sum + t.total, 0)
+  const items = data.items.filter((item) => memoIdOf(item, data.memos) === memo.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
   const cardItems = items.filter((item) => !item.bought && item.cardId)
   const freeItems = items.filter((item) => !item.bought && !item.cardId)
   const boughtItems = items.filter((item) => item.bought)
@@ -88,6 +106,18 @@ export function ShoppingMemoScreen() {
     setBuying({ item, count: item.quantity, printingId: item.printingId ?? single })
   }
 
+  function select(id: string) {
+    setSelectedId(id)
+    rememberMemo(id)
+  }
+
+  async function saveName() {
+    if (!naming?.name.trim()) return
+    if (naming.id) await renameMemo(naming.id, naming.name)
+    else select(await createMemo(naming.name))
+    setNaming(null)
+  }
+
   function closeSearch() {
     setIsSearchOpen(false)
     setPickedCard(null)
@@ -102,6 +132,39 @@ export function ShoppingMemoScreen() {
         <div className="flex flex-wrap items-end justify-between gap-2">
           <h1 className="font-display text-2xl font-extrabold italic text-primary">買い物メモ</h1>
           <p className="text-sm text-text-muted">チェックすると、所持枚数に足されます</p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {totals.map((t) => (
+            <button
+              key={t.memo.id}
+              type="button"
+              aria-pressed={t.memo.id === memo.id}
+              onClick={() => select(t.memo.id)}
+              className={`max-w-full rounded-full border px-3 py-1.5 text-left text-xs font-bold ${t.memo.id === memo.id ? 'border-primary bg-primary text-white' : 'border-border bg-surface text-text-main hover:border-secondary'}`}
+            >
+              <span className="break-all">{t.memo.name}</span>
+              <span className="ml-2 font-normal opacity-80">{yen(t.total)}</span>
+            </button>
+          ))}
+          <button type="button" onClick={() => setNaming({ name: '' })} className={`${subButtonClass} flex items-center gap-1`}>
+            <Plus className="size-4" />新しいメモ
+          </button>
+        </div>
+
+        <div className={`${sectionClass} flex flex-col gap-2 p-3`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="min-w-0 break-all text-sm font-bold text-text-main">{memo.name}</p>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setNaming({ id: memo.id, name: memo.name })} className={subButtonClass}>名前を変える</button>
+              {memos.length > 1 && <button type="button" onClick={() => setIsDeleteOpen(true)} className={subButtonClass}>メモを削除</button>}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <p className="text-sm text-text-muted">このメモの合計 <span className="ml-1 text-2xl font-extrabold text-primary" data-testid="memo-total">{yen(current.total)}</span></p>
+            {memos.length > 1 && <p className="text-sm text-text-muted">全部の合計 <span className="ml-1 font-bold text-text-main" data-testid="grand-total">{yen(grandTotal)}</span></p>}
+          </div>
+          {current.missing > 0 && <p className="text-xs text-text-muted">金額が未入力の行が{current.missing}件あります（合計に含めていません）</p>}
         </div>
 
         <section className={sectionClass} aria-label="カード">
@@ -120,8 +183,9 @@ export function ShoppingMemoScreen() {
               const count = item.printingId
                 ? owned.get(item.printingId) ?? 0
                 : card?.printings.reduce((sum, p) => sum + (owned.get(p.printingId) ?? 0), 0) ?? 0
+              const unit = cardPrice(card, item.printingId, prices)
               return (
-                <li key={item.id} className="flex items-center gap-3 border-b border-border px-3 py-2 last:border-b-0">
+                <li key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-3 py-2 last:border-b-0 sm:flex-nowrap">
                   <input type="checkbox" checked={false} onChange={() => check(item)} aria-label={`${name}を購入済みにする`} className={checkboxClass} />
                   <CardImage image={printing?.image} name={name} />
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -142,6 +206,11 @@ export function ShoppingMemoScreen() {
                       <Stepper value={item.quantity} min={1} max={99} onChange={(value) => void setItemQuantity(item.id, value)} label={name} />
                     </div>
                   </div>
+                  <div className={priceClass}>
+                    <PriceInput price={unit.price} target={unit.printingId} onChange={(target, price) => { if (target) void setCardPrice(target, price) }} label={`${name}の単価`} />
+                    <span>円 × {item.quantity} =</span>
+                    <span className="min-w-16 text-right font-bold text-text-main">{unit.price === null ? '—' : yen(unit.price * item.quantity)}</span>
+                  </div>
                   <button type="button" onClick={() => void removeItem(item.id)} aria-label={`${name}をメモから消す`} className={deleteClass}>
                     <Trash2 className="size-4" />
                   </button>
@@ -157,7 +226,7 @@ export function ShoppingMemoScreen() {
             className="flex gap-2 p-3"
             onSubmit={(event) => {
               event.preventDefault()
-              void addFreeItem(text).then(() => setText(''))
+              void addFreeItem(text, memo.id).then(() => setText(''))
             }}
           >
             <input
@@ -173,9 +242,16 @@ export function ShoppingMemoScreen() {
           </form>
           <ul>
             {freeItems.map((item) => (
-              <li key={item.id} className="flex items-center gap-3 border-t border-border px-3 py-2">
+              <li key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border px-3 py-2 sm:flex-nowrap">
                 <input type="checkbox" checked={false} onChange={() => check(item)} aria-label={`${item.text}を購入済みにする`} className={checkboxClass} />
                 <p className="min-w-0 flex-1 break-words text-sm text-text-main">{item.text}</p>
+                <div className={priceClass}>
+                  <PriceInput price={item.price ?? null} target={item.id} onChange={(_, price) => void setFreePrice(item.id, price)} label={`${item.text}の単価`} />
+                  <span>円 ×</span>
+                  <Stepper value={item.quantity} min={1} max={99} onChange={(value) => void setItemQuantity(item.id, value)} label={item.text ?? ''} />
+                  <span>=</span>
+                  <span className="min-w-16 text-right font-bold text-text-main">{item.price === undefined ? '—' : yen(item.price * item.quantity)}</span>
+                </div>
                 <button type="button" onClick={() => void removeItem(item.id)} aria-label={`${item.text}をメモから消す`} className={deleteClass}>
                   <Trash2 className="size-4" />
                 </button>
@@ -223,7 +299,7 @@ export function ShoppingMemoScreen() {
                     <p className="text-xs text-text-muted">{pickedCard.id}</p>
                   </div>
                 </div>
-                <ShoppingAddForm card={pickedCard} />
+                <ShoppingAddForm card={pickedCard} memoId={memo.id} />
                 <button type="button" onClick={() => setPickedCard(null)} className="self-start text-sm font-bold text-secondary hover:underline">
                   別のカードを選ぶ
                 </button>
@@ -301,6 +377,49 @@ export function ShoppingMemoScreen() {
         </Dialog>
       )}
 
+      {naming && (
+        <Dialog ariaLabel="メモの名前" onClose={() => setNaming(null)} maxWidthPx={400}>
+          <form
+            className="flex flex-col gap-4 p-6"
+            onSubmit={(event) => {
+              event.preventDefault()
+              void saveName()
+            }}
+          >
+            <p className="pr-6 text-sm font-bold text-text-main">{naming.id ? 'メモの名前を変える' : '新しいメモ'}</p>
+            <input
+              autoFocus
+              type="text"
+              value={naming.name}
+              maxLength={MAX_MEMO_NAME_LENGTH}
+              onChange={(event) => setNaming({ ...naming, name: event.target.value })}
+              placeholder="例：次に買う分"
+              aria-label="メモの名前"
+              className="h-10 rounded-md border border-border px-3 text-sm outline-none focus:border-secondary"
+            />
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setNaming(null)} className="rounded-full border border-border px-4 py-2 text-sm font-bold text-text-main">キャンセル</button>
+              <button type="submit" disabled={!naming.name.trim()} className="rounded-full bg-primary px-4 py-2 text-sm font-bold text-white disabled:opacity-40">
+                {naming.id ? '保存' : '作る'}
+              </button>
+            </div>
+          </form>
+        </Dialog>
+      )}
+
+      {isDeleteOpen && (
+        <ConfirmDialog
+          message={`「${memo.name}」と中の項目を削除します。所持枚数はそのままです。`}
+          confirmLabel="削除"
+          tone="danger"
+          onCancel={() => setIsDeleteOpen(false)}
+          onConfirm={() => {
+            setIsDeleteOpen(false)
+            void deleteMemo(memo.id)
+          }}
+        />
+      )}
+
       {isClearOpen && (
         <ConfirmDialog
           message="購入済みの項目をメモから消します。所持枚数はそのままです。"
@@ -308,7 +427,7 @@ export function ShoppingMemoScreen() {
           onCancel={() => setIsClearOpen(false)}
           onConfirm={() => {
             setIsClearOpen(false)
-            void clearBoughtItems()
+            void clearBoughtItems(memo.id)
           }}
         />
       )}

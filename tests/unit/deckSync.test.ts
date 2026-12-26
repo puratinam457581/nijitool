@@ -18,6 +18,8 @@ function connect(initial: Deck[], onWrite?: () => Promise<Response | undefined>)
     if (url.includes('kind=favorites')) return Response.json({ owner, revision: 0, favorites: [] })
     if (url.includes('kind=owned')) return Response.json({ owner, revision: 0, owned: [] })
     if (url.includes('kind=shopping')) return Response.json({ owner, revision: 0, shopping: [] })
+    if (url.includes('kind=memos')) return Response.json({ owner, revision: 0, memos: [] })
+    if (url.includes('kind=prices')) return Response.json({ owner, revision: 0, prices: [] })
     if (options.method !== 'PUT') return Response.json(url.endsWith(`?knownRevision=${revision}`)
       ? { owner, revision, unchanged: true }
       : { owner, revision, decks })

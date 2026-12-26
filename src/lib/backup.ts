@@ -1,6 +1,6 @@
 // バックアップファイルの作成・検証・復元（CONTENTS.md 5-11 要素04・7-4、CLAUDE.md 6-7）
 // 内容はデッキ・所持枚数・設定・誤りメモ・カードのお気に入り（デッキのお気に入りはデッキに含まれる）
-import { type ShoppingItem, db, type CardFavoriteRow, type MistakeNoteRow, type OwnedCountRow, type SettingsRow } from './db'
+import { type CardPriceRow, type ShoppingItem, type ShoppingMemo, db, type CardFavoriteRow, type MistakeNoteRow, type OwnedCountRow, type SettingsRow } from './db'
 import type { Deck } from '../types/deck'
 import { SORT_CRITERION_LABEL } from './sort'
 
@@ -19,17 +19,21 @@ export interface BackupFile {
   /** お気に入り機能が無かった頃のバックアップには無い */
   cardFavorites?: CardFavoriteRow[]
   shoppingItems?: ShoppingItem[]
+  shoppingMemos?: ShoppingMemo[]
+  cardPrices?: CardPriceRow[]
 }
 
 /** 端末内の保存内容から、バックアップの中身を組み立てる */
 export async function buildBackup(): Promise<BackupFile> {
-  const [decks, ownedCounts, settings, mistakeNotes, cardFavorites, shoppingItems] = await Promise.all([
+  const [decks, ownedCounts, settings, mistakeNotes, cardFavorites, shoppingItems, shoppingMemos, cardPrices] = await Promise.all([
     db.decks.toArray(),
     db.ownedCounts.toArray(),
     db.settings.get('main'),
     db.mistakeNotes.toArray(),
     db.cardFavorites.toArray(),
     db.shoppingItems.toArray(),
+    db.shoppingMemos.toArray(),
+    db.cardPrices.toArray(),
   ])
   return {
     format: BACKUP_FORMAT,
@@ -41,6 +45,8 @@ export async function buildBackup(): Promise<BackupFile> {
     mistakeNotes,
     cardFavorites,
     shoppingItems,
+    shoppingMemos,
+    cardPrices,
   }
 }
 
@@ -123,7 +129,11 @@ function validateBackup(data: unknown): asserts data is BackupFile {
   const favoritesValid = data.cardFavorites === undefined || uniqueRows(data.cardFavorites, 'printingId', () => true)
   const shoppingValid = data.shoppingItems === undefined || uniqueRows(data.shoppingItems, 'id', row =>
     typeof row.bought === 'boolean' && Number.isInteger(row.quantity) && isDate(row.createdAt) && isDate(row.updatedAt))
-  if (!shoppingValid || !favoritesValid || !isDate(data.exportedAt) || !decksValid || !ownedValid || !validSettings(data.settings) || !notesValid) {
+  const memosValid = data.shoppingMemos === undefined || uniqueRows(data.shoppingMemos, 'id', row =>
+    typeof row.name === 'string' && typeof row.createdAt === 'string' && isDate(row.updatedAt))
+  const pricesValid = data.cardPrices === undefined || uniqueRows(data.cardPrices, 'printingId', row =>
+    typeof row.price === 'number' && Number.isInteger(row.price) && row.price >= 0)
+  if (!memosValid || !pricesValid || !shoppingValid || !favoritesValid || !isDate(data.exportedAt) || !decksValid || !ownedValid || !validSettings(data.settings) || !notesValid) {
     throw new Error('バックアップに不足または不正な項目があるため、復元できません')
   }
 }
@@ -143,7 +153,7 @@ export function parseBackupFile(text: string): BackupFile {
 /** 今のデッキ・所持枚数・設定・誤りメモを、バックアップの内容で置き換える */
 export async function restoreBackup(backup: BackupFile): Promise<void> {
   validateBackup(backup)
-  await db.transaction('rw', [db.decks, db.ownedCounts, db.settings, db.mistakeNotes, db.deckSync, db.cardFavorites, db.favoriteSync, db.ownedSync, db.shoppingItems, db.shoppingSync], async () => {
+  await db.transaction('rw', [db.decks, db.ownedCounts, db.settings, db.mistakeNotes, db.deckSync, db.cardFavorites, db.favoriteSync, db.ownedSync, db.shoppingItems, db.shoppingSync, db.shoppingMemos, db.memoSync, db.cardPrices, db.priceSync], async () => {
     await db.decks.clear()
     await db.decks.bulkPut(backup.decks)
     // 復元ファイルに含まれないデッキをクラウドから削除しない。
@@ -161,6 +171,16 @@ export async function restoreBackup(backup: BackupFile): Promise<void> {
     await db.favoriteSync.delete('main')
     await db.ownedSync.delete('main')
     await db.shoppingSync.delete('main')
+    await db.memoSync.delete('main')
+    await db.priceSync.delete('main')
+    if (backup.shoppingMemos) {
+      await db.shoppingMemos.clear()
+      await db.shoppingMemos.bulkPut(backup.shoppingMemos)
+    }
+    if (backup.cardPrices) {
+      await db.cardPrices.clear()
+      await db.cardPrices.bulkPut(backup.cardPrices)
+    }
     if (backup.shoppingItems) {
       await db.shoppingItems.clear()
       await db.shoppingItems.bulkPut(backup.shoppingItems)

@@ -47,7 +47,7 @@ export async function onRequest({ request, env }) {
   const id = env.GOOGLE_OWNER_SUB
   // カードのお気に入り・所持枚数・買い物メモは、同じ表の別の行にデッキと分けて保存する（版番号も別）
   const kind = new URL(request.url).searchParams.get('kind')
-  const field = kind === 'favorites' || kind === 'owned' || kind === 'shopping' ? kind : 'decks'
+  const field = ['favorites', 'owned', 'shopping', 'memos', 'prices'].includes(kind) ? kind : 'decks'
   const key = field === 'decks' ? id : `${id}:${field}`
   const validItem = {
     decks: () => true,
@@ -56,7 +56,13 @@ export async function onRequest({ request, env }) {
       && Number.isInteger(item[1]) && item[1] >= 1 && item[1] <= 99,
     shopping: item => typeof item?.id === 'string' && item.id.length > 0 && item.id.length <= 200
       && typeof item.bought === 'boolean' && Number.isInteger(item.quantity) && item.quantity >= 1 && item.quantity <= 99
-      && (item.text === undefined || (typeof item.text === 'string' && item.text.length <= 100)),
+      && (item.text === undefined || (typeof item.text === 'string' && item.text.length <= 100))
+      && (item.memoId === undefined || (typeof item.memoId === 'string' && item.memoId.length <= 100))
+      && (item.price === undefined || (Number.isInteger(item.price) && item.price >= 0 && item.price <= 9999999)),
+    memos: item => typeof item?.id === 'string' && item.id.length > 0 && item.id.length <= 100
+      && typeof item.name === 'string' && item.name.length <= 50,
+    prices: item => Array.isArray(item) && item.length === 2 && typeof item[0] === 'string'
+      && Number.isInteger(item[1]) && item[1] >= 0 && item[1] <= 9999999,
   }[field]
   const token = sessionToken(request)
   const hash = token ? await sessionHash(token) : null

@@ -64,8 +64,25 @@ export interface ShoppingItem {
   /** 実際に買ったイラストと、所持枚数に足した数（購入済みを外すときに戻す） */
   boughtPrintingId?: string
   added?: number
+  /** 入れてあるメモ。無ければ最初のメモ */
+  memoId?: string
+  /** 自由記入の単価（円）。カードの単価はイラストごとに CardPriceRow に持つ */
+  price?: number
   createdAt: string
   updatedAt: string
+}
+
+export interface ShoppingMemo {
+  id: string
+  name: string
+  createdAt: string
+  updatedAt: string
+}
+
+/** カードの目安の単価（円）。イラストごとに1つで、どのメモでも同じ値を使う */
+export interface CardPriceRow {
+  printingId: string
+  price: number
 }
 
 /** 前回の同期内容（お気に入り・所持枚数・買い物メモ）。端末とクラウドのどちらが変えたかの判定に使う */
@@ -131,6 +148,10 @@ class NijitoolDB extends Dexie {
   ownedSync!: EntityTable<ListSyncRow<[string, number]>, 'id'>
   shoppingItems!: EntityTable<ShoppingItem, 'id'>
   shoppingSync!: EntityTable<ListSyncRow<ShoppingItem>, 'id'>
+  shoppingMemos!: EntityTable<ShoppingMemo, 'id'>
+  memoSync!: EntityTable<ListSyncRow<ShoppingMemo>, 'id'>
+  cardPrices!: EntityTable<CardPriceRow, 'printingId'>
+  priceSync!: EntityTable<ListSyncRow<[string, number]>, 'id'>
   settings!: EntityTable<SettingsRow, 'id'>
   mistakeNotes!: EntityTable<MistakeNoteRow, 'id'>
   changeNotes!: EntityTable<ChangeNoteRow, 'id'>
@@ -162,6 +183,7 @@ class NijitoolDB extends Dexie {
     this.version(7).stores({ cardFavorites: 'printingId', favoriteSync: 'id' })
     this.version(8).stores({ ownedSync: 'id' })
     this.version(9).stores({ shoppingItems: 'id', shoppingSync: 'id' })
+    this.version(10).stores({ shoppingMemos: 'id', memoSync: 'id', cardPrices: 'printingId', priceSync: 'id' })
   }
 }
 

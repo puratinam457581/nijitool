@@ -1,9 +1,10 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../../src/lib/db'
-import { mergeShopping } from '../../src/lib/listSync'
+import { mergePrices, mergeShopping } from '../../src/lib/listSync'
 import {
-  addCardToShopping, addDeckShortfall, buyItem, cardRowId, clearBoughtItems, deckShortfall, unbuyItem,
+  addCardToShopping, addDeckShortfall, addFreeItem, buyItem, cardPrice, cardRowId, clearBoughtItems, createMemo, DEFAULT_MEMO_ID,
+  deckShortfall, deleteMemo, listMemos, memoIdOf, setCardPrice, setFreePrice, shoppingTotal, unbuyItem,
 } from '../../src/lib/shoppingList'
 import type { Card } from '../../src/types/card'
 
@@ -14,6 +15,8 @@ const items = () => db.shoppingItems.toArray()
 beforeEach(async () => {
   await db.shoppingItems.clear()
   await db.ownedCounts.clear()
+  await db.shoppingMemos.clear()
+  await db.cardPrices.clear()
 })
 
 describe('買い物メモ', () => {
@@ -76,5 +79,56 @@ describe('mergeShopping', () => {
   it('片方で消した行を、もう片方で変えていたら残す', () => {
     const base = [item('a', 1)]
     expect(mergeShopping(base, [], [item('a', 2, '2026-01-02')])).toEqual([item('a', 2, '2026-01-02')])
+  })
+})
+
+describe('複数のメモと金額', () => {
+  const memos = async () => listMemos(await db.shoppingMemos.toArray(), await items())
+  const prices = async () => new Map((await db.cardPrices.toArray()).map((row) => [row.printingId, row.price]))
+
+  it('2つ目を作っても最初のメモは残り、消すと中の行だけが消える', async () => {
+    expect((await memos()).map((m) => m.name)).toEqual(['買い物メモ'])
+    const id = await createMemo('デッキ用')
+    expect((await memos()).map((m) => m.name)).toEqual(['買い物メモ', 'デッキ用'])
+    await addCardToShopping('A', null, 1)
+    await addCardToShopping('A', null, 2, id)
+    expect((await items()).length).toBe(2)
+    await deleteMemo(id)
+    expect((await items()).map((i) => i.quantity)).toEqual([1])
+    expect((await memos()).map((m) => m.id)).toEqual([DEFAULT_MEMO_ID])
+  })
+
+  it('指しているメモが無い行は、最初のメモに出す', async () => {
+    await addFreeItem('迷子', 'memo:gone')
+    expect(memoIdOf((await items())[0], [])).toBe(DEFAULT_MEMO_ID)
+  })
+
+  it('不足分はメモごとに数え、購入して外しても同じメモに戻る', async () => {
+    const id = await createMemo('デッキ2')
+    await addDeckShortfall([{ cardId: 'A', count: 4 }])
+    expect(await addDeckShortfall([{ cardId: 'A', count: 4 }], id)).toBe(4)
+    await buyItem(cardRowId('A', null, id), 4, 'A')
+    await unbuyItem((await items()).find((i) => i.bought)!.id)
+    expect((await items()).find((i) => i.memoId === id)?.quantity).toBe(4)
+  })
+
+  it('どれでもよい行は一番安い単価を使い、合計はこれから買う分だけ', async () => {
+    const cardsById = new Map([['A', card('A')]])
+    expect(cardPrice(cardsById.get('A'), null, await prices())).toEqual({ printingId: 'A', price: null })
+    await setCardPrice('A-P', 800)
+    await setCardPrice('A', 100)
+    await addCardToShopping('A', null, 3)
+    await addCardToShopping('A', 'A-P', 1)
+    await addFreeItem('スリーブ')
+    await addFreeItem('箱')
+    const free = (await items()).find((i) => i.text === 'スリーブ')!
+    await setFreePrice(free.id, 500)
+    expect(shoppingTotal(await items(), cardsById, await prices())).toEqual({ total: 1600, missing: 1 })
+    await buyItem(cardRowId('A', 'A-P'), 1)
+    expect(shoppingTotal(await items(), cardsById, await prices())).toEqual({ total: 800, missing: 1 })
+  })
+
+  it('単価の同期は、片方の変更を取り込み、消した側より入れた値を残す', () => {
+    expect(mergePrices([['a', 100], ['b', 100]], [['b', 100]], [['a', 200], ['b', 300]])).toEqual([['a', 200], ['b', 300]])
   })
 })

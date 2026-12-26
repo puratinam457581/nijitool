@@ -25,7 +25,8 @@ import { checkDeck, isCandidate, canAddCard } from '../lib/ruleCheck'
 import { battleStatus } from '../lib/battle/definition'
 import { deckProblems } from '../lib/battle/state'
 import { searchCards } from '../lib/search'
-import { addDeckShortfall, deckShortfall } from '../lib/shoppingList'
+import { ShortfallDialog } from '../components/ShortfallDialog'
+import { addDeckShortfall, createMemo, deckShortfall, rememberMemo } from '../lib/shoppingList'
 import { getSettings, type DeckOrientation } from '../lib/settings'
 import { ownedMarks } from '../lib/deckAnalysis'
 import { useSettings } from '../lib/settingsContext'
@@ -98,6 +99,7 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
   const [isChannelDialogOpen, setIsChannelDialogOpen] = useState(false)
   const [isExportDialogOpen, setIsExportDialogOpen] = useState(false)
   const [isExportConfirmOpen, setIsExportConfirmOpen] = useState(false)
+  const [pendingShortfall, setPendingShortfall] = useState<{ cardId: string; count: number }[] | null>(null)
   const [isDrawSimulatorOpen, setIsDrawSimulatorOpen] = useState(false)
   const [displayMode, setDisplayMode] = useState<DeckDisplayMode>('image')
   const [mobileTab, setMobileTab] = useState<MobileTab>('deck')
@@ -286,9 +288,18 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
     if (!deck) return
     const owned = new Map((await db.ownedCounts.toArray()).map((row) => [row.printingId, row.count]))
     const shortfall = deckShortfall(deck.cards, deck.channelId, cardsById, owned)
-    const added = await addDeckShortfall(shortfall)
-    showToast(added > 0 ? `足りない${added}枚を買い物メモに追加しました`
-      : shortfall.length > 0 ? '足りないカードは、もう買い物メモにあります' : '足りないカードはありません')
+    if (shortfall.length === 0) showToast('足りないカードはありません')
+    else setPendingShortfall(shortfall)
+  }
+
+  async function handlePickMemo(target: { memoId: string } | { newName: string }) {
+    const shortfall = pendingShortfall
+    setPendingShortfall(null)
+    if (!shortfall) return
+    const memoId = 'memoId' in target ? target.memoId : await createMemo(target.newName)
+    const added = await addDeckShortfall(shortfall, memoId)
+    rememberMemo(memoId)
+    showToast(added > 0 ? `足りない${added}枚を買い物メモに追加しました` : '足りないカードは、もうそのメモにあります')
   }
 
   function handleExportClick() {
@@ -805,6 +816,10 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
           onConfirm={onBack}
           onCancel={() => setIsLeaveConfirmOpen(false)}
         />
+      )}
+
+      {pendingShortfall && (
+        <ShortfallDialog deckName={deck.name} onCancel={() => setPendingShortfall(null)} onPick={(target) => void handlePickMemo(target)} />
       )}
 
       {isExportConfirmOpen && (

@@ -1,40 +1,136 @@
-// 買い物メモ（カードと自由記入）。購入済みにすると所持枚数へ足し、外すと戻す
-import { db, type ShoppingItem } from './db'
+// 買い物メモ（複数。カードと自由記入、目安の金額）。購入済みにすると所持枚数へ足し、外すと戻す
+import { db, type ShoppingItem, type ShoppingMemo } from './db'
 import { clampOwnedCount } from './ownedCounts'
 import { markDirtySinceBackup } from './settings'
 import type { Card } from '../types/card'
 import type { DeckCardEntry } from '../types/deck'
 
 export const MAX_TEXT_LENGTH = 100
+export const MAX_MEMO_NAME_LENGTH = 50
+export const MAX_PRICE = 9_999_999
+export const DEFAULT_MEMO_ID = 'default'
+const DEFAULT_MEMO: ShoppingMemo = { id: DEFAULT_MEMO_ID, name: '買い物メモ', createdAt: '', updatedAt: '' }
+const LAST_MEMO_KEY = 'nijitool-memo'
+
+export const lastMemoId = () => globalThis.localStorage?.getItem(LAST_MEMO_KEY) ?? DEFAULT_MEMO_ID
+export const rememberMemo = (id: string) => globalThis.localStorage?.setItem(LAST_MEMO_KEY, id)
+
+/** 行が入っているメモ。指しているメモが無い行は、最初のメモに出す（行を見失わないため） */
+export function memoIdOf(item: ShoppingItem, records: ShoppingMemo[]): string {
+  return records.some((memo) => memo.id === item.memoId) ? item.memoId! : DEFAULT_MEMO_ID
+}
+
+/** 表示するメモの一覧。最初のメモは、記録が無くても中身があるか他に無ければ出す */
+export function listMemos(records: ShoppingMemo[], items: ShoppingItem[]): ShoppingMemo[] {
+  const needsDefault = !records.some((memo) => memo.id === DEFAULT_MEMO_ID)
+    && (records.length === 0 || items.some((item) => memoIdOf(item, records) === DEFAULT_MEMO_ID))
+  return [...records, ...(needsDefault ? [DEFAULT_MEMO] : [])]
+    .sort((a, b) => Number(b.id === DEFAULT_MEMO_ID) - Number(a.id === DEFAULT_MEMO_ID)
+      || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+}
+
+const cleanName = (name: string) => name.trim().slice(0, MAX_MEMO_NAME_LENGTH)
+
+export async function createMemo(name: string): Promise<string> {
+  const id = `memo:${crypto.randomUUID()}`
+  await db.transaction('rw', db.shoppingMemos, db.shoppingItems, async () => {
+    // 今見えている最初のメモは、2つ目を作っても消えないように記録する
+    const shown = listMemos(await db.shoppingMemos.toArray(), await db.shoppingItems.toArray())
+    if (shown.some((memo) => memo.id === DEFAULT_MEMO_ID) && !await db.shoppingMemos.get(DEFAULT_MEMO_ID)) {
+      await db.shoppingMemos.put({ ...DEFAULT_MEMO, createdAt: now(), updatedAt: now() })
+    }
+    await db.shoppingMemos.put({ id, name: cleanName(name) || '新しいメモ', createdAt: now(), updatedAt: now() })
+  })
+  void markDirtySinceBackup()
+  return id
+}
+
+export async function renameMemo(id: string, name: string): Promise<void> {
+  if (!cleanName(name)) return
+  const current = await db.shoppingMemos.get(id)
+  await db.shoppingMemos.put({ id, name: cleanName(name), createdAt: current?.createdAt ?? now(), updatedAt: now() })
+  void markDirtySinceBackup()
+}
+
+/** メモと中の行を消す。所持枚数はそのまま */
+export async function deleteMemo(id: string): Promise<void> {
+  await db.transaction('rw', db.shoppingMemos, db.shoppingItems, async () => {
+    const records = await db.shoppingMemos.toArray()
+    await db.shoppingItems.filter((item) => memoIdOf(item, records) === id).delete()
+    await db.shoppingMemos.delete(id)
+  })
+  void markDirtySinceBackup()
+}
+
+export async function setCardPrice(printingId: string, price: number | null): Promise<void> {
+  if (price === null) await db.cardPrices.delete(printingId)
+  else await db.cardPrices.put({ printingId, price: Math.min(MAX_PRICE, price) })
+  void markDirtySinceBackup()
+}
+
+export async function setFreePrice(id: string, price: number | null): Promise<void> {
+  await db.shoppingItems.update(id, { price: price === null ? undefined : Math.min(MAX_PRICE, price), updatedAt: now() })
+  void markDirtySinceBackup()
+}
+
+/**
+ * 行に出す単価と、書き換え先のイラスト。
+ * どれでもよい行は、覚えている中で一番安いもの（無ければ通常イラストに入れる）
+ */
+export function cardPrice(card: Card | undefined, printingId: string | null | undefined, prices: Map<string, number>) {
+  if (printingId) return { printingId, price: prices.get(printingId) ?? null }
+  const printings = card?.printings ?? []
+  const [cheapest] = printings
+    .filter((p) => prices.has(p.printingId))
+    .sort((a, b) => prices.get(a.printingId)! - prices.get(b.printingId)!)
+  const target = cheapest ?? printings.find((p) => p.kind === 'normal') ?? printings[0]
+  return { printingId: target?.printingId ?? null, price: target ? prices.get(target.printingId) ?? null : null }
+}
+
+/** これから買う分の合計と、金額が未入力の行の数 */
+export function shoppingTotal(items: ShoppingItem[], cardsById: Map<string, Card>, prices: Map<string, number>) {
+  let total = 0
+  let missing = 0
+  for (const item of items) {
+    if (item.bought) continue
+    const price = item.cardId ? cardPrice(cardsById.get(item.cardId), item.printingId, prices).price : item.price ?? null
+    if (price === null) missing++
+    else total += price * item.quantity
+  }
+  return { total, missing }
+}
 
 const now = () => new Date().toISOString()
 const clampQuantity = (quantity: number) => Math.max(1, Math.min(99, Math.round(quantity)))
 
 /** まだ買っていないカードの行。同じカード・同じイラストは1行にまとめる（null＝どれでもよい） */
-export function cardRowId(cardId: string, printingId: string | null): string {
-  return `card:${cardId}:${printingId ?? 'any'}`
+export function cardRowId(cardId: string, printingId: string | null, memoId = DEFAULT_MEMO_ID): string {
+  return `card:${memoId === DEFAULT_MEMO_ID ? '' : `${memoId}:`}${cardId}:${printingId ?? 'any'}`
 }
 
-async function putCardRow(cardId: string, printingId: string | null, addQuantity: number) {
-  const id = cardRowId(cardId, printingId)
+/** 行に持たせるメモの番号（最初のメモは持たせない） */
+const memoField = (memoId: string) => (memoId === DEFAULT_MEMO_ID ? {} : { memoId })
+
+async function putCardRow(cardId: string, printingId: string | null, addQuantity: number, memoId = DEFAULT_MEMO_ID) {
+  const id = cardRowId(cardId, printingId, memoId)
   const current = await db.shoppingItems.get(id)
   await db.shoppingItems.put({
-    id, cardId, printingId, bought: false,
+    id, cardId, printingId, bought: false, ...memoField(memoId),
     quantity: clampQuantity((current?.quantity ?? 0) + addQuantity),
     createdAt: current?.createdAt ?? now(),
     updatedAt: now(),
   })
 }
 
-export async function addCardToShopping(cardId: string, printingId: string | null, quantity: number): Promise<void> {
-  await db.transaction('rw', db.shoppingItems, () => putCardRow(cardId, printingId, clampQuantity(quantity)))
+export async function addCardToShopping(cardId: string, printingId: string | null, quantity: number, memoId = DEFAULT_MEMO_ID): Promise<void> {
+  await db.transaction('rw', db.shoppingItems, () => putCardRow(cardId, printingId, clampQuantity(quantity), memoId))
   void markDirtySinceBackup()
 }
 
-export async function addFreeItem(text: string): Promise<void> {
+export async function addFreeItem(text: string, memoId = DEFAULT_MEMO_ID): Promise<void> {
   const trimmed = text.trim().slice(0, MAX_TEXT_LENGTH)
   if (!trimmed) return
-  await db.shoppingItems.put({ id: `free:${crypto.randomUUID()}`, text: trimmed, quantity: 1, bought: false, createdAt: now(), updatedAt: now() })
+  await db.shoppingItems.put({ id: `free:${crypto.randomUUID()}`, text: trimmed, quantity: 1, bought: false, ...memoField(memoId), createdAt: now(), updatedAt: now() })
   void markDirtySinceBackup()
 }
 
@@ -49,7 +145,7 @@ export async function setItemPrinting(item: ShoppingItem, printingId: string | n
   const cardId = item.cardId
   await db.transaction('rw', db.shoppingItems, async () => {
     await db.shoppingItems.delete(item.id)
-    await putCardRow(cardId, printingId, item.quantity)
+    await putCardRow(cardId, printingId, item.quantity, item.memoId)
   })
   void markDirtySinceBackup()
 }
@@ -76,7 +172,7 @@ export async function buyItem(id: string, count: number, boughtPrintingId?: stri
     else await db.shoppingItems.put({ ...item, quantity: item.quantity - bought, updatedAt: now() })
     await db.shoppingItems.put({
       id: `done:${crypto.randomUUID()}`, cardId: item.cardId, printingId: item.printingId, bought: true,
-      quantity: bought, boughtPrintingId: printingId, added: nextOwned - owned,
+      quantity: bought, boughtPrintingId: printingId, added: nextOwned - owned, ...memoField(item.memoId ?? DEFAULT_MEMO_ID),
       createdAt: item.createdAt, updatedAt: now(),
     })
   })
@@ -97,7 +193,7 @@ export async function unbuyItem(id: string): Promise<void> {
       await db.ownedCounts.put({ printingId: item.boughtPrintingId, count: clampOwnedCount(owned - item.added) })
     }
     await db.shoppingItems.delete(id)
-    await putCardRow(item.cardId, item.printingId ?? null, item.quantity)
+    await putCardRow(item.cardId, item.printingId ?? null, item.quantity, item.memoId)
   })
   void markDirtySinceBackup()
 }
@@ -108,8 +204,11 @@ export async function removeItem(id: string): Promise<void> {
 }
 
 /** 購入済みの行を片付ける。所持枚数はそのまま */
-export async function clearBoughtItems(): Promise<void> {
-  await db.shoppingItems.filter((item) => item.bought).delete()
+export async function clearBoughtItems(memoId = DEFAULT_MEMO_ID): Promise<void> {
+  await db.transaction('rw', db.shoppingMemos, db.shoppingItems, async () => {
+    const records = await db.shoppingMemos.toArray()
+    await db.shoppingItems.filter((item) => item.bought && memoIdOf(item, records) === memoId).delete()
+  })
   void markDirtySinceBackup()
 }
 
@@ -135,19 +234,20 @@ export function deckShortfall(
 }
 
 /**
- * デッキの不足分をメモに足し、増えた枚数を返す。
- * もうメモにある分は数えるので、何度押しても二重にならない（複数のデッキは、多い方に合わせる）
+ * デッキの不足分を選んだメモに足し、増えた枚数を返す。
+ * そのメモにある分は数えるので、何度押しても二重にならない。ほかのメモの分は数えない
  */
-export async function addDeckShortfall(shortfall: { cardId: string; count: number }[]): Promise<number> {
+export async function addDeckShortfall(shortfall: { cardId: string; count: number }[], memoId = DEFAULT_MEMO_ID): Promise<number> {
   let added = 0
-  await db.transaction('rw', db.shoppingItems, async () => {
-    const items = await db.shoppingItems.toArray()
+  await db.transaction('rw', db.shoppingMemos, db.shoppingItems, async () => {
+    const records = await db.shoppingMemos.toArray()
+    const items = (await db.shoppingItems.toArray()).filter((item) => memoIdOf(item, records) === memoId)
     for (const { cardId, count } of shortfall) {
       const listed = items
         .filter((item) => item.cardId === cardId && !item.bought)
         .reduce((sum, item) => sum + item.quantity, 0)
       if (count <= listed) continue
-      await putCardRow(cardId, null, count - listed)
+      await putCardRow(cardId, null, count - listed, memoId)
       added += count - listed
     }
   })

@@ -1,5 +1,5 @@
 // カードのお気に入り・所持枚数・買い物メモの同期。デッキとは別の版番号で、同じ同期先にそれぞれ1件として保存する
-import { db, type ListSyncRow, type ShoppingItem } from './db'
+import { db, type ListSyncRow, type ShoppingItem, type ShoppingMemo } from './db'
 import { deckSyncUrl } from './deckSync'
 import { markDirtySinceBackup } from './settings'
 
@@ -30,9 +30,9 @@ export function mergeOwned(base: OwnedEntry[], local: OwnedEntry[], remote: Owne
 }
 
 /** 行ごとに取り込む。両方が変えた行は新しい方、片方で消してもう片方で変えた行は残す */
-export function mergeShopping(base: ShoppingItem[], local: ShoppingItem[], remote: ShoppingItem[]): ShoppingItem[] {
+export function mergeShopping<T extends { id: string; updatedAt: string }>(base: T[], local: T[], remote: T[]): T[] {
   const [before, here, there] = [base, local, remote].map((list) => new Map(list.map((item) => [item.id, item])))
-  const merged: ShoppingItem[] = []
+  const merged: T[] = []
   for (const id of [...new Set([...here.keys(), ...there.keys()])].sort()) {
     const [o, a, b] = [before.get(id), here.get(id), there.get(id)]
     const item = same(a, o) ? b : same(b, o) ? a
@@ -42,11 +42,23 @@ export function mergeShopping(base: ShoppingItem[], local: ShoppingItem[], remot
   return merged
 }
 
+/** 単価は、片方だけが変えればその内容、両方が変えた場合はこの端末の値（消した側より、入れた値を残す） */
+export function mergePrices(base: OwnedEntry[], local: OwnedEntry[], remote: OwnedEntry[]): OwnedEntry[] {
+  const [before, here, there] = [base, local, remote].map((list) => new Map(list))
+  const merged: OwnedEntry[] = []
+  for (const id of [...new Set([...here.keys(), ...there.keys()])].sort()) {
+    const [o, a, b] = [before.get(id), here.get(id), there.get(id)]
+    const price = a === o ? b : b === o ? a : a ?? b
+    if (price !== undefined) merged.push([id, price])
+  }
+  return merged
+}
+
 interface SyncList<T> {
-  kind: 'favorites' | 'owned' | 'shopping'
+  kind: 'favorites' | 'owned' | 'shopping' | 'memos' | 'prices'
   label: string
-  table: () => typeof db.favoriteSync | typeof db.ownedSync | typeof db.shoppingSync
-  local: () => typeof db.cardFavorites | typeof db.ownedCounts | typeof db.shoppingItems
+  table: () => typeof db.favoriteSync | typeof db.ownedSync | typeof db.shoppingSync | typeof db.memoSync | typeof db.priceSync
+  local: () => typeof db.cardFavorites | typeof db.ownedCounts | typeof db.shoppingItems | typeof db.shoppingMemos | typeof db.cardPrices
   read: () => Promise<T[]>
   write: (current: T[], next: T[]) => Promise<void>
   merge: (base: T[], local: T[], remote: T[]) => T[]
@@ -105,6 +117,44 @@ const shoppingList: SyncList<ShoppingItem> = {
     return typeof row?.id === 'string' && row.id.length > 0 && typeof row.bought === 'boolean'
       && Number.isInteger(row.quantity) && typeof row.createdAt === 'string' && typeof row.updatedAt === 'string'
   },
+}
+
+const memoList: SyncList<ShoppingMemo> = {
+  kind: 'memos',
+  label: '買い物メモの一覧',
+  table: () => db.memoSync,
+  local: () => db.shoppingMemos,
+  read: async () => (await db.shoppingMemos.toArray()).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+  write: async (current, next) => {
+    const before = new Map(current.map((memo) => [memo.id, memo]))
+    const after = new Set(next.map((memo) => memo.id))
+    await db.shoppingMemos.bulkDelete(current.filter((memo) => !after.has(memo.id)).map((memo) => memo.id))
+    await db.shoppingMemos.bulkPut(next.filter((memo) => !same(before.get(memo.id), memo)))
+  },
+  merge: mergeShopping,
+  valid: (item) => {
+    const row = item as Partial<ShoppingMemo> | null
+    return typeof row?.id === 'string' && row.id.length > 0 && typeof row.name === 'string'
+      && typeof row.createdAt === 'string' && typeof row.updatedAt === 'string'
+  },
+}
+
+const priceList: SyncList<OwnedEntry> = {
+  kind: 'prices',
+  label: '単価',
+  table: () => db.priceSync,
+  local: () => db.cardPrices,
+  read: async () => (await db.cardPrices.toArray())
+    .map((row): OwnedEntry => [row.printingId, row.price])
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  write: async (current, next) => {
+    const [before, after] = [new Map(current), new Map(next)]
+    await db.cardPrices.bulkDelete(current.filter(([id]) => !after.has(id)).map(([id]) => id))
+    await db.cardPrices.bulkPut(next.filter(([id, price]) => before.get(id) !== price).map(([printingId, price]) => ({ printingId, price })))
+  },
+  merge: mergePrices,
+  valid: (item) => Array.isArray(item) && item.length === 2 && typeof item[0] === 'string' && item[0].length > 0
+    && Number.isInteger(item[1]) && item[1] >= 0 && item[1] <= 9_999_999,
 }
 
 async function syncOnce<T>(list: SyncList<T>, useKnown = true) {
@@ -172,3 +222,5 @@ async function syncList<T>(list: SyncList<T>) {
 export const syncFavorites = () => syncList(favoriteList)
 export const syncOwned = () => syncList(ownedList)
 export const syncShopping = () => syncList(shoppingList)
+export const syncMemos = () => syncList(memoList)
+export const syncPrices = () => syncList(priceList)
