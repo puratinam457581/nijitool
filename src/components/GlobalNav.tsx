@@ -1,16 +1,18 @@
-// 部品: グローバルナビ（CONTENTS.md 1-3）。
-import { BookOpen, Home, Layers, LayoutGrid, Settings as SettingsIcon, Swords } from 'lucide-react'
+// 部品: グローバルナビ（CONTENTS.md 1-3）。PC・スマホとも、上のバーの右端の☰から各画面へ移動する
+import { BookOpen, Home, Layers, LayoutGrid, Menu, Settings as SettingsIcon, ShoppingCart, Swords, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Logo } from './Logo'
 
-export type NavTab = 'home' | 'cards' | 'decks' | 'battle' | 'guide' | 'settings'
+export type NavTab = 'home' | 'cards' | 'decks' | 'memo' | 'battle' | 'guide' | 'settings'
 
-const NAV_ITEMS: { value: NavTab; label: string; icon: typeof Home }[] = [
-  { value: 'home', label: 'HOME', icon: Home },
-  { value: 'cards', label: 'CARDS', icon: LayoutGrid },
-  { value: 'decks', label: 'DECKS', icon: Layers },
-  { value: 'battle', label: 'BATTLE', icon: Swords },
-  { value: 'guide', label: 'GUIDE', icon: BookOpen },
-  { value: 'settings', label: 'SETTINGS', icon: SettingsIcon },
+const NAV_ITEMS: { value: NavTab; label: string; description: string; icon: typeof Home }[] = [
+  { value: 'home', label: 'HOME', description: 'トップ', icon: Home },
+  { value: 'cards', label: 'CARDS', description: 'カードを探す', icon: LayoutGrid },
+  { value: 'decks', label: 'DECKS', description: 'デッキを組む', icon: Layers },
+  { value: 'memo', label: 'MEMO', description: '買い物メモ', icon: ShoppingCart },
+  { value: 'battle', label: 'BATTLE', description: '一人回し', icon: Swords },
+  { value: 'guide', label: 'GUIDE', description: '使い方', icon: BookOpen },
+  { value: 'settings', label: 'SETTINGS', description: '設定', icon: SettingsIcon },
 ]
 
 interface GlobalNavProps {
@@ -18,52 +20,72 @@ interface GlobalNavProps {
   onNavigate: (tab: NavTab) => void
 }
 
-/** [PC] 画面上部の横並びナビ。白い上部バー、選択中は下に7色グラデーションの線（DESIGN.md 7） */
+/** 白い上部バー。左にロゴ、右に今の画面名と☰（DESIGN.md 7） */
 export function GlobalNavHeader({ active, onNavigate }: GlobalNavProps) {
+  const [isOpen, setIsOpen] = useState(false)
+  const current = NAV_ITEMS.find((item) => item.value === active)
+
+  useEffect(() => {
+    if (!isOpen) return
+    const close = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsOpen(false)
+    }
+    window.addEventListener('keydown', close)
+    return () => window.removeEventListener('keydown', close)
+  }, [isOpen])
+
+  function go(tab: NavTab) {
+    setIsOpen(false)
+    onNavigate(tab)
+  }
+
   return (
-    <header className="hidden shrink-0 items-center justify-between border-b border-border bg-surface px-6 py-3 shadow-sm sm:flex">
-      <button type="button" onClick={() => onNavigate('home')} className="shrink-0">
+    <header className="relative z-40 flex shrink-0 items-center justify-between border-b border-border bg-surface px-4 py-1.5 shadow-sm sm:px-6">
+      <button type="button" onClick={() => go('home')} aria-label="トップへ" className="shrink-0">
         <Logo />
       </button>
-      <nav className="tabs flex" aria-label="メイン">
-        {NAV_ITEMS.map(({ value, label, icon: Icon }) => (
-          <button
-            key={value} aria-current={active === value ? 'page' : undefined}
-            type="button"
-            onClick={() => onNavigate(value)}
-            className="flex items-center gap-1.5 text-sm font-bold tracking-wide"
-          >
-            <Icon size={16} className="hidden lg:block" />
-            <span className={active === value ? 'text-primary' : 'text-text-muted hover:text-text-main'}>{label}</span>
-
-          </button>
-        ))}
-      </nav>
-    </header>
-  )
-}
-
-/** [スマホ] 画面下部のタブ。アイコン＋短いラベル */
-export function GlobalNavTabBar({ active, onNavigate }: GlobalNavProps) {
-  return (
-    // ホーム画面に追加して開いたとき（Safariの帯が無く、画面の物理的な下端まで使われる）でも
-    // タブが端末の下端（ホームインジケーターのジェスチャー領域）に詰まって見えないよう、下に少し余白を足す。
-    // env(safe-area-inset-bottom)は対応端末では実際の安全領域ぶんに、無い場合は0になるので、
-    // max()でその場合も最低限の余白（0.5rem）を確保する
-    <nav aria-label="メイン" className="mobile-tabs flex shrink-0 border-t border-border bg-surface pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:hidden">
-      {NAV_ITEMS.filter(({ value }) => value !== 'battle').map(({ value, label, icon: Icon }) => (
+      <div className="flex items-center gap-2">
+        <span className="font-display text-sm font-bold tracking-wide text-primary">{current?.label}</span>
         <button
-          key={value} aria-current={active === value ? 'page' : undefined}
           type="button"
-          onClick={() => onNavigate(value)}
-          className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-bold ${
-            active === value ? 'text-primary' : 'text-text-muted'
-          }`}
+          onClick={() => setIsOpen((open) => !open)}
+          aria-label="メニュー"
+          aria-expanded={isOpen}
+          className="flex size-11 items-center justify-center rounded-full text-primary hover:bg-sky-light"
         >
-          <Icon className="size-5" />
-          {label}
+          {isOpen ? <X className="size-6" /> : <Menu className="size-6" />}
         </button>
-      ))}
-    </nav>
+      </div>
+
+      {isOpen && (
+        <>
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label="メニューを閉じる"
+            onClick={() => setIsOpen(false)}
+            className="absolute inset-x-0 top-full h-dvh cursor-default bg-[rgba(8,38,64,0.45)]"
+          />
+          <nav aria-label="メイン" className="menu-panel absolute right-2 top-full mt-1 w-64 overflow-hidden rounded-xl border border-border bg-surface shadow-xl sm:right-4">
+            <div className="rainbow-gradient h-1 w-full" />
+            {NAV_ITEMS.map(({ value, label, description, icon: Icon }) => (
+              <button
+                key={value}
+                type="button"
+                aria-label={label}
+                aria-current={active === value ? 'page' : undefined}
+                onClick={() => go(value)}
+                // 一人回しはPC向けなので、スマホ幅ではメニューに出さない
+                className={`w-full items-center gap-3 px-4 py-3 text-left hover:bg-sky-light ${value === 'battle' ? 'hidden sm:flex' : 'flex'} ${active === value ? 'bg-sky-light text-primary' : 'text-text-main'}`}
+              >
+                <Icon className="size-5 shrink-0 text-primary" />
+                <span className="font-display text-sm font-bold tracking-wide">{label}</span>
+                <span className="ml-auto text-xs text-text-muted">{description}</span>
+              </button>
+            ))}
+          </nav>
+        </>
+      )}
+    </header>
   )
 }

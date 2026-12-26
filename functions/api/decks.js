@@ -45,15 +45,18 @@ export async function onRequest({ request, env }) {
   if (!['GET', 'POST', 'PUT', 'DELETE'].includes(request.method)) return reply({}, 405)
   if (request.method !== 'GET' && request.headers.get('Origin') !== new URL(request.url).origin) return reply({}, 403)
   const id = env.GOOGLE_OWNER_SUB
-  // カードのお気に入りと所持枚数は、同じ表の別の行にデッキと分けて保存する（版番号も別）
+  // カードのお気に入り・所持枚数・買い物メモは、同じ表の別の行にデッキと分けて保存する（版番号も別）
   const kind = new URL(request.url).searchParams.get('kind')
-  const field = kind === 'favorites' || kind === 'owned' ? kind : 'decks'
+  const field = kind === 'favorites' || kind === 'owned' || kind === 'shopping' ? kind : 'decks'
   const key = field === 'decks' ? id : `${id}:${field}`
   const validItem = {
     decks: () => true,
     favorites: item => typeof item === 'string',
     owned: item => Array.isArray(item) && item.length === 2 && typeof item[0] === 'string'
       && Number.isInteger(item[1]) && item[1] >= 1 && item[1] <= 99,
+    shopping: item => typeof item?.id === 'string' && item.id.length > 0 && item.id.length <= 200
+      && typeof item.bought === 'boolean' && Number.isInteger(item.quantity) && item.quantity >= 1 && item.quantity <= 99
+      && (item.text === undefined || (typeof item.text === 'string' && item.text.length <= 100)),
   }[field]
   const token = sessionToken(request)
   const hash = token ? await sessionHash(token) : null

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { BackupReminderBanner } from './components/BackupReminderBanner'
 import { ScreenSkeleton } from './components/ScreenSkeleton'
-import { GlobalNavHeader, GlobalNavTabBar, type NavTab } from './components/GlobalNav'
+import { GlobalNavHeader, type NavTab } from './components/GlobalNav'
 import { Toast } from './components/Toast'
 import { useCardDataBootstrap } from './hooks/useCardDataBootstrap'
 import { useToast } from './hooks/useToast'
@@ -18,6 +18,7 @@ import { LoadingErrorScreen, LoadingScreen } from './screens/LoadingScreen'
 import { MistakeNotesScreen } from './screens/MistakeNotesScreen'
 import { PasswordScreen } from './screens/PasswordScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
+import { ShoppingMemoScreen } from './screens/ShoppingMemoScreen'
 
 type Tab = NavTab
 const BattleScreen = lazy(() => import('./screens/BattleScreen').then((module) => ({ default: module.BattleScreen })))
@@ -125,6 +126,7 @@ function AppContent() {
               onImportDeck={handleDeckImported}
             />
           )}
+          {tab === 'memo' && <ShoppingMemoScreen />}
           {tab === 'battle' && <Suspense fallback={<ScreenSkeleton />}><BattleScreen /></Suspense>}
           {tab === 'guide' && <GuideScreen />}
           {tab === 'settings' && (
@@ -142,8 +144,7 @@ function AppContent() {
         <div className="flex h-dvh flex-col">
           <BackupReminderBanner />
           <GlobalNavHeader active={tab} onNavigate={handleNavigate} />
-          <div className="workspace min-h-0 flex-1">{mainContent}</div>
-          <GlobalNavTabBar active={tab} onNavigate={handleNavigate} />
+          <div className="workspace min-h-0 flex-1 pb-[env(safe-area-inset-bottom)]">{mainContent}</div>
           <Toast message={toastMessage} />
         </div>
       )

@@ -165,6 +165,7 @@ test('カード入力で登録したダミー効果を復号した対戦で実�
   await page.screenshot({ path: testInfo.outputPath('input-deck-look.png') })
   await resolveLook(page)
   await loadApp(page, stored)
+  await page.getByRole('button', { name: 'メニュー', exact: true }).click()
   await page.getByRole('button', { name: 'BATTLE', exact: true }).click()
   await expect(page.getByRole('heading', { name: '一人回し', exact: true })).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('battle-setup-empty.png') })
@@ -448,6 +449,7 @@ test('ステージへのドラッグは合法な置き場所を示しコスト�
     return { ...card, type: 'stage', name: '練習ステージ ' + card.id.slice(-3), level: 1, power: undefined }
   })
   await loadApp(page, staging)
+  await page.getByRole('button', { name: 'メニュー', exact: true }).click()
   await page.getByRole('button', { name: 'BATTLE', exact: true }).click()
   await addCode(page, decks[0])
   await addCode(page, decks[1])
@@ -512,6 +514,7 @@ test('ログにある同名カードを画像で見分けて登場させ、表�
     }],
   }
   await loadApp(page, cards)
+  await page.getByRole('button', { name: 'メニュー', exact: true }).click()
   await page.getByRole('button', { name: 'BATTLE', exact: true }).click()
   await addCode(page, decks[0])
   await addCode(page, decks[1])
@@ -626,6 +629,10 @@ test('動きを減らす設定でもカードを追加でき、枚数が反映�
 
 test('主要画面を巡回しデッキを作成してホームから再開する', async ({ page }, info) => {
   const button = (name: string) => page.getByRole('button', { name, exact: true }).first()
+  const go = async (tab: string) => {
+    await button('メニュー').click()
+    await button(tab).click()
+  }
   const capture = async (name: string) => {
     if (process.env.NIJI_REVIEW) {
       await page.waitForTimeout(450)
@@ -634,38 +641,38 @@ test('主要画面を巡回しデッキを作成してホームから再開す�
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   }
   await loadApp(page, dummyMatch().cards)
-  await expect(button('HOME')).toBeVisible()
+  await expect(button('メニュー')).toBeVisible()
   await capture('home')
   await expect(page.locator('.demo-grid .sample-card')).toHaveCount(50)
   await page.getByRole('button', { name: /所持枚数の管理/ }).click()
   await expect(page.getByRole('button', { name: /すべてのカードを見る/ })).toBeVisible()
-  await button('HOME').click()
+  await go('HOME')
   await page.getByRole('button', { name: /デッキ制作.*デッキ一覧へ/ }).click()
   await expect(page.getByRole('heading', { name: 'デッキ一覧' })).toBeVisible()
-  await button('HOME').click()
+  await go('HOME')
   await button('ガイドを読む').click()
   await expect(page.getByRole('heading', { name: '使い方', exact: true })).toBeVisible()
-  for (const tab of ['GUIDE', 'SETTINGS', 'CARDS']) {
-    await button(tab).click()
+  for (const tab of ['GUIDE', 'SETTINGS', 'MEMO', 'CARDS']) {
+    await go(tab)
     await capture(tab)
   }
   await page.getByRole('button', { name: /すべてのカードを見る/ }).click()
   await page.getByPlaceholder('名前・効果・タグで検索').fill('練習')
   await capture('list')
-  await button('DECKS').click()
+  await go('DECKS')
   await button('新しいデッキ').click()
   await capture('select')
   await button('チャンネルを指定せずに作る').click()
   await expect(button('チャンネルを指定せずに作る')).toHaveCount(0)
   await capture('edit')
-  await button('DECKS').click()
+  await go('DECKS')
   await expect(page.getByRole('heading', { name: /無題/ })).toBeVisible()
   await capture('decks')
-  await button('HOME').click()
+  await go('HOME')
   await capture('recent')
   await button('前回のデッキを開く').click()
   await expect(button('デッキ一覧に戻る')).toBeVisible()
-  await button('HOME').click()
+  await go('HOME')
   await page.getByRole('button', { name: /無題/ }).first().click()
   await expect(button('デッキ一覧に戻る')).toBeVisible()
 })
@@ -696,6 +703,7 @@ test('PCの一人回しでフォルダ内のBGMを選び、端末内で再生・
   await writeFile(path.join(folder, '関係ない.txt'), 'test')
 
   await loadApp(page, dummyMatch().cards)
+  await page.getByRole('button', { name: 'メニュー', exact: true }).click()
   await page.getByRole('button', { name: 'BATTLE', exact: true }).click()
   const preparation = page.locator('section').filter({ has: page.getByRole('heading', { name: '対戦準備', exact: true }) })
   const bgm = preparation.getByRole('button', { name: 'BGM', exact: true })

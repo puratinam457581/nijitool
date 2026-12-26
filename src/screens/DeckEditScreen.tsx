@@ -10,7 +10,7 @@
 // PCでは左（デッキ欄）・右（分析）を並べて表示し、スマホ幅ではタブ（デッキ／分析）で切り替える。
 // 候補カード欄（横一列スクロール）と検索・絞り込み・並べ替えは、タブ・画面幅に関係なく常に画面下部に固定表示する。
 // メモ・表示切替・ルール違反・保存状態・所持数が足りないカード一覧は「分析」側に移し、デッキ欄はカード表示だけにした。
-import { ArrowLeft, ArrowUpDown, Save, Share2, Shuffle, SlidersHorizontal } from 'lucide-react'
+import { ArrowLeft, ArrowUpDown, Save, Share2, ShoppingCart, Shuffle, SlidersHorizontal } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ScreenSkeleton } from '../components/ScreenSkeleton'
 import { useToast } from '../hooks/useToast'
@@ -25,6 +25,7 @@ import { checkDeck, isCandidate, canAddCard } from '../lib/ruleCheck'
 import { battleStatus } from '../lib/battle/definition'
 import { deckProblems } from '../lib/battle/state'
 import { searchCards } from '../lib/search'
+import { addDeckShortfall, deckShortfall } from '../lib/shoppingList'
 import { getSettings, type DeckOrientation } from '../lib/settings'
 import { ownedMarks } from '../lib/deckAnalysis'
 import { useSettings } from '../lib/settingsContext'
@@ -279,6 +280,15 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
       return
     }
     onBack()
+  }
+
+  async function handleAddShortfall() {
+    if (!deck) return
+    const owned = new Map((await db.ownedCounts.toArray()).map((row) => [row.printingId, row.count]))
+    const shortfall = deckShortfall(deck.cards, deck.channelId, cardsById, owned)
+    const added = await addDeckShortfall(shortfall)
+    showToast(added > 0 ? `足りない${added}枚を買い物メモに追加しました`
+      : shortfall.length > 0 ? '足りないカードは、もう買い物メモにあります' : '足りないカードはありません')
   }
 
   function handleExportClick() {
@@ -597,6 +607,14 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
             </div>
             <Segmented value={displayMode} options={DISPLAY_MODE_OPTIONS} onChange={setDisplayMode} />
           </div>
+          <button
+            type="button"
+            onClick={() => void handleAddShortfall()}
+            className="flex shrink-0 items-center gap-1.5 self-start rounded-full border border-primary px-4 py-2 text-sm font-bold text-primary hover:bg-sky-light"
+          >
+            <ShoppingCart className="size-4" />
+            足りない分を買い物メモに追加
+          </button>
           <label className="flex items-center gap-2 text-sm font-bold">
             <input type="checkbox" checked={battleOnly} onChange={(event) => setBattleOnly(event.target.checked)} />対戦用の候補だけを表示
           </label>

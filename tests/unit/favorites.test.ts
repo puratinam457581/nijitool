@@ -3,7 +3,8 @@ import { db } from '../../src/lib/db'
 import { mergeDecks } from '../../src/lib/deckSync'
 import { duplicateDeck, saveDeck, sortDecks } from '../../src/lib/decks'
 import { setCardFavorite, setDeckFavorite } from '../../src/lib/favorites'
-import { mergeFavorites, mergeOwned, syncFavorites, syncOwned } from '../../src/lib/listSync'
+import { mergeFavorites, mergeOwned, syncFavorites, syncOwned, syncShopping } from '../../src/lib/listSync'
+import { addFreeItem } from '../../src/lib/shoppingList'
 import { DEFAULT_FILTER_STATE, matchesFilter } from '../../src/lib/filter'
 import { onRequest } from '../../functions/api/decks.js'
 import type { Card } from '../../src/types/card'
@@ -148,5 +149,25 @@ describe('所持枚数の同期', () => {
     fakeCloud()
     const response = await fetch('/api/decks?kind=owned', { method: 'PUT', body: JSON.stringify({ revision: 0, owned: [['A-C', 100]] }) })
     expect(response.status).toBe(400)
+  })
+})
+
+describe('買い物メモの同期', () => {
+  it('本物の同期の処理を通して別の端末へ届き、消した行も伝わる', async () => {
+    const rows = fakeCloud()
+    await db.shoppingItems.clear()
+    await db.shoppingSync.clear()
+    await addFreeItem('スリーブ')
+    await syncShopping()
+    expect(rows.get('123:shopping')?.revision).toBe(1)
+
+    await db.shoppingItems.clear()
+    await db.shoppingSync.clear()
+    await syncShopping()
+    expect((await db.shoppingItems.toArray()).map((item) => item.text)).toEqual(['スリーブ'])
+
+    await db.shoppingItems.clear()
+    await syncShopping()
+    expect(rows.get('123:shopping')).toEqual({ revision: 2, data: '[]' })
   })
 })

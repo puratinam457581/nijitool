@@ -13,16 +13,6 @@
   :focus-visible { outline: 3px solid #359afa; outline-offset: 2px; }
   input:focus, textarea:focus, select:focus { box-shadow: 0 0 0 3px #2587de26; }
 }
-.tabs button, .mobile-tabs button { position: relative; }
-.tabs button { border-radius: 9px; padding: 7px clamp(6px,1vw,16px); color: var(--color-text-muted); }
-.tabs button:hover, .tabs [aria-current] { background: var(--color-sky-light); color: var(--color-primary); }
-:is(.tabs,.mobile-tabs) [aria-current]::after {
-  content: ""; position: absolute; inset: auto 12% -5px; height: 3px;
-  background: var(--spectrum); border-radius: 4px; animation: spread .24s ease-out;
-}
-.mobile-tabs [aria-current]::after { top: 0; bottom: auto; }
-.mobile-tabs [aria-current] svg { animation: pop .26s ease-out; }
-.mobile-tabs { box-shadow: 0 -4px 18px #182e5009; }
 .home-body { width: min(1120px,92%); margin: 0 auto; padding: 32px 0 52px; flex: 1 0 auto; }
 .home-body section + section, .shortcuts + section { margin-top: 32px; }
 .home-body h2 { font-size: 1.2rem; font-weight: 800; color: var(--color-primary); }
@@ -67,7 +57,7 @@
 .deck-number,.deck-slot,[data-option-key][aria-pressed=true],[data-battle-phase] [aria-current] { animation:pop .24s ease-out; }
 .turn-label { animation:highlight .8s ease-out; }
 .workspace > *, .guide-list section, .product-tile, .recent-tile, .deck-tile, .gate .panel { animation:appear .22s ease-out; }
-.toast, .dialog-panel { animation:reveal .22s cubic-bezier(.2,.8,.3,1); }
+.toast, .dialog-panel, .menu-panel { animation:reveal .22s cubic-bezier(.2,.8,.3,1); }
 .gate .panel, .skeleton .panel { border-radius:18px; clip-path:none; box-shadow:0 16px 55px #07193130; }
 .skeleton { display:grid; place-items:center; isolation:isolate; position:relative; overflow:hidden; height:100%; background:var(--color-background); padding:16px; }
 #root > .skeleton { height:100dvh; }
@@ -91,7 +81,6 @@
 @keyframes highlight { from {background:#97dafa;} }
 @keyframes sheen { to {background-position:-66.67% 0;} }
 @media (max-width:780px) {
-  .tabs button { font-size:12px; }
   .shortcuts { gap:8px; margin-top:12px; }
   .shortcuts button { flex-direction:column; gap:6px; padding:14px 2px; font-size:13px; }
   .shortcuts svg:last-child { display:none; }

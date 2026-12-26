@@ -18,6 +18,7 @@ import { ColorDots } from './ColorDots'
 import { Dialog } from './Dialog'
 import { EffectText } from './EffectText'
 import { Rarity } from './Rarity'
+import { ShoppingAddForm } from './ShoppingAddForm'
 import { Stepper } from './Stepper'
 
 /** デッキ編成から開いたときだけ渡す。デッキ内の枚数の増減・印刷違いの反映用 */
@@ -332,6 +333,13 @@ export function CardDetailDialog({
                 ))}
               </div>
               <p className="mt-2 text-right font-display font-bold text-primary">合計 ×{totalOwned}</p>
+            </div>
+          )}
+
+          {card.type !== 'color' && (
+            <div className="mt-6 border-t border-border pt-4">
+              <h3 className="mb-2 text-sm font-bold text-text-muted">買い物メモ</h3>
+              <ShoppingAddForm key={selectedPrinting.printingId} card={card} initialPrintingId={selectedPrinting.printingId} />
             </div>
           )}
 

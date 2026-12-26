@@ -2,7 +2,7 @@ import { liveQuery } from 'dexie'
 import { useSyncExternalStore } from 'react'
 import { db } from './db'
 import { deckSyncUrl, syncDecks } from './deckSync'
-import { syncFavorites, syncOwned } from './listSync'
+import { syncFavorites, syncOwned, syncShopping } from './listSync'
 
 let status: { signedIn: boolean; busy: boolean; message: string } = { signedIn: false, busy: false, message: '' }
 const listeners = new Set<() => void>()
@@ -22,7 +22,7 @@ async function syncAll() {
   update({ signedIn: true })
   let pending = result.pending
   const errors: string[] = []
-  const lists = Date.now() - ownedChangedAt < OWNED_SEND_DELAY ? [syncFavorites] : [syncFavorites, syncOwned]
+  const lists = Date.now() - ownedChangedAt < OWNED_SEND_DELAY ? [syncFavorites, syncShopping] : [syncFavorites, syncShopping, syncOwned]
   for (const sync of lists) {
     try {
       pending = !!(await sync())?.pending || pending
@@ -106,7 +106,7 @@ export function startDeckSync() {
     }
   }
 
-  const subscription = liveQuery(() => Promise.all([db.decks.toArray(), db.cardFavorites.toArray()])).subscribe({
+  const subscription = liveQuery(() => Promise.all([db.decks.toArray(), db.cardFavorites.toArray(), db.shoppingItems.toArray()])).subscribe({
     // 最初の同期中はまだログイン済みと分からないので、その間の変更も拾う
     next: () => { if (status.signedIn || status.busy) schedule() },
     error: () => update({ message: '端末のデッキを読み込めません。' }),
