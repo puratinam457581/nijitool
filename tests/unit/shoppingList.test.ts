@@ -128,6 +128,17 @@ describe('複数のメモと金額', () => {
     expect(shoppingTotal(await items(), cardsById, await prices())).toEqual({ total: 800, missing: 1 })
   })
 
+  it('★の付かないNは、入力するまで50円。入力した値が優先', async () => {
+    const n = { id: 'A', printings: [{ printingId: 'A', rarity: 'N' }, { printingId: 'A-P', rarity: 'N★' }] } as unknown as Card
+    expect(cardPrice(n, 'A', await prices()).price).toBe(50)
+    expect(cardPrice(n, 'A-P', await prices()).price).toBeNull()
+    expect(cardPrice(n, null, await prices())).toEqual({ printingId: 'A', price: 50 })
+    await setCardPrice('rarity:N', 30)
+    expect(cardPrice(n, 'A', await prices()).price).toBe(30)
+    await setCardPrice('A', 80)
+    expect(cardPrice(n, 'A', await prices()).price).toBe(80)
+  })
+
   it('単価の同期は、片方の変更を取り込み、消した側より入れた値を残す', () => {
     expect(mergePrices([['a', 100], ['b', 100]], [['b', 100]], [['a', 200], ['b', 300]])).toEqual([['a', 200], ['b', 300]])
   })

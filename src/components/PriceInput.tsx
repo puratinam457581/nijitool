@@ -20,7 +20,11 @@ export function PriceInput({ price, target, onChange, label }: PriceInputProps) 
       value={draft?.text ?? price ?? ''}
       placeholder="未入力"
       aria-label={label}
-      onFocus={() => setDraft({ text: price === null ? '' : String(price), target })}
+      onFocus={(event) => {
+        setDraft({ text: price === null ? '' : String(price), target })
+        const input = event.currentTarget
+        requestAnimationFrame(() => input.select())
+      }}
       onBlur={() => setDraft(null)}
       onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }}
       onChange={(event) => {

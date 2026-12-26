@@ -8,6 +8,10 @@ import type { DeckCardEntry } from '../types/deck'
 export const MAX_TEXT_LENGTH = 100
 export const MAX_MEMO_NAME_LENGTH = 50
 export const MAX_PRICE = 9_999_999
+/** ★の付かないノーマル（N）は、金額を入れていなければ設定の値（初期値はこれ）にする */
+export const NORMAL_RARITY_PRICE = 50
+/** 設定で変えた値は、単価の一覧にこの名前で入れる（単価と一緒に同期・バックアップされる） */
+export const NORMAL_PRICE_KEY = 'rarity:N'
 export const DEFAULT_MEMO_ID = 'default'
 const DEFAULT_MEMO: ShoppingMemo = { id: DEFAULT_MEMO_ID, name: '買い物メモ', createdAt: '', updatedAt: '' }
 const LAST_MEMO_KEY = 'nijitool-memo'
@@ -78,13 +82,15 @@ export async function setFreePrice(id: string, price: number | null): Promise<vo
  * どれでもよい行は、覚えている中で一番安いもの（無ければ通常イラストに入れる）
  */
 export function cardPrice(card: Card | undefined, printingId: string | null | undefined, prices: Map<string, number>) {
-  if (printingId) return { printingId, price: prices.get(printingId) ?? null }
   const printings = card?.printings ?? []
+  const priceOf = (id: string) => prices.get(id)
+    ?? (printings.find((p) => p.printingId === id)?.rarity === 'N' ? prices.get(NORMAL_PRICE_KEY) ?? NORMAL_RARITY_PRICE : null)
+  if (printingId) return { printingId, price: priceOf(printingId) }
   const [cheapest] = printings
-    .filter((p) => prices.has(p.printingId))
-    .sort((a, b) => prices.get(a.printingId)! - prices.get(b.printingId)!)
+    .filter((p) => priceOf(p.printingId) !== null)
+    .sort((a, b) => priceOf(a.printingId)! - priceOf(b.printingId)!)
   const target = cheapest ?? printings.find((p) => p.kind === 'normal') ?? printings[0]
-  return { printingId: target?.printingId ?? null, price: target ? prices.get(target.printingId) ?? null : null }
+  return { printingId: target?.printingId ?? null, price: target ? priceOf(target.printingId) : null }
 }
 
 /** これから買う分の合計と、金額が未入力の行の数 */

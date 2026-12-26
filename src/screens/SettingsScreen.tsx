@@ -14,6 +14,7 @@ import { SORT_CRITERION_LABEL, type SecondarySortCriterion, type SortCriterion }
 import { DeckSync } from '../components/DeckSync'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Footer } from '../components/Footer'
+import { NormalPriceSetting } from '../components/NormalPriceSetting'
 import { OptionButton } from '../components/OptionButton'
 import { Segmented } from '../components/Segmented'
 import { Switch } from '../components/Switch'
@@ -218,6 +219,10 @@ export function SettingsScreen({ onBackupExported, onOpenMistakeNotes, onOpenCha
                 label="絞り込み条件を保存する"
               />
             </div>
+          </SettingsRow>
+
+          <SettingsRow title="ノーマルの単価">
+            <NormalPriceSetting />
           </SettingsRow>
 
           <SettingsRow title="カードデータ">
