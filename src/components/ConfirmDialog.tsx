@@ -13,7 +13,7 @@ export function ConfirmDialog({ message, confirmLabel = '実行', tone = 'normal
   return (
     <Dialog ariaLabel="確認" onClose={onCancel} maxWidthPx={400}>
       <div className="flex flex-col gap-6 p-6">
-        <p className="whitespace-pre-line text-sm text-text-main">{message}</p>
+        <p className="whitespace-pre-line pr-6 text-sm text-text-main">{message}</p>
         <div className="flex justify-end gap-2">
           <button
             type="button"

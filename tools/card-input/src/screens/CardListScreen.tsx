@@ -3,6 +3,7 @@ import { ChevronDown, SlidersHorizontal, X } from 'lucide-react'
 import { FilterDialog } from '../../../../src/components/FilterDialog'
 import { buildFilterChips, DEFAULT_FILTER_STATE, matchesFilter, type FilterState } from '../../../../src/lib/filter'
 import { matchesKeyword, normalizeForSearch } from '../../../../src/lib/search'
+import { isStarterDeck, starterContents } from '../../../../src/lib/starterDeck.ts'
 import { TYPE_LABEL, CLASS_LABEL, COLOR_LABEL } from '../../../../src/lib/cardLabels.ts'
 import { cardStatus, type CardStatus } from '../lib/cardStatus.ts'
 import { StatusBadge } from '../components/StatusBadge.tsx'
@@ -214,6 +215,7 @@ export function CardListScreen({
                 編集
               </button>
             </div>
+            {isStarterDeck(product.code) && <StarterSummary cards={product.cards} code={product.code} />}
             <div id={tableId} hidden={!open}>
               {open && <table className="w-full border-t border-border text-sm">
                 <tbody>
@@ -260,5 +262,16 @@ export function CardListScreen({
         showOwnedStatusFilter={false} includeColorCards showClassIcons={false}
         onApply={next => updateQuery({ filters: next })} onClose={() => setFilterDialogOpen(false)} />}
     </div>
+  )
+}
+
+/** スターターデッキの1箱の中身（本体の「購入数」で足す内容）。合計がずれていたら入力の誤りを知らせる */
+function StarterSummary({ cards, code }: { cards: ProductDetail['cards']; code: string }) {
+  const contents = starterContents(cards.map(card => ({ ...card, products: [code] })), code)
+  return (
+    <p className={'px-6 pb-2 text-xs ' + (contents.complete ? 'text-text-muted' : 'font-bold text-red-700')}>
+      1箱の中身：チャンネル{contents.channel}枚、デッキ{contents.main}枚（SDRは通常版と★版を1枚ずつ×{contents.sdrKinds}種類、ほか4枚×{contents.fourKinds}種類）
+      {!contents.complete && '。チャンネル1枚・デッキ50枚になるまで、本体の「購入数」は使えません。カードの不足やレアリティ（SDR）を確認してください。SDRのカードには、★版（レアリティ「SDR★★」）の登録も必要です'}
+    </p>
   )
 }

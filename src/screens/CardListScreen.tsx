@@ -21,6 +21,8 @@ import { ProductSelector } from '../components/ProductSelector'
 import { Segmented } from '../components/Segmented'
 import { SortDialog } from '../components/SortDialog'
 import { useOwnedCounts } from '../lib/ownedCounts'
+import { isStarterDeck, starterBoxRowId, starterContents } from '../lib/starterDeck'
+import { StarterDeckPanel } from '../components/StarterDeckPanel'
 
 type DisplayMode = 'grid' | 'table'
 type ImageSize = 'small' | 'medium' | 'large'
@@ -285,6 +287,15 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
         </button>
         <span className="text-sm font-bold text-text-main">{selectedProduct ? selectedProduct.name : 'すべてのカード'}</span>
       </div>
+
+      {selectedProductId && isStarterDeck(selectedProductId) && settings.showOwnedCount && (
+        <StarterDeckPanel
+          productId={selectedProductId}
+          productName={selectedProduct?.name ?? selectedProductId}
+          contents={starterContents(cards ?? [], selectedProductId)}
+          boxes={ownedCountByPrintingId.get(starterBoxRowId(selectedProductId)) ?? 0}
+        />
+      )}
 
       <div className="flex flex-wrap items-center gap-1.5 border-b border-border bg-surface px-3 py-3 sm:gap-2 sm:px-4">
         <div className="relative min-w-[200px] flex-1">
