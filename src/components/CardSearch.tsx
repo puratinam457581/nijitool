@@ -9,7 +9,7 @@ const SEARCH_LIMIT = 30
 export function CardSearch({ cards, onPick }: { cards: Card[]; onPick: (card: Card) => void }) {
   const [keyword, setKeyword] = useState('')
   const results = useMemo(
-    () => (keyword.trim() ? searchCards(cards.filter((card) => card.type !== 'color'), keyword) : []),
+    () => (keyword.trim() ? searchCards(cards, keyword) : []),
     [cards, keyword],
   )
   return (
