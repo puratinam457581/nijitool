@@ -1,9 +1,11 @@
 // CONTENTS.md 5-06 画面：デッキ一覧
 import { useEffect, useMemo, useState } from 'react'
 import { liveQuery } from 'dexie'
+import { Heart } from 'lucide-react'
 import { ScreenSkeleton } from '../components/ScreenSkeleton'
-import { db } from '../lib/db'
+import { db, type OwnedCountRow } from '../lib/db'
 import { deleteDeck, duplicateDeck, renameDeck, sortDecks, type DeckSortOrder } from '../lib/decks'
+import { setDeckFavorite } from '../lib/favorites'
 import { checkDeck } from '../lib/ruleCheck'
 import type { Card } from '../types/card'
 import type { Deck } from '../types/deck'
@@ -27,16 +29,19 @@ interface DeckListScreenProps {
 export function DeckListScreen({ onOpenDeck, onStartCreateDeck, onImportDeck }: DeckListScreenProps) {
   const [decks, setDecks] = useState<Deck[] | null>(null)
   const [cards, setCards] = useState<Card[]>([])
+  const [ownedCounts, setOwnedCounts] = useState<OwnedCountRow[]>([])
   const [sortOrder, setSortOrder] = useState<DeckSortOrder>('updatedAt')
+  const [favoriteOnly, setFavoriteOnly] = useState(false)
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false)
   const [renamingDeckId, setRenamingDeckId] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Deck | null>(null)
 
   useEffect(() => {
-    const subscription = liveQuery(() => Promise.all([db.decks.toArray(), db.cards.toArray()]))
-      .subscribe(([deckRows, cardRows]) => {
+    const subscription = liveQuery(() => Promise.all([db.decks.toArray(), db.cards.toArray(), db.ownedCounts.toArray()]))
+      .subscribe(([deckRows, cardRows, ownedRows]) => {
         setDecks(deckRows)
         setCards(cardRows)
+        setOwnedCounts(ownedRows)
       })
     return () => subscription.unsubscribe()
   }, [])
@@ -47,7 +52,14 @@ export function DeckListScreen({ onOpenDeck, onStartCreateDeck, onImportDeck }: 
     return map
   }, [cards])
 
+  const ownedCountByPrintingId = useMemo(
+    () => new Map(ownedCounts.map((row) => [row.printingId, row.count])),
+    [ownedCounts],
+  )
+
   const sortedDecks = useMemo(() => (decks ? sortDecks(decks, sortOrder) : []), [decks, sortOrder])
+
+  const shownDecks = favoriteOnly ? sortedDecks.filter((deck) => deck.favorite) : sortedDecks
 
   async function handleDuplicate(deck: Deck) {
     await duplicateDeck(deck)
@@ -90,7 +102,18 @@ export function DeckListScreen({ onOpenDeck, onStartCreateDeck, onImportDeck }: 
           </button>
         </div>
 
-        <div className="flex w-full sm:w-auto">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <button
+            type="button"
+            onClick={() => setFavoriteOnly((only) => !only)}
+            aria-pressed={favoriteOnly}
+            className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-sm font-bold ${
+              favoriteOnly ? 'border-primary bg-primary text-white' : 'border-border text-text-main hover:border-secondary'
+            }`}
+          >
+            <Heart className="size-4" fill={favoriteOnly ? 'currentColor' : 'none'} />
+            お気に入りのみ
+          </button>
           <Segmented
             value={sortOrder}
             options={(['updatedAt', 'name', 'createdAt'] satisfies DeckSortOrder[]).map((order) => ({
@@ -124,18 +147,22 @@ export function DeckListScreen({ onOpenDeck, onStartCreateDeck, onImportDeck }: 
               </button>
             </div>
           </div>
+        ) : shownDecks.length === 0 ? (
+          <p className="mt-8 text-center text-sm text-text-muted">お気に入りのデッキはありません。デッキの「…」から登録できます。</p>
         ) : (
           <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {sortedDecks.map((deck) => (
+            {shownDecks.map((deck) => (
               <DeckCard
                 key={deck.id}
                 deck={deck}
                 channel={deck.channelId ? (cardsById.get(deck.channelId) ?? null) : null}
                 cardsById={cardsById}
+                ownedCountByPrintingId={ownedCountByPrintingId}
                 violationCount={checkDeck(deck, cards).length}
                 isRenaming={renamingDeckId === deck.id}
                 onOpen={() => onOpenDeck(deck.id)}
                 onStartRename={() => setRenamingDeckId(deck.id)}
+                onToggleFavorite={() => void setDeckFavorite(deck.id, !deck.favorite)}
                 onCommitRename={(name) => void handleRename(deck.id, name)}
                 onCancelRename={() => setRenamingDeckId(null)}
                 onDuplicate={() => void handleDuplicate(deck)}

@@ -1,6 +1,6 @@
 // バックアップファイルの作成・検証・復元（CONTENTS.md 5-11 要素04・7-4、CLAUDE.md 6-7）
-// 内容はデッキ・所持枚数・設定・誤りメモ
-import { db, type MistakeNoteRow, type OwnedCountRow, type SettingsRow } from './db'
+// 内容はデッキ・所持枚数・設定・誤りメモ・カードのお気に入り（デッキのお気に入りはデッキに含まれる）
+import { db, type CardFavoriteRow, type MistakeNoteRow, type OwnedCountRow, type SettingsRow } from './db'
 import type { Deck } from '../types/deck'
 import { SORT_CRITERION_LABEL } from './sort'
 
@@ -16,15 +16,18 @@ export interface BackupFile {
   settings: SettingsRow | null
   /** 古い版（誤りメモ機能が無かった頃）のバックアップには無いことがある */
   mistakeNotes?: MistakeNoteRow[]
+  /** お気に入り機能が無かった頃のバックアップには無い */
+  cardFavorites?: CardFavoriteRow[]
 }
 
 /** 端末内の保存内容から、バックアップの中身を組み立てる */
 export async function buildBackup(): Promise<BackupFile> {
-  const [decks, ownedCounts, settings, mistakeNotes] = await Promise.all([
+  const [decks, ownedCounts, settings, mistakeNotes, cardFavorites] = await Promise.all([
     db.decks.toArray(),
     db.ownedCounts.toArray(),
     db.settings.get('main'),
     db.mistakeNotes.toArray(),
+    db.cardFavorites.toArray(),
   ])
   return {
     format: BACKUP_FORMAT,
@@ -34,6 +37,7 @@ export async function buildBackup(): Promise<BackupFile> {
     ownedCounts,
     settings: settings ?? null,
     mistakeNotes,
+    cardFavorites,
   }
 }
 
@@ -113,7 +117,8 @@ function validateBackup(data: unknown): asserts data is BackupFile {
     typeof row.count === 'number' && Number.isInteger(row.count) && row.count >= 0 && row.count <= 99)
   const notesValid = data.mistakeNotes === undefined || uniqueRows(data.mistakeNotes, 'id', row =>
     isId(row.cardId) && typeof row.memo === 'string' && isDate(row.createdAt))
-  if (!isDate(data.exportedAt) || !decksValid || !ownedValid || !validSettings(data.settings) || !notesValid) {
+  const favoritesValid = data.cardFavorites === undefined || uniqueRows(data.cardFavorites, 'printingId', () => true)
+  if (!favoritesValid || !isDate(data.exportedAt) || !decksValid || !ownedValid || !validSettings(data.settings) || !notesValid) {
     throw new Error('バックアップに不足または不正な項目があるため、復元できません')
   }
 }
@@ -133,7 +138,7 @@ export function parseBackupFile(text: string): BackupFile {
 /** 今のデッキ・所持枚数・設定・誤りメモを、バックアップの内容で置き換える */
 export async function restoreBackup(backup: BackupFile): Promise<void> {
   validateBackup(backup)
-  await db.transaction('rw', [db.decks, db.ownedCounts, db.settings, db.mistakeNotes, db.deckSync], async () => {
+  await db.transaction('rw', [db.decks, db.ownedCounts, db.settings, db.mistakeNotes, db.deckSync, db.cardFavorites, db.favoriteSync, db.ownedSync], async () => {
     await db.decks.clear()
     await db.decks.bulkPut(backup.decks)
     // 復元ファイルに含まれないデッキをクラウドから削除しない。
@@ -146,6 +151,13 @@ export async function restoreBackup(backup: BackupFile): Promise<void> {
     await db.mistakeNotes.clear()
     if (backup.mistakeNotes) {
       await db.mistakeNotes.bulkPut(backup.mistakeNotes)
+    }
+    // 次の同期ではクラウドと足し合わせる（復元でクラウドのお気に入り・所持枚数を消さない）
+    await db.favoriteSync.delete('main')
+    await db.ownedSync.delete('main')
+    if (backup.cardFavorites) {
+      await db.cardFavorites.clear()
+      await db.cardFavorites.bulkPut(backup.cardFavorites)
     }
   })
 }

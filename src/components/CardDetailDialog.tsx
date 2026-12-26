@@ -1,11 +1,12 @@
 // CONTENTS.md 5-03 ダイアログ：カード詳細
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Heart } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { getAdjacentCard } from '../lib/cardNavigation'
 import { cardAspectRatio, printingDisplayLabel, TYPE_LABEL } from '../lib/cardLabels'
 import { getImageUrl } from '../lib/images'
 import { addChangeNote } from '../lib/changeNotes'
+import { setCardFavorite, useFavoritePrintingIds } from '../lib/favorites'
 import { addMistakeNote } from '../lib/mistakeNotes'
 import { setOwnedCount } from '../lib/ownedCounts'
 import { useSettings } from '../lib/settingsContext'
@@ -49,6 +50,8 @@ interface CardDetailDialogProps {
   onLiverNameClick?: (name: string) => void
   onClose: () => void
   deckContext?: DeckContext
+  /** 最初に表示するイラスト（お気に入りで絞り込んだとき用）。デッキで使っている印刷違いがあればそちらを優先する */
+  initialPrintingId?: string
   /** 誤りメモを保存したときに呼ぶ（トースト表示用）。省略可 */
   onMistakeNoteSaved?: (message: string) => void
   /** 変更メモを保存したときに呼ぶ（トースト表示用）。省略可 */
@@ -69,11 +72,15 @@ export function CardDetailDialog({
   onLiverNameClick,
   onClose,
   deckContext,
+  initialPrintingId,
   onMistakeNoteSaved,
   onChangeNoteSaved,
 }: CardDetailDialogProps) {
   const { settings } = useSettings()
-  const [selectedPrintingId, setSelectedPrintingId] = useState(deckContext?.printingId ?? card.printings[0].printingId)
+  const [selectedPrintingId, setSelectedPrintingId] = useState(
+    deckContext?.printingId ?? initialPrintingId ?? card.printings[0].printingId,
+  )
+  const favoritePrintingIds = useFavoritePrintingIds()
   const [imageUrl, setImageUrl] = useState<string | null>(null)
   const [isMistakeNoteOpen, setIsMistakeNoteOpen] = useState(false)
   const [mistakeMemo, setMistakeMemo] = useState('')
@@ -81,7 +88,7 @@ export function CardDetailDialog({
   const [changeMemo, setChangeMemo] = useState('')
 
   useEffect(() => {
-    setSelectedPrintingId(deckContext?.printingId ?? card.printings[0].printingId)
+    setSelectedPrintingId(deckContext?.printingId ?? initialPrintingId ?? card.printings[0].printingId)
     setIsMistakeNoteOpen(false)
     setMistakeMemo('')
     setIsChangeNoteOpen(false)
@@ -118,6 +125,8 @@ export function CardDetailDialog({
       cancelled = true
     }
   }, [selectedPrinting.image])
+
+  const isFavorite = favoritePrintingIds.has(selectedPrinting.printingId)
 
   const prevCard = getAdjacentCard(orderedCards, card.id, 'prev')
   const nextCard = getAdjacentCard(orderedCards, card.id, 'next')
@@ -221,7 +230,20 @@ export function CardDetailDialog({
         </div>
 
         <div className="min-w-0 flex-1">
-          <h2 className="text-xl font-bold text-text-main">{card.name}</h2>
+          {/* 右上の閉じるボタンと重ならないよう、右に余白を取る */}
+          <div className="flex items-start justify-between gap-2 pr-10">
+            <h2 className="min-w-0 text-xl font-bold text-text-main">{card.name}</h2>
+            <button
+              type="button"
+              onClick={() => void setCardFavorite(selectedPrinting.printingId, !isFavorite)}
+              aria-pressed={isFavorite}
+              aria-label="このイラストをお気に入りにする"
+              title={isFavorite ? 'お気に入りから外す' : 'このイラストをお気に入りにする'}
+              className={`flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-sky-light ${isFavorite ? 'text-error' : 'text-text-muted'}`}
+            >
+              <Heart className="size-5" fill={isFavorite ? 'currentColor' : 'none'} />
+            </button>
+          </div>
 
           {settings.showCheckMark && card.check?.uncertain && (
             <div className="mt-2 flex items-start gap-2 rounded-md bg-warning/10 px-3 py-2 text-xs text-text-main">

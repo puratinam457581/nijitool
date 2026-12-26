@@ -23,4 +23,6 @@ export interface Deck {
   cards: DeckCardEntry[]
   createdAt: string
   updatedAt: string
+  /** お気に入りのときだけ持つ。一覧で常に上に並ぶ */
+  favorite?: boolean
 }

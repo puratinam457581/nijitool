@@ -23,6 +23,8 @@ export interface FilterState {
   irisOne: TriState
   keywords: string[]
   ownedStatus: OwnedStatus
+  /** お気に入りのイラストを持つカードだけ */
+  favoriteOnly: boolean
 }
 
 export const DEFAULT_FILTER_STATE: FilterState = {
@@ -41,13 +43,20 @@ export const DEFAULT_FILTER_STATE: FilterState = {
   irisOne: 'any',
   keywords: [],
   ownedStatus: 'any',
+  favoriteOnly: false,
 }
 
 function ownedCountOf(card: Card, ownedCountByPrintingId: Map<string, number>): number {
   return card.printings.reduce((sum, printing) => sum + (ownedCountByPrintingId.get(printing.printingId) ?? 0), 0)
 }
 
-export function matchesFilter(card: Card, filter: FilterState, ownedCountByPrintingId: Map<string, number>): boolean {
+export function matchesFilter(
+  card: Card,
+  filter: FilterState,
+  ownedCountByPrintingId: Map<string, number>,
+  favoritePrintingIds: ReadonlySet<string> = new Set(),
+): boolean {
+  if (filter.favoriteOnly && !card.printings.some((printing) => favoritePrintingIds.has(printing.printingId))) return false
   if (filter.types.length > 0 && !filter.types.includes(card.type)) return false
   if (filter.classes.length > 0 && !card.classes.some((c) => filter.classes.includes(c))) return false
 
@@ -91,8 +100,13 @@ export function matchesFilter(card: Card, filter: FilterState, ownedCountByPrint
   return true
 }
 
-export function filterCards(cards: Card[], filter: FilterState, ownedCountByPrintingId: Map<string, number>): Card[] {
-  return cards.filter((card) => matchesFilter(card, filter, ownedCountByPrintingId))
+export function filterCards(
+  cards: Card[],
+  filter: FilterState,
+  ownedCountByPrintingId: Map<string, number>,
+  favoritePrintingIds?: ReadonlySet<string>,
+): Card[] {
+  return cards.filter((card) => matchesFilter(card, filter, ownedCountByPrintingId, favoritePrintingIds))
 }
 
 export function countActiveConditions(filter: FilterState): number {
@@ -109,6 +123,7 @@ export function countActiveConditions(filter: FilterState): number {
   if (filter.irisOne !== 'any') count += 1
   if (filter.keywords.length > 0) count += 1
   if (filter.ownedStatus !== 'any') count += 1
+  if (filter.favoriteOnly) count += 1
   return count
 }
 
@@ -178,6 +193,9 @@ export interface FilterChip {
 
 export function buildFilterChips(filter: FilterState, productNameById: ReadonlyMap<string, Pick<ProductMetaRow, 'name'>>): FilterChip[] {
   const chips: FilterChip[] = []
+  if (filter.favoriteOnly) {
+    chips.push({ text: 'お気に入りのみ', clear: (f) => ({ ...f, favoriteOnly: false }) })
+  }
   if (filter.types.length > 0) {
     chips.push({
       text: `種類: ${filter.types.map((type) => TYPE_LABEL[type]).join('・')}`,

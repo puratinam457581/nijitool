@@ -20,20 +20,22 @@ interface QuickAddPanelProps {
   card: Card
   /** 省略時は−／＋と枚数の行を表示しない（チャンネルカードなど、デッキ内枚数の概念が無いカード用） */
   deckContext?: DeckContext
+  /** 最初に選んでおくイラスト。デッキで使っている印刷違いがあればそちらを優先する */
+  initialPrintingId?: string
   onMoreDetail: () => void
   onClose: () => void
 }
 
-export function QuickAddPanel({ card, deckContext, onMoreDetail, onClose }: QuickAddPanelProps) {
+export function QuickAddPanel({ card, deckContext, initialPrintingId, onMoreDetail, onClose }: QuickAddPanelProps) {
   const [imageUrl, setImageUrl] = useState<string | null>(null)
   // デッキに未追加（printingIdがない）でも印刷違いを選べるよう、見た目の選択はこちらの状態で持つ
   // （CardDetailDialogの同種の選択と同じ考え方）。カードが切り替わったら選び直しにする
   const [selectedPrintingId, setSelectedPrintingId] = useState(
-    deckContext?.printingId ?? card.printings[0].printingId,
+    deckContext?.printingId ?? initialPrintingId ?? card.printings[0].printingId,
   )
 
   useEffect(() => {
-    setSelectedPrintingId(deckContext?.printingId ?? card.printings[0].printingId)
+    setSelectedPrintingId(deckContext?.printingId ?? initialPrintingId ?? card.printings[0].printingId)
   }, [card.id, deckContext?.printingId])
 
   const selectedPrinting = card.printings.find((p) => p.printingId === selectedPrintingId) ?? card.printings[0]

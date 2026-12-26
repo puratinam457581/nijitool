@@ -49,7 +49,7 @@ export function DeckSync() {
     }
   }, [setup, signedIn])
   return <div className="space-y-2 text-sm">
-    <p>{setup ? 'Googleでログインして、同期設定用のアカウント番号を表示します。' : '同じGoogleアカウントでログインした端末間で、保存したデッキを自動で同期します。'}</p>
+    <p>{setup ? 'Googleでログインして、同期設定用のアカウント番号を表示します。' : '同じGoogleアカウントでログインした端末間で、デッキ・お気に入り・所持枚数を自動で同期します。'}</p>
     {(setup || !signedIn) && <div hidden={!setup && busy} ref={host} />}
     {!setup && signedIn && <button type="button" disabled={busy} onClick={() => void changeDeckSyncSession()}
       className="rounded-md border border-border px-3 py-1.5 font-bold disabled:opacity-50">ログアウト</button>}

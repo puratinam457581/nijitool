@@ -13,6 +13,7 @@ import {
   type TriState,
 } from '../lib/filter'
 import type { ProductMetaRow } from '../lib/db'
+import { useFavoritePrintingIds } from '../lib/favorites'
 import type { Card, CardClass, CardType, Color } from '../types/card'
 import { ColorDots } from './ColorDots'
 import { Dialog } from './Dialog'
@@ -55,6 +56,7 @@ export function FilterDialog({
   onClose,
 }: FilterDialogProps) {
   const [draft, setDraft] = useState<FilterState>(value)
+  const favoritePrintingIds = useFavoritePrintingIds()
 
   /** 項目を選んだその場で一覧に反映する（下までスクロールしてボタンを押す必要が無いように。2026-12-07） */
   function update(updater: (prev: FilterState) => FilterState) {
@@ -79,8 +81,8 @@ export function FilterDialog({
   )
 
   const previewCount = useMemo(
-    () => filterCards(cardsForCount, draft, ownedCountByPrintingId).length,
-    [cardsForCount, draft, ownedCountByPrintingId],
+    () => filterCards(cardsForCount, draft, ownedCountByPrintingId, favoritePrintingIds).length,
+    [cardsForCount, draft, ownedCountByPrintingId, favoritePrintingIds],
   )
 
   return (
@@ -96,6 +98,17 @@ export function FilterDialog({
             すべて解除
           </button>
         </div>
+
+        <Section title="お気に入り">
+          <Segmented
+            value={draft.favoriteOnly ? 'favorite' : 'any'}
+            options={[
+              { value: 'any', label: '指定なし' },
+              { value: 'favorite', label: 'お気に入りのみ' },
+            ]}
+            onChange={(value) => update((prev) => ({ ...prev, favoriteOnly: value === 'favorite' }))}
+          />
+        </Section>
 
         <Section title="種類">
           <OptionGrid>

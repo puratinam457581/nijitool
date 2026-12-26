@@ -4,6 +4,16 @@ import { markDirtySinceBackup } from './settings'
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
+const content = (deck?: Deck) => deck && JSON.stringify({ ...deck, favorite: undefined })
+
+/** 中身の統合とは別に、お気に入りの付け外しを反映する（片方の編集と重なっても別デッキを作らない） */
+function withFavorite(deck: Deck, favorite: boolean): Deck {
+  if (!!deck.favorite === favorite) return deck
+  const next: Deck = { ...deck, favorite: true }
+  if (!favorite) delete next.favorite
+  return next
+}
+
 export function mergeDecks(base: Deck[], local: Deck[], remote: Deck[]) {
   const [previous, here, there] = [base, local, remote].map(list => new Map(list.map(deck => [deck.id, deck])))
   const merged: Deck[] = []
@@ -12,10 +22,11 @@ export function mergeDecks(base: Deck[], local: Deck[], remote: Deck[]) {
     const a = here.get(id)
     const b = there.get(id)
     const original = previous.get(id)
-    if (same(a, b) || same(a, original)) {
-      if (b) merged.push(b)
-    } else if (same(b, original)) {
-      if (a) merged.push(a)
+    const favorite = !!a?.favorite === !!b?.favorite ? !!a?.favorite : !original?.favorite
+    if (content(a) === content(b) || content(a) === content(original)) {
+      if (b) merged.push(a ? withFavorite(b, favorite) : b)
+    } else if (content(b) === content(original)) {
+      if (a) merged.push(b ? withFavorite(a, favorite) : a)
     } else {
       // 片側で削除しもう一方で編集した場合も編集内容を残す。
       conflicts++

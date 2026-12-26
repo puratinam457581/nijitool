@@ -45,6 +45,19 @@ export interface OwnedCountRow {
   count: number
 }
 
+/** お気に入りのイラスト（印刷違いごと） */
+export interface CardFavoriteRow {
+  printingId: string
+}
+
+/** 前回の同期内容（お気に入り・所持枚数）。端末とクラウドのどちらが変えたかの判定に使う */
+export interface ListSyncRow<T> {
+  id: 'main'
+  owner: string
+  revision: number
+  items: T[]
+}
+
 /** 誤りメモ（CONTENTS.md 5-03 要素09・5-12）。カード番号と紐づける（名前は表示時に引く） */
 export interface MistakeNoteRow {
   id: string
@@ -95,6 +108,9 @@ class NijitoolDB extends Dexie {
   ownedCounts!: EntityTable<OwnedCountRow, 'printingId'>
   decks!: EntityTable<Deck, 'id'>
   deckSync!: EntityTable<{ id: 'main'; owner?: string; revision?: number; decks: Deck[] }, 'id'>
+  cardFavorites!: EntityTable<CardFavoriteRow, 'printingId'>
+  favoriteSync!: EntityTable<ListSyncRow<string>, 'id'>
+  ownedSync!: EntityTable<ListSyncRow<[string, number]>, 'id'>
   settings!: EntityTable<SettingsRow, 'id'>
   mistakeNotes!: EntityTable<MistakeNoteRow, 'id'>
   changeNotes!: EntityTable<ChangeNoteRow, 'id'>
@@ -123,6 +139,8 @@ class NijitoolDB extends Dexie {
     })
     // 同期時の差分比較用に、前回の同期内容を端末に保持する。
     this.version(6).stores({ deckSync: 'id' })
+    this.version(7).stores({ cardFavorites: 'printingId', favoriteSync: 'id' })
+    this.version(8).stores({ ownedSync: 'id' })
   }
 }
 

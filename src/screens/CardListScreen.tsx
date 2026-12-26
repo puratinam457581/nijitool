@@ -4,7 +4,8 @@ import { ScreenSkeleton } from '../components/ScreenSkeleton'
 import { ChevronDown, ChevronLeft, Search, X } from 'lucide-react'
 import { CLASS_LABEL } from '../lib/cardLabels'
 import { CARD_GRID_IMAGE_WIDTH } from '../lib/cardGrid'
-import { db, type OwnedCountRow, type ProductMetaRow } from '../lib/db'
+import { preferredPrinting, useFavoritePrintingIds } from '../lib/favorites'
+import { db, type ProductMetaRow } from '../lib/db'
 import { searchCards } from '../lib/search'
 import type { Card, CardClass } from '../types/card'
 import { DEFAULT_FILTER_STATE, buildFilterChips, countActiveConditions, filterCards, type FilterState } from '../lib/filter'
@@ -19,6 +20,7 @@ import { FilterDialog } from '../components/FilterDialog'
 import { ProductSelector } from '../components/ProductSelector'
 import { Segmented } from '../components/Segmented'
 import { SortDialog } from '../components/SortDialog'
+import { useOwnedCounts } from '../lib/ownedCounts'
 
 type DisplayMode = 'grid' | 'table'
 type ImageSize = 'small' | 'medium' | 'large'
@@ -93,9 +95,10 @@ interface CardListScreenProps {
 
 export function CardListScreen({ onShowToast }: CardListScreenProps) {
   const { settings } = useSettings()
+  const favoritePrintingIds = useFavoritePrintingIds()
   const [cards, setCards] = useState<Card[] | null>(null)
   const [products, setProducts] = useState<ProductMetaRow[]>([])
-  const [ownedCounts, setOwnedCounts] = useState<OwnedCountRow[]>([])
+  const [ownedCounts, setOwnedCounts] = useOwnedCounts()
   const [keyword, setKeyword] = useState('')
   const [displayMode, setDisplayMode] = useState<DisplayMode>(loadStoredDisplayMode)
   const [imageSize, setImageSize] = useState<ImageSize>('medium')
@@ -115,11 +118,10 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
   const hasLoadedPersistedFilterRef = useRef(false)
 
   useEffect(() => {
-    void Promise.all([db.cards.toArray(), db.productMeta.toArray(), db.ownedCounts.toArray()]).then(
-      ([cardRows, productRows, ownedRows]) => {
+    void Promise.all([db.cards.toArray(), db.productMeta.toArray()]).then(
+      ([cardRows, productRows]) => {
         setCards(cardRows.sort((a, b) => a.id.localeCompare(b.id)))
         setProducts(productRows)
-        setOwnedCounts(ownedRows)
       },
     )
   }, [])
@@ -184,8 +186,8 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
 
   const searchedCards = useMemo(() => (cards ? searchCards(cards, keyword) : []), [cards, keyword])
   const conditionFilteredCards = useMemo(
-    () => filterCards(searchedCards, filterState, ownedCountByPrintingId),
-    [searchedCards, filterState, ownedCountByPrintingId],
+    () => filterCards(searchedCards, filterState, ownedCountByPrintingId, favoritePrintingIds),
+    [searchedCards, filterState, ownedCountByPrintingId, favoritePrintingIds],
   )
   const cardKindFilteredCards = useMemo(
     () =>
@@ -436,7 +438,7 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
                       <CardThumbnail
                         key={card.id}
                         card={card}
-                        printing={card.printings[0]}
+                        printing={filterState.favoriteOnly ? preferredPrinting(card, favoritePrintingIds) : card.printings[0]}
                         ownedCount={ownedCountForCard(card)}
                         onClick={() => setSelectedCardId(card.id)}
                       />
@@ -498,6 +500,7 @@ export function CardListScreen({ onShowToast }: CardListScreenProps) {
 
       {selectedCard && (
         <CardDetailDialog
+          initialPrintingId={filterState.favoriteOnly ? preferredPrinting(selectedCard, favoritePrintingIds).printingId : undefined}
           card={selectedCard}
           orderedCards={sortedCards}
           cardsById={cardsById}

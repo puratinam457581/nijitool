@@ -3,11 +3,12 @@ import { ArrowLeft, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useToast } from '../hooks/useToast'
 import { buildChangeNotesText, clearChangeNotes, deleteChangeNote, listChangeNotes } from '../lib/changeNotes'
-import { db, type ChangeNoteRow, type OwnedCountRow, type ProductMetaRow } from '../lib/db'
+import { db, type ChangeNoteRow, type ProductMetaRow } from '../lib/db'
 import type { Card } from '../types/card'
 import { CardDetailDialog } from '../components/CardDetailDialog'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Toast } from '../components/Toast'
+import { useOwnedCounts } from '../lib/ownedCounts'
 
 interface ChangeNotesScreenProps {
   onBack: () => void
@@ -17,7 +18,7 @@ export function ChangeNotesScreen({ onBack }: ChangeNotesScreenProps) {
   const [notes, setNotes] = useState<ChangeNoteRow[]>([])
   const [cards, setCards] = useState<Card[]>([])
   const [products, setProducts] = useState<ProductMetaRow[]>([])
-  const [ownedCounts, setOwnedCounts] = useState<OwnedCountRow[]>([])
+  const [ownedCounts, setOwnedCounts] = useOwnedCounts()
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null)
   const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false)
   const { message: toastMessage, showToast } = useToast()
@@ -30,7 +31,6 @@ export function ChangeNotesScreen({ onBack }: ChangeNotesScreenProps) {
     void refreshNotes()
     void db.cards.toArray().then(setCards)
     void db.productMeta.toArray().then(setProducts)
-    void db.ownedCounts.toArray().then(setOwnedCounts)
   }, [])
 
   const cardsById = useMemo(() => {

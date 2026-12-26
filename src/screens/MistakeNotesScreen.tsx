@@ -2,12 +2,13 @@
 import { ArrowLeft, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useToast } from '../hooks/useToast'
-import { db, type OwnedCountRow, type ProductMetaRow, type MistakeNoteRow } from '../lib/db'
+import { db, type ProductMetaRow, type MistakeNoteRow } from '../lib/db'
 import { buildMistakeNotesText, clearMistakeNotes, deleteMistakeNote, listMistakeNotes } from '../lib/mistakeNotes'
 import type { Card } from '../types/card'
 import { CardDetailDialog } from '../components/CardDetailDialog'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Toast } from '../components/Toast'
+import { useOwnedCounts } from '../lib/ownedCounts'
 
 interface MistakeNotesScreenProps {
   onBack: () => void
@@ -17,7 +18,7 @@ export function MistakeNotesScreen({ onBack }: MistakeNotesScreenProps) {
   const [notes, setNotes] = useState<MistakeNoteRow[]>([])
   const [cards, setCards] = useState<Card[]>([])
   const [products, setProducts] = useState<ProductMetaRow[]>([])
-  const [ownedCounts, setOwnedCounts] = useState<OwnedCountRow[]>([])
+  const [ownedCounts, setOwnedCounts] = useOwnedCounts()
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null)
   const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false)
   const { message: toastMessage, showToast } = useToast()
@@ -30,7 +31,6 @@ export function MistakeNotesScreen({ onBack }: MistakeNotesScreenProps) {
     void refreshNotes()
     void db.cards.toArray().then(setCards)
     void db.productMeta.toArray().then(setProducts)
-    void db.ownedCounts.toArray().then(setOwnedCounts)
   }, [])
 
   const cardsById = useMemo(() => {

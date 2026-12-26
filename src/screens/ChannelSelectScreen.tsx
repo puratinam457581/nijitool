@@ -6,12 +6,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { ScreenSkeleton } from '../components/ScreenSkeleton'
 import { TYPE_LABEL } from '../lib/cardLabels'
 import { colorDistribution, levelDistribution, typeDistribution } from '../lib/deckAnalysis'
-import { db, type OwnedCountRow, type ProductMetaRow } from '../lib/db'
+import { db, type ProductMetaRow } from '../lib/db'
 import { createDeck } from '../lib/decks'
 import type { Card } from '../types/card'
 import { CardDetailDialog } from '../components/CardDetailDialog'
 import { ChannelGrid } from '../components/ChannelGrid'
 import { DeckCharts } from '../components/DeckCharts'
+import { useOwnedCounts } from '../lib/ownedCounts'
 
 interface ChannelSelectScreenProps {
   onCreated: (deckId: string) => void
@@ -21,17 +22,16 @@ interface ChannelSelectScreenProps {
 export function ChannelSelectScreen({ onCreated, onCancel }: ChannelSelectScreenProps) {
   const [cards, setCards] = useState<Card[] | null>(null)
   const [products, setProducts] = useState<ProductMetaRow[]>([])
-  const [ownedCounts, setOwnedCounts] = useState<OwnedCountRow[]>([])
+  const [ownedCounts, setOwnedCounts] = useOwnedCounts()
   const [name, setName] = useState('')
   const [selectedChannelCardId, setSelectedChannelCardId] = useState<string | null>(null)
   const [isCreating, setIsCreating] = useState(false)
 
   useEffect(() => {
-    void Promise.all([db.cards.toArray(), db.productMeta.toArray(), db.ownedCounts.toArray()]).then(
-      ([cardRows, productRows, ownedRows]) => {
+    void Promise.all([db.cards.toArray(), db.productMeta.toArray()]).then(
+      ([cardRows, productRows]) => {
         setCards(cardRows)
         setProducts(productRows)
-        setOwnedCounts(ownedRows)
       },
     )
   }, [])

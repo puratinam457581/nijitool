@@ -34,7 +34,8 @@ export function sortDecks(decks: Deck[], order: DeckSortOrder): Deck[] {
       sorted.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       break
   }
-  return sorted
+  // お気に入りは常に上。お気に入り同士・それ以外同士は、選んだ並び順のまま
+  return sorted.sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite))
 }
 
 export async function listDecks(): Promise<Deck[]> {
@@ -50,10 +51,16 @@ export async function saveDeck(deck: Deck, editing?: Deck): Promise<Deck> {
   const saved = await db.transaction('rw', db.decks, async () => {
     const now = new Date().toISOString()
     const current = editing && await db.decks.get(editing.id)
-    const diverged = editing && JSON.stringify(current) !== JSON.stringify(editing)
-    const row = diverged
+    // お気に入りの付け外しは、中身の編集とは数えない
+    const content = (row?: Deck) => JSON.stringify({ ...row, favorite: undefined })
+    const diverged = editing && (!current || content(current) !== content(editing))
+    const row: Deck = diverged
       ? { ...deck, id: crypto.randomUUID(), name: deck.name + '（端末の変更）', createdAt: now, updatedAt: now }
       : { ...deck, updatedAt: now }
+    if (!diverged && current) {
+      if (current.favorite) row.favorite = true
+      else delete row.favorite
+    }
     await db.decks.put(row)
     return row
   })
@@ -114,6 +121,8 @@ export async function duplicateDeck(source: Deck): Promise<Deck> {
     createdAt: now,
     updatedAt: now,
   }
+  // 複製はお気に入りを引き継がない
+  delete deck.favorite
   await db.decks.add(deck)
   void markDirtySinceBackup()
   return deck

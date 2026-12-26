@@ -183,6 +183,8 @@ async function saveCatalog(previous: ProductMetaRow[], prepared: PreparedProduct
   ])
   await db.images.bulkPut(images)
   await db.ownedCounts.bulkDelete(removedProductOwnedIds.filter(id => !usedImages.has(id)))
+  // 端末の掃除を「0枚にした」とクラウドへ伝えない
+  if (removedProductOwnedIds.length > 0) await db.ownedSync.delete('main')
   await db.productMeta.bulkDelete(staleProducts.map(product => product.id))
   await db.productMeta.bulkPut(prepared.map(product => product.meta))
 }
@@ -206,7 +208,7 @@ export async function syncCardData(
     onProgress?.({ done: prepared.length, total, label })
   }
 
-  return db.transaction('rw', [db.cards, db.images, db.ownedCounts, db.productMeta, db.manifestMeta], async () => {
+  return db.transaction('rw', [db.cards, db.images, db.ownedCounts, db.ownedSync, db.productMeta, db.manifestMeta], async () => {
     const currentMeta = await db.manifestMeta.get('main')
     const currentProducts = await db.productMeta.toArray()
     if (JSON.stringify(currentMeta) !== JSON.stringify(previousMeta)

@@ -1,10 +1,11 @@
 // 部品: デッキのカード（CONTENTS.md 5-06 要素03・04、DESIGN.md「デッキのカード」）
-import { Layers, MoreVertical } from 'lucide-react'
+import { Heart, Layers, MoreVertical } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { cardAspectRatio } from '../lib/cardLabels'
-import { colorDistribution } from '../lib/deckAnalysis'
+import { colorDistribution, COMPLETE_DECK_SIZE, ownedDeckCount } from '../lib/deckAnalysis'
 import { deckCardCount } from '../lib/decks'
 import { getImageUrl } from '../lib/images'
+import { useSettings } from '../lib/settingsContext'
 import type { Card } from '../types/card'
 import type { Deck } from '../types/deck'
 import { ClassBadge } from './ClassBadge'
@@ -14,11 +15,13 @@ interface DeckCardProps {
   deck: Deck
   channel: Card | null
   cardsById: Map<string, Card>
+  ownedCountByPrintingId: Map<string, number>
   /** ルール違反の件数。0なら印を出さない */
   violationCount: number
   isRenaming: boolean
   onOpen: () => void
   onStartRename: () => void
+  onToggleFavorite: () => void
   onCommitRename: (name: string) => void
   onCancelRename: () => void
   onDuplicate: () => void
@@ -29,15 +32,18 @@ export function DeckCard({
   deck,
   channel,
   cardsById,
+  ownedCountByPrintingId,
   violationCount,
   isRenaming,
   onOpen,
   onStartRename,
+  onToggleFavorite,
   onCommitRename,
   onCancelRename,
   onDuplicate,
   onDelete,
 }: DeckCardProps) {
+  const { settings } = useSettings()
   const [menuOpen, setMenuOpen] = useState(false)
   const [imageUrl, setImageUrl] = useState<string | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -71,6 +77,11 @@ export function DeckCard({
   const countClass = count === 50 ? 'text-success' : count > 50 ? 'text-warning' : 'text-primary'
   const colorCounts = useMemo(() => colorDistribution(deck.cards, cardsById), [deck.cards, cardsById])
 
+  const ownedInDeck = useMemo(
+    () => ownedDeckCount(deck.cards, cardsById, ownedCountByPrintingId),
+    [deck.cards, cardsById, ownedCountByPrintingId],
+  )
+
   return (
     <div
       className="deck-tile relative flex cursor-pointer flex-col rounded-xl border border-border bg-surface p-4 shadow-[0_2px_8px_rgba(11,43,76,0.08)] hover:border-secondary"
@@ -96,7 +107,7 @@ export function DeckCard({
             <button type="button" className="line-clamp-2 text-left wrap-anywhere" onClick={event => {
               event.stopPropagation()
               onOpen()
-            }}>{deck.name}</button>
+            }}>{deck.favorite && <Heart role="img" aria-label="お気に入り" className="mr-1 inline size-4 align-[-2px] text-error" fill="currentColor" />}{deck.name}</button>
           </h3>
         )}
 
@@ -111,6 +122,16 @@ export function DeckCard({
           </button>
           {menuOpen && (
             <div className="absolute right-0 top-9 z-10 w-36 rounded-md border border-border bg-surface py-1 text-sm shadow-[0_4px_10px_rgba(11,43,76,0.18)]">
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false)
+                  onToggleFavorite()
+                }}
+                className="block w-full px-3 py-2 text-left hover:bg-sky-light"
+              >
+                {deck.favorite ? 'お気に入り解除' : 'お気に入り'}
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -172,9 +193,20 @@ export function DeckCard({
         </p>
       </div>
 
-      <div className="deck-meter mt-3" aria-hidden="true">
-        <i style={{width: Math.min(100, count * 2) + '%'}} className={count > 50 ? 'bg-warning' : count === 50 ? 'bg-success' : 'bg-secondary'} />
-      </div>
+      {/* 完成度：デッキ50枚のうち、手元にある枚数（「所持枚数の表示」がオフなら出さない） */}
+      {settings.showOwnedCount && (
+        <div className="mt-3 flex items-center gap-2">
+          <div className="deck-meter flex-1" aria-hidden="true">
+            <i
+              style={{ width: (ownedInDeck / COMPLETE_DECK_SIZE) * 100 + '%' }}
+              className={ownedInDeck >= COMPLETE_DECK_SIZE ? 'bg-success' : 'bg-secondary'}
+            />
+          </div>
+          <p className="shrink-0 text-xs text-text-muted tabular-nums">
+            所持 {ownedInDeck}/{COMPLETE_DECK_SIZE}
+          </p>
+        </div>
+      )}
       {deck.memo && <p className="mt-2 line-clamp-2 text-xs text-text-muted">{deck.memo}</p>}
 
       <div className="mt-3 flex items-center justify-between gap-2">

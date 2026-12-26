@@ -252,7 +252,7 @@ export function SettingsScreen({ onBackupExported, onOpenMistakeNotes, onOpenCha
           <SettingsRow title="バックアップ">
             <div className="flex flex-col gap-2">
               <p className="text-xs text-text-muted">
-                デッキ・所持枚数・設定を1つのファイルにまとめて書き出します。
+                デッキ・所持枚数・お気に入り・設定を1つのファイルにまとめて書き出します。
               </p>
               <div className="flex flex-wrap items-center gap-2">
                 <button

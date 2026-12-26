@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chartRatio, colorDistribution, levelDistribution, missingCards, typeDistribution } from '../../src/lib/deckAnalysis'
+import { chartRatio, colorDistribution, levelDistribution, missingCards, ownedDeckCount, typeDistribution } from '../../src/lib/deckAnalysis'
 import type { Card } from '../../src/types/card'
 import type { DeckCardEntry } from '../../src/types/deck'
 
@@ -142,5 +142,43 @@ describe('missingCards', () => {
     const cards = [entry('A', 4)]
     const ownedCountByPrintingId = new Map([['A-C', 4]])
     expect(missingCards(cards, ownedCountByPrintingId)).toEqual([])
+  })
+})
+
+describe('ownedDeckCount', () => {
+  const card = makeCard({
+    id: 'A',
+    printings: [
+      { printingId: 'A-C', kind: 'normal', rarity: 'C', image: 'a' },
+      { printingId: 'A-P', kind: 'parallel', rarity: 'P', image: 'ap' },
+    ],
+  })
+  const cardsById = new Map([['A', card]])
+
+  it('同じ番号のイラスト違いは、所持枚数を合算する', () => {
+    const owned = new Map([['A-C', 1], ['A-P', 1]])
+    expect(ownedDeckCount([entry('A', 4)], cardsById, owned)).toBe(2)
+  })
+
+  it('デッキの枚数より多く持っていても、デッキの枚数までしか数えない', () => {
+    expect(ownedDeckCount([entry('A', 2)], cardsById, new Map([['A-C', 9]]))).toBe(2)
+  })
+
+  it('デッキ内で同じ番号が2行に分かれていても、所持枚数を二重に数えない', () => {
+    const entries = [
+      { cardId: 'A', printingId: 'A-C', count: 2 },
+      { cardId: 'A', printingId: 'A-P', count: 2 },
+    ]
+    expect(ownedDeckCount(entries, cardsById, new Map([['A-C', 3]]))).toBe(3)
+  })
+
+  it('データにないカードは、デッキで選んだイラストの所持枚数で数える', () => {
+    expect(ownedDeckCount([entry('GHOST', 3)], cardsById, new Map([['GHOST-C', 1]]))).toBe(1)
+  })
+
+  it('50枚を超えるデッキでも50が上限', () => {
+    const entries = Array.from({ length: 13 }, (_, i) => entry(`X${i}`, 4))
+    const owned = new Map(entries.map((e) => [e.printingId, 4]))
+    expect(ownedDeckCount(entries, new Map(), owned)).toBe(50)
   })
 })

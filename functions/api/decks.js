@@ -45,6 +45,16 @@ export async function onRequest({ request, env }) {
   if (!['GET', 'POST', 'PUT', 'DELETE'].includes(request.method)) return reply({}, 405)
   if (request.method !== 'GET' && request.headers.get('Origin') !== new URL(request.url).origin) return reply({}, 403)
   const id = env.GOOGLE_OWNER_SUB
+  // カードのお気に入りと所持枚数は、同じ表の別の行にデッキと分けて保存する（版番号も別）
+  const kind = new URL(request.url).searchParams.get('kind')
+  const field = kind === 'favorites' || kind === 'owned' ? kind : 'decks'
+  const key = field === 'decks' ? id : `${id}:${field}`
+  const validItem = {
+    decks: () => true,
+    favorites: item => typeof item === 'string',
+    owned: item => Array.isArray(item) && item.length === 2 && typeof item[0] === 'string'
+      && Number.isInteger(item[1]) && item[1] >= 1 && item[1] <= 99,
+  }[field]
   const token = sessionToken(request)
   const hash = token ? await sessionHash(token) : null
   const now = Math.floor(Date.now() / 1000)
@@ -68,17 +78,17 @@ export async function onRequest({ request, env }) {
     .bind(hash, id, now).first()) return reply({}, 401)
 
   if (request.method === 'GET') {
-    const row = await env.DB.prepare('SELECT revision, data FROM deck_sync WHERE owner = ?').bind(id).first()
+    const row = await env.DB.prepare('SELECT revision, data FROM deck_sync WHERE owner = ?').bind(key).first()
     const knownRevision = new URL(request.url).searchParams.get('knownRevision')
     if (row && knownRevision === String(row.revision)) return reply({ owner: id, revision: row.revision, unchanged: true })
-    return reply({ owner: id, revision: row?.revision ?? 0, decks: row ? JSON.parse(row.data) : [] })
+    return reply({ owner: id, revision: row?.revision ?? 0, [field]: row ? JSON.parse(row.data) : [] })
   }
   const body = await request.json().catch(() => null)
-  if (!Array.isArray(body?.decks) || !Number.isSafeInteger(body.revision) || body.revision < 0) return reply({}, 400)
-  const data = JSON.stringify(body.decks)
+  if (!Array.isArray(body?.[field]) || !body[field].every(validItem) || !Number.isSafeInteger(body.revision) || body.revision < 0) return reply({}, 400)
+  const data = JSON.stringify(body[field])
   if (new TextEncoder().encode(data).length > 1500000) return reply({}, 413)
   const result = body.revision === 0
-    ? await env.DB.prepare('INSERT OR IGNORE INTO deck_sync(owner, revision, data) VALUES (?, 1, ?)').bind(id, data).run()
-    : await env.DB.prepare('UPDATE deck_sync SET revision = revision + 1, data = ? WHERE owner = ? AND revision = ?').bind(data, id, body.revision).run()
+    ? await env.DB.prepare('INSERT OR IGNORE INTO deck_sync(owner, revision, data) VALUES (?, 1, ?)').bind(key, data).run()
+    : await env.DB.prepare('UPDATE deck_sync SET revision = revision + 1, data = ? WHERE owner = ? AND revision = ?').bind(data, key, body.revision).run()
   return result.meta.changes === 1 ? reply({ revision: body.revision + 1 }) : reply({}, 409)
 }

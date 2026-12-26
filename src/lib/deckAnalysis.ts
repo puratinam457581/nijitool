@@ -94,3 +94,35 @@ export function missingCards(
   }
   return rows
 }
+
+/** デッキ一覧の完成度バーの分母（デッキの枚数） */
+export const COMPLETE_DECK_SIZE = 50
+
+/**
+ * デッキに入れたカードのうち、手元にある枚数（最大50）。
+ * 同じカード番号ならイラスト違いを合算し、番号ごとに「デッキの枚数」と「所持枚数」の少ない方を足す。
+ */
+export function ownedDeckCount(
+  entries: DeckCardEntry[],
+  cardsById: Map<string, Card>,
+  ownedCountByPrintingId: Map<string, number>,
+): number {
+  const needed = new Map<string, { count: number; printingIds: Set<string> }>()
+  for (const entry of entries) {
+    const row = needed.get(entry.cardId) ?? {
+      count: 0,
+      printingIds: new Set(cardsById.get(entry.cardId)?.printings.map((p) => p.printingId)),
+    }
+    row.count += entry.count
+    row.printingIds.add(entry.printingId)
+    needed.set(entry.cardId, row)
+  }
+
+  let total = 0
+  for (const { count, printingIds } of needed.values()) {
+    let owned = 0
+    for (const printingId of printingIds) owned += ownedCountByPrintingId.get(printingId) ?? 0
+    total += Math.min(count, owned)
+  }
+  return Math.min(COMPLETE_DECK_SIZE, total)
+}

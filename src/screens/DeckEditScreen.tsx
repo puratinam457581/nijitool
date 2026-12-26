@@ -15,7 +15,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ScreenSkeleton } from '../components/ScreenSkeleton'
 import { useToast } from '../hooks/useToast'
 import { TYPE_LABEL } from '../lib/cardLabels'
-import { db, type OwnedCountRow, type ProductMetaRow } from '../lib/db'
+import { preferredPrinting, useFavoritePrintingIds } from '../lib/favorites'
+import { db, type ProductMetaRow } from '../lib/db'
 import { sortDeckCardsByLevel, sortDeckCardsByLevelDesc, sortDeckCardsByType } from '../lib/deckSort'
 import { getDeck, saveDeck } from '../lib/decks'
 import { DEFAULT_FILTER_STATE, countActiveConditions, filterCards, type FilterState } from '../lib/filter'
@@ -44,6 +45,7 @@ import { RuleCheckPanel } from '../components/RuleCheckPanel'
 import { Segmented } from '../components/Segmented'
 import { SortDialog } from '../components/SortDialog'
 import { Toast } from '../components/Toast'
+import { useOwnedCounts } from '../lib/ownedCounts'
 
 const MAIN_DECK_SIZE = 50
 
@@ -88,8 +90,9 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
   const saveQueue = useRef(Promise.resolve())
   const [cards, setCards] = useState<Card[]>([])
   const [battleOnly, setBattleOnly] = useState(false)
+  const favoritePrintingIds = useFavoritePrintingIds()
   const [products, setProducts] = useState<ProductMetaRow[]>([])
-  const [ownedCounts, setOwnedCounts] = useState<OwnedCountRow[]>([])
+  const [ownedCounts, setOwnedCounts] = useOwnedCounts()
   const [isChannelDialogOpen, setIsChannelDialogOpen] = useState(false)
   const [isExportDialogOpen, setIsExportDialogOpen] = useState(false)
   const [isExportConfirmOpen, setIsExportConfirmOpen] = useState(false)
@@ -116,13 +119,12 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
   const { message: toastMessage, showToast } = useToast()
 
   useEffect(() => {
-    void Promise.all([getDeck(deckId), db.cards.toArray(), db.productMeta.toArray(), db.ownedCounts.toArray()]).then(
-      ([deckRow, cardRows, productRows, ownedRows]) => {
+    void Promise.all([getDeck(deckId), db.cards.toArray(), db.productMeta.toArray()]).then(
+      ([deckRow, cardRows, productRows]) => {
         savedDeck.current = deckRow
         setDeck(deckRow ?? null)
         setCards(cardRows)
         setProducts(productRows)
-        setOwnedCounts(ownedRows)
       },
     )
   }, [deckId])
@@ -227,9 +229,9 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
   const candidateCards = useMemo(() => {
     const base = cards.filter((card) => isCandidate(channel, card) && (!battleOnly || playableInBattle(card)))
     const searched = searchCards(base, searchKeyword)
-    const filtered = filterCards(searched, filterState, ownedCountByPrintingId)
+    const filtered = filterCards(searched, filterState, ownedCountByPrintingId, favoritePrintingIds)
     return sortCards(filtered, sortOption, settings.secondarySortCriterion, ownedCountByPrintingId)
-  }, [cards, channel, ownedCountByPrintingId, searchKeyword, filterState, sortOption, settings.secondarySortCriterion, battleOnly])
+  }, [cards, channel, ownedCountByPrintingId, searchKeyword, filterState, sortOption, settings.secondarySortCriterion, battleOnly, favoritePrintingIds])
 
   const activeConditionCount = countActiveConditions(filterState)
 
@@ -338,9 +340,14 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
     await applyDeckChange({ ...deck, cards: nextCards })
   }
 
+  /** お気に入りで絞り込んでいる間は、そのイラストを見せて、そのまま追加する */
+  function shownPrinting(card: Card) {
+    return filterState.favoriteOnly ? preferredPrinting(card, favoritePrintingIds) : card.printings[0]
+  }
+
   function addOne(card: Card) {
     if (!deck || canAddCard(deck, card, cards)) return
-    void setCardCount(card, (deckCountByCardId.get(card.id) ?? 0) + 1)
+    void setCardCount(card, (deckCountByCardId.get(card.id) ?? 0) + 1, shownPrinting(card).printingId)
   }
 
   function removeOne(card: Card) {
@@ -621,7 +628,7 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
                   <div key={card.id} className="w-20 shrink-0">
                     <CandidateCard
                       card={card}
-                      printingImage={card.printings[0].image}
+                      printingImage={shownPrinting(card).image}
                       deckCount={deckCountByCardId.get(card.id) ?? 0}
                       copyLimit={copyLimitFor(card)}
                       disabled={reason !== null}
@@ -705,6 +712,7 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
 
       {quickAddCard && (
         <QuickAddPanel
+          initialPrintingId={shownPrinting(quickAddCard).printingId}
           card={quickAddCard}
           deckContext={deckContextFor(quickAddCard)}
           onMoreDetail={() => {
@@ -717,6 +725,7 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
 
       {selectedCard && (
         <CardDetailDialog
+          initialPrintingId={shownPrinting(selectedCard).printingId}
           card={selectedCard}
           orderedCards={selectedCard.type === 'channel' ? channels : candidateCards}
           cardsById={cardsById}

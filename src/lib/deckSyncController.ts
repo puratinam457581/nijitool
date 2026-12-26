@@ -2,12 +2,36 @@ import { liveQuery } from 'dexie'
 import { useSyncExternalStore } from 'react'
 import { db } from './db'
 import { deckSyncUrl, syncDecks } from './deckSync'
+import { syncFavorites, syncOwned } from './listSync'
 
 let status: { signedIn: boolean; busy: boolean; message: string } = { signedIn: false, busy: false, message: '' }
 const listeners = new Set<() => void>()
 let refresh: (() => void) | undefined
-let activeSync: Promise<Awaited<ReturnType<typeof syncDecks>>> | undefined
+let activeSync: ReturnType<typeof syncAll> | undefined
 let changingSession = false
+
+/** 所持枚数は続けて入力することが多いので、手が止まってからまとめて送る */
+export const OWNED_SEND_DELAY = 5000
+let ownedChangedAt = 0
+
+/** デッキの後に、カードのお気に入りと所持枚数を同期する。そちらが失敗しても、デッキの結果は残す */
+async function syncAll() {
+  const result = await syncDecks()
+  if (!result) return null
+  // 残りの同期を待つ間に保存したデッキも、次の同期の対象にする
+  update({ signedIn: true })
+  let pending = result.pending
+  const errors: string[] = []
+  const lists = Date.now() - ownedChangedAt < OWNED_SEND_DELAY ? [syncFavorites] : [syncFavorites, syncOwned]
+  for (const sync of lists) {
+    try {
+      pending = !!(await sync())?.pending || pending
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : '同期できないデータがあります。')
+    }
+  }
+  return { ...result, pending, listError: errors.join(' ') }
+}
 
 function update(patch: Partial<typeof status>) {
   status = { ...status, ...patch }
@@ -66,11 +90,11 @@ export function startDeckSync() {
     pending = false
     update({ busy: true })
     try {
-      activeSync = syncDecks()
+      activeSync = syncAll()
       const result = await activeSync
       update(result ? {
         signedIn: true,
-        message: `デッキ${result.count}件を同期しました。${result.conflicts ? ' 同時編集の内容は別のデッキとして保存しました。' : ''}`,
+        message: `デッキ${result.count}件を同期しました。${result.conflicts ? ' 同時編集の内容は別のデッキとして保存しました。' : ''}${result.listError ? ' ' + result.listError : ''}`,
       } : { signedIn: false, message: '' })
       if (result?.pending) schedule()
     } catch (error) {
@@ -82,9 +106,25 @@ export function startDeckSync() {
     }
   }
 
-  const subscription = liveQuery(() => db.decks.toArray()).subscribe({
-    next: () => { if (status.signedIn) schedule() },
+  const subscription = liveQuery(() => Promise.all([db.decks.toArray(), db.cardFavorites.toArray()])).subscribe({
+    // 最初の同期中はまだログイン済みと分からないので、その間の変更も拾う
+    next: () => { if (status.signedIn || status.busy) schedule() },
     error: () => update({ message: '端末のデッキを読み込めません。' }),
+  })
+  let ownedTimer: ReturnType<typeof setTimeout> | undefined
+  let firstOwned = true
+  const ownedSubscription = liveQuery(() => db.ownedCounts.toArray()).subscribe({
+    next: () => {
+      // 開いた直後の読み込みは、入力とは数えない
+      if (firstOwned) {
+        firstOwned = false
+        return
+      }
+      ownedChangedAt = Date.now()
+      clearTimeout(ownedTimer)
+      ownedTimer = setTimeout(() => { if (status.signedIn) schedule() }, OWNED_SEND_DELAY)
+    },
+    error: () => update({ message: '端末の所持枚数を読み込めません。' }),
   })
   const poll = setInterval(() => {
     if (status.signedIn && document.visibilityState === 'visible') schedule()
@@ -102,6 +142,9 @@ export function startDeckSync() {
     clearTimeout(timer)
     clearInterval(poll)
     subscription.unsubscribe()
+    ownedSubscription.unsubscribe()
+    clearTimeout(ownedTimer)
+    ownedChangedAt = 0
     window.removeEventListener('online', wake)
     window.removeEventListener('offline', wake)
     window.removeEventListener('focus', wake)
