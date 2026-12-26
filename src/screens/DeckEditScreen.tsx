@@ -26,6 +26,7 @@ import { battleStatus } from '../lib/battle/definition'
 import { deckProblems } from '../lib/battle/state'
 import { searchCards } from '../lib/search'
 import { getSettings, type DeckOrientation } from '../lib/settings'
+import { ownedMarks } from '../lib/deckAnalysis'
 import { useSettings } from '../lib/settingsContext'
 import { DEFAULT_SORT_OPTION, sortCards, type SortOption } from '../lib/sort'
 import type { Card, CardType } from '../types/card'
@@ -36,7 +37,7 @@ import { CardDetailDialog, type DeckContext } from '../components/CardDetailDial
 import { ChannelSelectDialog } from '../components/ChannelSelectDialog'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { DeckCardRow } from '../components/DeckCardRow'
-import { DeckSlot } from '../components/DeckSlot'
+import { DeckSlot, OwnedMarkIcon, OWNED_MARK_LABEL } from '../components/DeckSlot'
 import { DrawSimulatorDialog } from '../components/DrawSimulatorDialog'
 import { ExportDeckDialog } from '../components/ExportDeckDialog'
 import { FilterDialog } from '../components/FilterDialog'
@@ -209,6 +210,11 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
     const slotCount = Math.max(MAIN_DECK_SIZE, flat.length)
     return Array.from({ length: slotCount }, (_, index) => flat[index] ?? null)
   }, [deck])
+
+  const marks = useMemo(
+    () => (settings.showOwnedCount ? ownedMarks(slots.filter((entry) => entry !== null), cardsById, ownedCountByPrintingId) : []),
+    [settings.showOwnedCount, slots, cardsById, ownedCountByPrintingId],
+  )
 
   const summaryGroups = useMemo(() => {
     const sorted = sortDeckCardsByType(deck?.cards ?? [], cardsById)
@@ -493,6 +499,17 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
             mobileTab === 'deck' ? 'flex flex-col' : 'hidden'
           } sm:flex`}
         >
+          {displayMode === 'image' && settings.showOwnedCount && (
+            <ul aria-label="所持の印の見方" className="mb-1.5 flex shrink-0 flex-wrap justify-end gap-x-3 gap-y-1 text-[11px] text-text-muted sm:mx-auto sm:w-[90%]">
+              {(['exact', 'other'] as const).map((mark) => (
+                <li key={mark} className="flex items-center gap-1">
+                  <OwnedMarkIcon mark={mark} className="w-4" />
+                  {OWNED_MARK_LABEL[mark]}
+                </li>
+              ))}
+            </ul>
+          )}
+
           {displayMode === 'image' && (
             <div
               className={`grid grid-cols-5 gap-2 sm:mx-auto sm:w-[90%] sm:gap-1.5 ${orientation === '10x5' ? 'sm:grid-cols-10' : 'sm:grid-cols-5'}`}
@@ -502,6 +519,7 @@ export function DeckEditScreen({ deckId, onBack }: DeckEditScreenProps) {
                 return (
                   <DeckSlot
                     key={index}
+                    ownedMark={marks[index]}
                     card={card}
                     printingImage={entry ? (card?.printings.find((p) => p.printingId === entry.printingId)?.image ?? entry.printingId) : undefined}
                     slotNumber={index + 1}

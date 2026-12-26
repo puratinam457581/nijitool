@@ -126,3 +126,31 @@ export function ownedDeckCount(
   }
   return Math.min(COMPLETE_DECK_SIZE, total)
 }
+
+/** デッキ欄の1枚ごとの所持の印。exact＝そのイラストを持っている、other＝別のイラストで持っている */
+export type OwnedMark = 'exact' | 'other' | null
+
+/**
+ * デッキを1枚ずつ並べた順に、所持している分の印を割り当てる（どちらの印も左から順）。
+ * 先に「同じイラスト」の所持分を使い、余った所持枚数（同じカード番号の別イラスト）を残りの枚に割り当てる。
+ */
+export function ownedMarks(
+  copies: { cardId: string; printingId: string }[],
+  cardsById: Map<string, Card>,
+  ownedCountByPrintingId: Map<string, number>,
+): OwnedMark[] {
+  const rest = new Map(ownedCountByPrintingId)
+  const take = (printingId: string) => {
+    const count = rest.get(printingId) ?? 0
+    if (count <= 0) return false
+    rest.set(printingId, count - 1)
+    return true
+  }
+
+  const exact: OwnedMark[] = copies.map((copy) => (take(copy.printingId) ? 'exact' : null))
+  return exact.map((mark, index) => {
+    if (mark) return mark
+    const printings = cardsById.get(copies[index].cardId)?.printings ?? []
+    return printings.some((printing) => take(printing.printingId)) ? 'other' : null
+  })
+}

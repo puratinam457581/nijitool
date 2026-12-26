@@ -1,5 +1,7 @@
 // デッキ欄の1枠（CONTENTS.md 5-07 要素05、DESIGN.md「空き枠」「Lvの重ね表示」「ルール違反のカード」）
+import { Check } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import type { OwnedMark } from '../lib/deckAnalysis'
 import { getImageUrl } from '../lib/images'
 import type { Card } from '../types/card'
 
@@ -10,6 +12,8 @@ interface DeckSlotProps {
   /** 空き枠に表示する番号（1〜） */
   slotNumber: number
   hasViolation?: boolean
+  /** 所持の印（右下） */
+  ownedMark?: OwnedMark
   /** 違反一覧から押されて、一時的に枠を強調する */
   highlighted?: boolean
   onClick?: () => void
@@ -17,7 +21,24 @@ interface DeckSlotProps {
   onRemoveOne?: () => void
 }
 
-export function DeckSlot({ card, printingImage, slotNumber, hasViolation, highlighted, onClick, onRemoveOne }: DeckSlotProps) {
+export const OWNED_MARK_LABEL = { exact: '持っている', other: '別のイラストを持っている' } as const
+
+/** 所持の印。形は同じ丸で、色で見分ける */
+export function OwnedMarkIcon({ mark, className = '' }: { mark: 'exact' | 'other'; className?: string }) {
+  return (
+    <span
+      title={OWNED_MARK_LABEL[mark]}
+      data-owned-mark={mark}
+      className={`flex aspect-square items-center justify-center rounded-full border-2 border-white text-white shadow-[0_1px_4px_rgba(11,43,76,0.55)] ${
+        mark === 'exact' ? 'bg-success' : 'bg-secondary'
+      } ${className}`}
+    >
+      <Check className="size-[80%]" strokeWidth={4} aria-hidden="true" />
+    </span>
+  )
+}
+
+export function DeckSlot({ card, printingImage, slotNumber, hasViolation, ownedMark, highlighted, onClick, onRemoveOne }: DeckSlotProps) {
   const [imageUrl, setImageUrl] = useState<string | null>(null)
 
   useEffect(() => {
@@ -54,7 +75,7 @@ export function DeckSlot({ card, printingImage, slotNumber, hasViolation, highli
         onRemoveOne?.()
       }}
       className="deck-slot group relative block w-full text-left"
-      aria-label={`${card.name}の詳細を開く（右クリックで1枚減らす）`}
+      aria-label={`${card.name}の詳細を開く（右クリックで1枚減らす）${ownedMark ? `。${OWNED_MARK_LABEL[ownedMark]}` : ''}`}
     >
       <div
         className={`relative overflow-hidden rounded-[4%] shadow-[0_4px_10px_rgba(11,43,76,0.18)] transition-transform group-hover:scale-[1.04] ${
@@ -88,6 +109,8 @@ export function DeckSlot({ card, printingImage, slotNumber, hasViolation, highli
             !
           </span>
         )}
+
+        {ownedMark && <OwnedMarkIcon mark={ownedMark} className="absolute bottom-[3%] right-[4%] w-[30%] max-w-6" />}
       </div>
     </button>
   )

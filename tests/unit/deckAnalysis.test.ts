@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chartRatio, colorDistribution, levelDistribution, missingCards, ownedDeckCount, typeDistribution } from '../../src/lib/deckAnalysis'
+import { chartRatio, colorDistribution, levelDistribution, missingCards, ownedDeckCount, ownedMarks, typeDistribution } from '../../src/lib/deckAnalysis'
 import type { Card } from '../../src/types/card'
 import type { DeckCardEntry } from '../../src/types/deck'
 
@@ -180,5 +180,33 @@ describe('ownedDeckCount', () => {
     const entries = Array.from({ length: 13 }, (_, i) => entry(`X${i}`, 4))
     const owned = new Map(entries.map((e) => [e.printingId, 4]))
     expect(ownedDeckCount(entries, new Map(), owned)).toBe(50)
+  })
+})
+
+describe('ownedMarks', () => {
+  const card = {
+    id: 'A',
+    printings: [{ printingId: 'A-n' }, { printingId: 'A-p' }],
+  } as unknown as Card
+  const cardsById = new Map([['A', card]])
+  const copies = (...ids: string[]) => ids.map((printingId) => ({ cardId: 'A', printingId }))
+
+  it('4枚中2枚持っていれば、左の2枚だけに印が付く', () => {
+    expect(ownedMarks(copies('A-n', 'A-n', 'A-n', 'A-n'), cardsById, new Map([['A-n', 2]])))
+      .toEqual(['exact', 'exact', null, null])
+  })
+
+  it('別のイラストの所持分は other になる', () => {
+    expect(ownedMarks(copies('A-n', 'A-n', 'A-n'), cardsById, new Map([['A-n', 1], ['A-p', 1]])))
+      .toEqual(['exact', 'other', null])
+  })
+
+  it('同じイラストの枚が後ろにあっても、先に exact を割り当てる', () => {
+    expect(ownedMarks(copies('A-p', 'A-n'), cardsById, new Map([['A-n', 1]])))
+      .toEqual([null, 'exact'])
+  })
+
+  it('持っていなければ印はなく、同じ所持枚数を二重に使わない', () => {
+    expect(ownedMarks(copies('A-n', 'A-n'), cardsById, new Map())).toEqual([null, null])
   })
 })
